@@ -215,7 +215,7 @@ function startHide(e) {
 // sombra propia (con altura del salto)
 const _ps = Enemy.prototype.drawShadow;
 Enemy.prototype.drawShadow = function (c) {
-  if (this.kind === 'patasola' || this.kind === 'mohan' || this.kind === 'madremonte') {
+  if (this.kind === 'patasola' || this.kind === 'mohan' || this.kind === 'madremonte' || this.kind === 'caiman') {
     if (this.hidden && this.kind !== 'patasola') return;
     const h = this.h || 0, a = this.alpha() * (this.hidden ? 0.25 : 0.5);
     c.globalAlpha = a; c.fillStyle = '#000';
@@ -557,8 +557,251 @@ KINDS.madremonte = {
   lights(e, out) { if (!e.hidden) out.push({ x: e.x, y: e.y, r: 90, a: 0.3 }); },
 };
 
+// ======================= LA TUNDA =======================
+const TU = {};
+TU.garra2 = {
+  color: 'white', wind: 0.34, act: 0.14, rec: 0.55, dmg: 14, kb: 230, track: 9,
+  shape: { type: 'arc', range: 52, arc: 2.0 },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, -1, 'purple', 0.2); },
+  hits: (e, a, P) => arcHit(e, a, P, e.r + 52, 2.1),
+};
+TU.garra = { ...TU.garra2, wind: 0.6, rec: 0.12, act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, 1, 'purple', 0.2); }, next: () => TU.garra2 };
+TU.molinillo = {
+  color: 'red', wind: 0.7, act: 0.4, rec: 0.6, dmg: 20, kb: 330,
+  shape: { type: 'circle', r: 92, at: 'self' },
+  act_(e) { Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, 0, TAU * 0.98, 90, 1, 'red', 0.35, 1.6); },
+  hits: (e, a, P) => circleHit(e.x, e.y, 92, P),
+};
+TU.ilusiones = {
+  color: 'gold', wind: 0.95, act: 0.42, rec: 0.7, dmg: 18, kb: 280, steal: 'doble', noShine: true,
+  start(e, a) {
+    // la Tunda y dos copias rodean al jugador; solo la real (con sombra y pasos) hace daño
+    const P = P_(), base = rand(TAU), real = Math.floor(rand(3));
+    Audio.at('spawn', P.x); FX.burst(e.x, e.y, 20, { type: 'ecto', col: 'purple', smin: 40, smax: 160 });
+    e.illus = [];
+    for (let i = 0; i < 3; i++) {
+      const an = base + (i * TAU) / 3, x = clamp(P.x + Math.cos(an) * 175, 100, G.world.w - 100), y = clamp(P.y + Math.sin(an) * 175, 100, G.world.h - 100);
+      if (i === real) { e.x = x; e.y = y; e.vx = e.vy = 0; }
+      else e.illus.push(addHazard(illusion(e, x, y)));
+    }
+    a.ang = angTo(e, P);
+  },
+  windUp(e) { const P = P_(); e.face = angTo(e, P); if (e.atk) e.atk.ang = e.face; },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 470; e.vy = Math.sin(a.ang) * 470; Audio.at('thump', e.x, { g: 0.8 }); },
+  hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 6,
+};
+function illusion(boss, x, y) {
+  return {
+    x, y, vx: 0, vy: 0, face: 0, t: 0, boss,
+    update(dt) {
+      this.t += dt;
+      const a = boss.atk;
+      const P = P_();
+      if (!a || a.def !== TU.ilusiones || boss.dead || boss.state === 'stun') { FX.burst(this.x, this.y, 10, { type: 'ecto', col: 'purple', smin: 30, smax: 120 }); return false; }
+      if (a.phase === 'wind') { this.face = Math.atan2(P.y - this.y, P.x - this.x); this.ang = this.face; }
+      else if (a.phase === 'act') { if (!this.dash) { this.dash = true; this.vx = Math.cos(this.ang) * 470; this.vy = Math.sin(this.ang) * 470; } this.x += this.vx * dt; this.y += this.vy * dt; this.vx *= Math.exp(-3 * dt); this.vy *= Math.exp(-3 * dt); if (Math.hypot(P.x - this.x, P.y - this.y) < 24) { FX.burst(this.x, this.y, 12, { type: 'ecto', col: 'purple' }); return false; } }
+      else return false;
+      return true;
+    },
+    drawTop(c) {
+      c.save(); c.globalAlpha = 0.92;
+      drawTunda({ x: this.x, y: this.y, face: this.face, r: boss.r, anim: boss.anim + 1, atk: boss.atk }, c, false);
+      c.restore();
+    },
+    drawAdd(c) {
+      const a = boss.atk;
+      if (a && a.phase === 'wind') {
+        const W = a.def.wind * boss.windMul, k = clamp(a.t / W, 0, 1), rem = W - a.t;
+        drawGlow(c, this.x, this.y, boss.r * 2.6, 'gold', 0.1 + 0.28 * k);
+        if (rem < 0.55) { const q = rem / 0.55; c.strokeStyle = rgba('gold', 0.95 * (1 - q * 0.6)); c.lineWidth = 3 + (1 - q) * 2; c.beginPath(); c.arc(this.x, this.y, boss.r + 4 + q * boss.r * 3, 0, TAU); c.stroke(); }
+      }
+      eyes(c, { x: this.x, y: this.y, face: this.face, r: boss.r }, 'red', 3.5, 0.5, 2.2, 1);
+    },
+  };
+}
+function drawTunda(e, c, fl) {
+  c.save(); c.translate(e.x, e.y); c.rotate(e.face);
+  const r = e.r;
+  // cabello enmarañado
+  c.strokeStyle = fl ? '#fff' : '#050404'; c.lineWidth = 2.5; c.lineCap = 'round';
+  for (let i = 0; i < 16; i++) { const an = Math.PI * 0.5 + (i / 15) * Math.PI, w = Math.sin(e.anim * 4 + i * 1.7) * 3; c.beginPath(); c.moveTo(Math.cos(an) * r * 0.3, Math.sin(an) * r * 0.3); c.lineTo(Math.cos(an) * r * 1.35 + w, Math.sin(an) * r * 1.35 - w); c.stroke(); }
+  // vestido rojo oscuro y raído
+  c.fillStyle = fl ? '#fff' : '#3a0d14';
+  c.beginPath();
+  for (let i = 0; i <= 16; i++) { const an = (i / 16) * TAU, rr = r * (0.95 + (i % 2) * 0.18); c.lineTo(Math.cos(an) * rr * 0.85, Math.sin(an) * rr * 0.8); }
+  c.closePath(); c.fill();
+  // pata de molinillo (palo de madera)
+  c.strokeStyle = fl ? '#fff' : '#6b4a2a'; c.lineWidth = 3;
+  c.beginPath(); c.moveTo(-r * 0.3, r * 0.3); c.lineTo(-r * 1.1, r * 0.45); c.stroke();
+  c.fillStyle = fl ? '#fff' : '#6b4a2a'; c.beginPath(); c.arc(-r * 1.15, r * 0.46, 3, 0, TAU); c.fill();
+  // brazos
+  const reach = e.atk && e.atk.phase === 'act' ? 14 : 4;
+  c.strokeStyle = fl ? '#fff' : '#24160f'; c.lineWidth = 3.5;
+  c.beginPath(); c.moveTo(0, -r * 0.6); c.lineTo(r + reach, -r * 0.7); c.moveTo(0, r * 0.6); c.lineTo(r + reach, r * 0.7); c.stroke();
+  c.fillStyle = fl ? '#fff' : '#120b08'; c.beginPath(); c.arc(r * 0.2, 0, r * 0.45, 0, TAU); c.fill();
+  c.restore();
+}
+KINDS.tunda = {
+  r: 15, hp: 950, speed: 105, mass: 3, poise: 150, cd: [0.6, 1.2], phases: [0.66, 0.33], icon: 'eye', actFriction: 2.5,
+  init(e) { e.disguised = false; e.disguiseT = 0; e.illus = []; },
+  intro(e, dt) {
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('scream', e.x); FX.shake(0.4); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 200 }); }
+    e.face = angTo(e, P_());
+  },
+  onPhase(e, ph) {
+    // se disfraza de ánima entre otras ánimas: la verdadera tiene sombra y ojos rojizos
+    Audio.at('scream', e.x); FX.burst(e.x, e.y, 40, { type: 'ecto', col: 'purple', smin: 60, smax: 240, lmin: 0.5, lmax: 1 });
+    e.atk = null; e.state = 'chase'; e.disguised = true; e.disguiseT = 14; e.armor = false;
+    const lv = { hp: 1, dmg: e.dmgMul, wind: 1 };
+    const pos = [[e.x, e.y]];
+    for (let i = 0; i < 3 + ph; i++) { const an = rand(TAU), d = rand(120, 240); pos.push([clamp(e.x + Math.cos(an) * d, 120, G.world.w - 120), clamp(e.y + Math.sin(an) * d, 120, G.world.h - 120)]); }
+    const me = Math.floor(rand(pos.length));
+    pos.forEach(([x, y], i) => { if (i === me) { e.x = x; e.y = y; } else spawnEnemy('anima', x, y, lv, { spawnT: 0.5 }); });
+    G.world.fogTarget = 2;
+  },
+  onDamaged(e) {
+    if (!e.disguised) return;
+    e.disguised = false; e.armor = true;
+    Audio.at('scream', e.x); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 220 });
+    for (const o of G.enemies) if (!o.boss && !o.dead && o.kind === 'anima') { o.dead = true; o.deathT = 0; FX.burst(o.x, o.y, 12, { type: 'ecto', col: 'cyan' }); }
+    G.world.fogTarget = G.world.T.fog;
+    e.stagger();
+  },
+  ai(e, dt) {
+    const P = P_();
+    if (e.disguised) {
+      steer(e, dt, 95, 58, 0.45);
+      e.disguiseT -= dt;
+      if (e.disguiseT <= 0) KINDS.tunda.onDamaged(e);
+      return;
+    }
+    const d = steer(e, dt, e.cd > 0.2 ? 100 : 45, e.speed, 0.7);
+    if (e.cd <= 0) {
+      const r = Math.random();
+      if (d < 90) beginAttack(e, r < 0.6 ? TU.garra : TU.molinillo);
+      else if (r < 0.55) beginAttack(e, TU.ilusiones);
+    }
+  },
+  draw(e, c, fl) {
+    if (e.disguised) { KINDS.anima.draw(e, c, fl); return; }
+    drawTunda(e, c, fl);
+  },
+  drawAdd(e, c, a) {
+    if (e.disguised) {
+      const bob = Math.sin(e.anim * 3) * 2;
+      drawGlow(c, e.x, e.y + bob, e.r * 3, 'cyan', 0.24 * a);
+      eyes(c, { x: e.x, y: e.y + bob, face: e.face, r: e.r }, 'orange', 4, 0.45, 2.5, a * 0.9);
+      return;
+    }
+    eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'red', 3.5, 0.5, 2.4, a);
+  },
+};
+
+// ======================= EL HOMBRE CAIMÁN =======================
+const CA = {};
+CA.mordida = {
+  color: 'white', wind: 0.62, act: 0.16, rec: 0.55, dmg: 18, kb: 260, track: 7,
+  shape: { type: 'arc', range: 62, arc: 1.3 },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('crit', e.x); FX.shake(0.2); },
+  hits: (e, a, P) => arcHit(e, a, P, e.r + 62, 1.4),
+};
+CA.embestida = {
+  color: 'gold', wind: 0.82, act: 0.55, rec: 0.8, dmg: 22, kb: 360, track: 8, steal: 'embestida',
+  shape: { type: 'line', len: 340, w: 46 },
+  start(e) { Audio.at('growl', e.x); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 640; e.vy = Math.sin(a.ang) * 640; Audio.at('splash', e.x); },
+  actUp(e, a) { if (Math.random() < 0.6) FX.p({ type: G.world.inWater(e.x, e.y, 0) ? 'water' : 'dust', x: e.x, y: e.y, vx: rand(-40, 40), vy: rand(-40, 40), life: 0.4, size: 3, grow: 8, drag: 3 }); },
+  hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 4,
+  next: (e) => (e.phase >= 1 && Math.random() < 0.5 ? CA.embestida2 : null),
+};
+CA.embestida2 = { ...CA.embestida, wind: 0.55, next: null };
+CA.coletazo = {
+  color: 'red', wind: 0.65, act: 0.3, rec: 0.6, dmg: 20, kb: 340,
+  shape: { type: 'circle', r: 105, at: 'self' },
+  act_(e) { Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, e.face + Math.PI, TAU * 0.98, 100, -1, 'red', 0.35, 1.8); e.spinT = 0.3; },
+  hits: (e, a, P) => circleHit(e.x, e.y, 105, P),
+};
+CA.emerge = { ...MO.emerge, color: 'red', dmg: 20, shape: { type: 'circle', r: 66, at: 'target' }, hits: (e, a, P) => a.t < 0.1 && circleHit(a.tx, a.ty, 66, P) };
+KINDS.caiman = {
+  r: 22, hp: 1050, speed: 95, mass: 6, poise: 180, cd: [0.7, 1.3], phases: [0.5], icon: 'jaw', actFriction: 2.2,
+  init(e) { e.lastDive = 3; },
+  intro(e, dt) {
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e.x, { f: 55 }); FX.shake(0.5); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 240 }); }
+    e.face = angTo(e, P_());
+  },
+  onPhase(e) { Audio.at('roar', e.x, { f: 50 }); FX.shake(0.5); e.windMul = e.baseWind * 0.85; e.speed = 120; },
+  tick(e, dt) { if (e.spinT > 0) e.spinT -= dt; },
+  ai(e, dt) {
+    const P = P_();
+    if (e.hidden) {
+      e.vx = e.vy = 0;
+      const a = Math.atan2(P.y - e.diveY, P.x - e.diveX);
+      e.diveX += Math.cos(a) * 190 * dt; e.diveY += Math.sin(a) * 190 * dt;
+      e.x = e.diveX; e.y = e.diveY; e.face = a;
+      e.diveT -= dt;
+      // estela en V sobre el agua
+      if (Math.random() < dt * 16) { const s = Math.random() < 0.5 ? 1 : -1; FX.ring(e.diveX - Math.cos(a) * 14 + Math.cos(a + s * 1.9) * 10, e.diveY - Math.sin(a) * 14 + Math.sin(a + s * 1.9) * 10, 2, 14, 0.7, 'rgba(170,215,255,0.5)', 1.5, false); }
+      if (e.diveT <= 0 || Math.hypot(P.x - e.diveX, P.y - e.diveY) < 28) { e.diveX = P.x; e.diveY = P.y; beginAttack(e, CA.emerge); }
+      return;
+    }
+    const inW = G.world.inWater(e.x, e.y, 0);
+    const d = steer(e, dt, e.cd > 0.2 ? 130 : 55, e.speed * (inW ? 1.5 : 1), 0.5);
+    e.lastDive += dt;
+    if (e.cd <= 0) {
+      const r = Math.random();
+      if (inW && e.lastDive > 6 && r < 0.35) {
+        e.lastDive = 0; e.hidden = true; e.untouchable = true; e.diveX = e.x; e.diveY = e.y; e.diveT = 1.6;
+        Audio.at('splash', e.x); FX.burst(e.x, e.y, 26, { type: 'water', smin: 60, smax: 200 });
+        return;
+      }
+      if (d < 125) beginAttack(e, r < 0.55 ? CA.mordida : CA.coletazo);
+      else if (d < 360 && r < 0.45) beginAttack(e, CA.embestida);
+    }
+  },
+  draw(e, c, fl) {
+    if (e.hidden) return;
+    c.save(); c.translate(e.x, e.y); c.rotate(e.face);
+    const r = e.r;
+    if (G.world.inWater(e.x, e.y, 0)) { c.fillStyle = 'rgba(140,190,230,0.13)'; c.beginPath(); c.ellipse(0, 0, r * 2.4, r * 1.2, 0, 0, TAU); c.fill(); }
+    const sw = Math.sin(e.anim * 6) * (Math.hypot(e.vx, e.vy) > 30 ? 0.35 : 0.1) + (e.spinT > 0 ? Math.sin(e.spinT * 30) * 0.8 : 0);
+    // cola
+    c.fillStyle = fl ? '#fff' : '#1c2416';
+    c.save(); c.translate(-r * 0.9, 0); c.rotate(sw);
+    c.beginPath(); c.moveTo(0, -r * 0.4); c.quadraticCurveTo(-r * 1.4, -r * 0.2, -r * 2.3, 0); c.quadraticCurveTo(-r * 1.4, r * 0.2, 0, r * 0.4); c.closePath(); c.fill();
+    if (!fl) { c.fillStyle = '#2e3a22'; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-r * 0.3 - i * r * 0.32, -3); c.lineTo(-r * 0.45 - i * r * 0.32, 0); c.lineTo(-r * 0.3 - i * r * 0.32, 3); c.fill(); } }
+    c.restore();
+    // patas
+    c.fillStyle = fl ? '#fff' : '#161c11';
+    const lg = Math.sin(e.anim * 10) * 4;
+    for (const [x, s] of [[r * 0.5, 1], [-r * 0.6, 1], [r * 0.5, -1], [-r * 0.6, -1]]) { c.beginPath(); c.ellipse(x + lg * s, s * r * 0.75, 6, 4, s * 0.6, 0, TAU); c.fill(); }
+    // cuerpo con escamas
+    c.fillStyle = fl ? '#fff' : '#222c19';
+    c.beginPath(); c.ellipse(0, 0, r * 1.15, r * 0.62, 0, 0, TAU); c.fill();
+    if (!fl) {
+      c.fillStyle = '#34432a';
+      for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) { c.beginPath(); c.arc(i * r * 0.28, s * r * 0.2, 2.6, 0, TAU); c.fill(); }
+    }
+    // hocico largo
+    const open = e.atk && e.atk.def === CA.mordida && e.atk.phase === 'wind' ? Math.min(1, e.atk.t * 3) : 0;
+    c.fillStyle = fl ? '#fff' : '#1e2716';
+    c.beginPath(); c.moveTo(r * 0.9, -r * 0.4); c.lineTo(r * 2.0, -r * 0.18 - open * 6); c.lineTo(r * 2.05, 0); c.lineTo(r * 2.0, r * 0.18 + open * 6); c.lineTo(r * 0.9, r * 0.4); c.closePath(); c.fill();
+    if (!fl) { c.strokeStyle = '#d8d2b8'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 6; i++) { const x = r * 1.05 + i * r * 0.15; c.moveTo(x, -r * 0.2 - open * 4); c.lineTo(x + 2, -r * 0.12); c.moveTo(x, r * 0.2 + open * 4); c.lineTo(x + 2, r * 0.12); } c.stroke(); }
+    // cabeza de hombre con sombrero de pescador
+    c.fillStyle = fl ? '#fff' : '#b9a271';
+    c.beginPath(); c.arc(r * 0.55, 0, r * 0.42, 0, TAU); c.fill();
+    if (!fl) { c.strokeStyle = '#3a2f1c'; c.lineWidth = 1.2; c.beginPath(); c.arc(r * 0.55, 0, r * 0.28, 0, TAU); c.stroke(); }
+    c.restore();
+  },
+  drawAdd(e, c, a) {
+    if (e.hidden) return;
+    eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'gold', 5, 1.2, 2.4, a);
+  },
+};
+
 export const BOSSES = {
   patasola: bossFactory('patasola'),
   mohan: bossFactory('mohan'),
   madremonte: bossFactory('madremonte'),
+  tunda: bossFactory('tunda'),
+  caiman: bossFactory('caiman'),
 };

@@ -98,6 +98,7 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   const push = e.armor && !crit ? 0.25 : 1;
   e.vx += (Math.cos(ang) * kb * push) / mass; e.vy += (Math.sin(ang) * kb * push) / mass;
   if (!e.armor && !crit && e.onHurt) e.onHurt(e);
+  if (e.D && e.D.onDamaged) e.D.onDamaged(e);
   if (e.boss) {
     e.poise -= dmg;
     if (e.poise <= 0 && e.state !== 'stagger' && e.state !== 'stun') { e.poise = e.maxPoise; e.stagger && e.stagger(e); }
@@ -226,7 +227,7 @@ export function drawTelegraphAdd(c, e) {
     c.lineWidth = 3 + (1 - q) * 2;
     c.beginPath(); c.arc(cx, cy, base + q * Math.max(e.r, 20) * 3, 0, TAU); c.stroke();
   }
-  if (rem < 0.32 && rem > 0.05) {
+  if (rem < 0.32 && rem > 0.05 && !d.noShine) {
     const wx = atT ? cx : e.x + Math.cos(a.ang) * e.r * 1.1, wy = atT ? cy : e.y + Math.sin(a.ang) * e.r * 1.1;
     const s = 10 + Math.sin((rem / 0.3) * Math.PI) * 14;
     c.fillStyle = rgba(d.color, 1);
@@ -342,6 +343,63 @@ export const STOLEN = {
         drawGround(c) { drawSpiral(c, this.x, this.y, 85 * Math.min(1, this.t * 3) * (this.t > this.life - 0.4 ? (this.life - this.t) / 0.4 : 1), this.t, 'rgba(120,190,255,') },
         light(out) { out.push({ x: this.x, y: this.y, r: 130, a: 0.35 }); },
       });
+    },
+  },
+  embestida: {
+    icon: 'charge', dur: 0.48,
+    start(p) {
+      const tg = nearestEnemy(p, 320, p.face, Math.PI);
+      p.dashAng = tg ? angTo(p, tg) : p.face; p.face = p.dashAng;
+      p.invuln = 0.5; p.dashHit = new Set();
+      Audio.play('stolenUse'); Audio.play('growl'); FX.shake(0.2);
+    },
+    update(p, dt) {
+      const k = p.t / 0.42;
+      if (k < 1) {
+        const sp = 640 * (1 - k * 0.5);
+        p.vx = Math.cos(p.dashAng) * sp; p.vy = Math.sin(p.dashAng) * sp;
+        FX.ghost(p.x, p.y, p.face, 'gold', 0.25, 13);
+        for (const e of enemiesNear(p.x, p.y, 26)) {
+          if (p.dashHit.has(e)) continue;
+          p.dashHit.add(e);
+          hitEnemy(e, 32 * p.dmgMul, p.dashAng, 380, { heavy: true, melee: false });
+          if (!e.dead && !e.boss) stunEnemy(e, 0.7);
+        }
+      }
+    },
+  },
+  doble: {
+    icon: 'twins', dur: 0.35,
+    start(p) {
+      Audio.play('stolenUse'); Audio.play('spawn');
+      const targets = G.enemies.filter((e) => !e.dead && e.spawnT <= 0 && !e.untouchable).sort((a, b) => dist(a, p) - dist(b, p));
+      for (let i = 0; i < 3; i++) {
+        const an = p.face + (i - 1) * 2.1;
+        const sx = p.x + Math.cos(an) * 30, sy = p.y + Math.sin(an) * 30;
+        const tg = targets.length ? targets[i % targets.length] : null;
+        addHazard({
+          x: sx, y: sy, sx, sy, tg, t: -i * 0.08, done: false,
+          update(dt) {
+            this.t += dt;
+            if (this.t < 0) return true;
+            const tx = this.tg && !this.tg.dead ? this.tg.x : this.sx + Math.cos(an) * 120, ty = this.tg && !this.tg.dead ? this.tg.y : this.sy + Math.sin(an) * 120;
+            const k = Math.min(1, this.t / 0.25);
+            this.x = this.sx + (tx - this.sx) * k; this.y = this.sy + (ty - this.sy) * k;
+            if (k >= 1 && !this.done) {
+              this.done = true;
+              FX.slash(this.x, this.y, rand(TAU), 2.4, 40, 1, 'purple', 0.2);
+              for (const e of enemiesNear(this.x, this.y, 40)) hitEnemy(e, 20 * G.player.dmgMul, angTo(this, e), 200, { melee: false, stop: 0.03 });
+            }
+            return this.t < 0.55;
+          },
+          drawAdd(c) {
+            if (this.t < 0) return;
+            const a = this.t > 0.35 ? (0.55 - this.t) / 0.2 : 1;
+            drawGlow(c, this.x, this.y, 30, 'purple', 0.55 * a);
+            drawGlow(c, this.x, this.y, 12, 'white', 0.5 * a);
+          },
+        });
+      }
     },
   },
   raices: {

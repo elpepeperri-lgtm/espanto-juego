@@ -13,6 +13,8 @@ export const STAGES = [
   { theme: 'monte', boss: 'patasola', waves: [[['anima', 1, { slow: true }]], [['anima', 2]], [['perro', 3]], [['espanto', 1], ['anima', 1]]] },
   { theme: 'rio', boss: 'mohan', waves: [[['perro', 2], ['fatuo', 2]], [['espanto', 1], ['fatuo', 2], ['anima', 1]], [['perro', 3], ['anima', 2], ['espanto', 1]]] },
   { theme: 'bosque', boss: 'madremonte', waves: [[['perro', 4], ['espanto', 1]], [['fatuo', 3], ['anima', 3]], [['espanto', 2], ['perro', 3], ['fatuo', 2]]] },
+  { theme: 'pueblo', boss: 'tunda', waves: [[['anima', 3], ['fatuo', 1]], [['perro', 3], ['espanto', 1]], [['fatuo', 2], ['espanto', 2], ['anima', 2]]] },
+  { theme: 'cienaga', boss: 'caiman', waves: [[['perro', 4], ['fatuo', 1]], [['anima', 2], ['fatuo', 3], ['espanto', 1]], [['espanto', 2], ['perro', 3], ['anima', 2]]] },
 ];
 
 export const UPGRADES = {
@@ -57,7 +59,7 @@ export const Game = {
       stolenUses: 0, bossesBeaten: 0, ups: {}, choices: null, upT: 0, deadT: 0, newRecord: false, herbBonus: 0, thunderT: rand(8, 14),
     };
     G.player = new Player(750, 500);
-    if (G.debug && G.debugStage != null) { G.run.stage = G.debugStage % 3; G.run.loop = Math.floor(G.debugStage / 3); }
+    if (G.debug && G.debugStage != null) { G.run.stage = G.debugStage % STAGES.length; G.run.loop = Math.floor(G.debugStage / STAGES.length); }
     Input.clearAll();
     this.startStage();
   },

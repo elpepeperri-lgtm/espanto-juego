@@ -16,7 +16,39 @@ export const THEMES = {
     ground: '#0b190f', dark: [2, 8, 7], darkA: 0.92, border: 1.25, inner: 9, palm: 0, rain: 0.2, fog: 1.5, flies: 34,
     pal: ['#050e08', '#0a1b0f', '#133118', '#2d5a2f'], river: false, mush: 18, moss: true,
   },
+  pueblo: {
+    ground: '#16130e', dark: [6, 5, 12], darkA: 0.9, border: 0.9, inner: 0, houses: 7, palm: 0.25, rain: 0.6, fog: 1.1, flies: 12,
+    pal: ['#07110b', '#0d1c13', '#16301d', '#2b4b2d'], river: false, mush: 0, moss: false, candles: 10, dirt: true,
+  },
+  cienaga: {
+    ground: '#0d1511', dark: [3, 8, 12], darkA: 0.9, border: 1.1, inner: 4, palm: 0.15, rain: 0.85, fog: 1.6, flies: 22,
+    pal: ['#06110c', '#0c1d14', '#15301f', '#284636'], river: true, hw: 128, mush: 6, moss: true,
+  },
 };
+function houseSprite(R, w, h) {
+  const S = Math.ceil(Math.max(w, h) * 1.5), m = S / 2;
+  const c = mk(S, S), x = c.getContext('2d');
+  x.save(); x.translate(m, m); x.rotate((R() - 0.5) * 0.5);
+  x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(-w / 2 + 8, -h / 2 + 10, w, h);
+  // techo de teja de barro a dos aguas, con huecos
+  const tile = ['#5a2f1e', '#4a2618', '#6b3a24', '#3d1f14'];
+  for (let side = 0; side < 2; side++) {
+    for (let yy = -h / 2; yy < h / 2; yy += 7) {
+      for (let xx = 0; xx < w / 2; xx += 9) {
+        if (R() < 0.08) continue; // tejas caídas
+        x.fillStyle = tile[Math.floor(R() * 4)];
+        const px = side ? xx : -xx - 9;
+        x.fillRect(px, yy, 8.5, 6.5);
+      }
+    }
+  }
+  x.fillStyle = '#2a140c'; x.fillRect(-2, -h / 2, 4, h);
+  x.fillStyle = 'rgba(255,200,150,0.06)'; x.fillRect(-w / 2, -h / 2, w / 2, h);
+  // hueco en el techo
+  x.fillStyle = '#0a0806'; x.beginPath(); x.ellipse((R() - 0.5) * w * 0.4, (R() - 0.5) * h * 0.4, 10 + R() * 8, 7 + R() * 6, R(), 0, TAU); x.fill();
+  x.restore();
+  return c;
+}
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 let lightCanvas = null, lctx = null, fogSpr = null, waterPat = null, waterPat2 = null;
@@ -126,8 +158,24 @@ function buildGround(W, R) {
     x.fillStyle = patches[i % 3];
     x.beginPath(); x.ellipse(R() * W.w, R() * W.h, 20 + R() * 120, 15 + R() * 80, R() * TAU, 0, TAU); x.fill();
   }
+  // calles de tierra del pueblo
+  if (T.dirt) {
+    for (let i = 0; i < 260; i++) {
+      x.fillStyle = i % 2 ? 'rgba(60,48,32,0.18)' : 'rgba(30,24,16,0.2)';
+      x.beginPath(); x.ellipse(R() * W.w, R() * W.h, 30 + R() * 90, 20 + R() * 60, R() * TAU, 0, TAU); x.fill();
+    }
+    x.strokeStyle = 'rgba(70,56,36,0.35)'; x.lineWidth = 120; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(-40, W.h / 2); x.lineTo(W.w + 40, W.h / 2 + 30); x.moveTo(W.w / 2, -40); x.lineTo(W.w / 2 - 30, W.h + 40); x.stroke();
+    // cercas rotas
+    x.strokeStyle = '#2b2116'; x.lineWidth = 3;
+    for (let i = 0; i < 14; i++) {
+      const px = R() * W.w, py = R() * W.h, a = R() * TAU;
+      for (let k = 0; k < 5; k++) { if (R() < 0.3) continue; const qx = px + Math.cos(a) * k * 16, qy = py + Math.sin(a) * k * 16; x.beginPath(); x.arc(qx, qy, 2.5, 0, TAU); x.stroke(); }
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 64, py + Math.sin(a) * 64); x.stroke();
+    }
+  }
   // trocha de tierra
-  if (!T.river) {
+  if (!T.river && !T.dirt) {
     x.lineCap = 'round';
     const y0 = W.h * (0.3 + R() * 0.4), y1 = W.h * (0.3 + R() * 0.4);
     for (const [w, col] of [[90, 'rgba(30,26,18,0.35)'], [62, 'rgba(40,34,23,0.45)'], [40, 'rgba(50,42,28,0.4)']]) {
@@ -196,8 +244,13 @@ function buildGround(W, R) {
     x.fillStyle = 'rgba(170,180,190,0.12)';
     x.beginPath(); x.ellipse(px - r * 0.25, py - r * 0.25, r * 0.5, r * 0.3, 0, 0, TAU); x.fill();
   }
-  // hongos
+  // hongos y velas
   for (const m of W.mush) {
+    if (m.candle) {
+      x.fillStyle = '#d8cfb4'; x.fillRect(m.x - 2, m.y - 2, 4, 6);
+      x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(m.x + 3, m.y + 4, 4, 2, 0, 0, TAU); x.fill();
+      continue;
+    }
     for (let k = 0; k < 4; k++) {
       x.fillStyle = k ? '#2b4d48' : '#3c6e66';
       x.beginPath(); x.arc(m.x + (R() - 0.5) * 12, m.y + (R() - 0.5) * 12, 2 + R() * 3, 0, TAU); x.fill();
@@ -223,7 +276,7 @@ export class World {
         const y = -80 + (i / 14) * (this.h + 160);
         pts.push({ x: this.w * 0.62 + Math.sin(i * 0.55 + ph) * 150 - (i / 14) * 260, y });
       }
-      this.river = { pts, hw: 92 };
+      this.river = { pts, hw: T.hw || 92 };
       const sh = [];
       const P = this.river.pts;
       for (const side of [1, -1]) {
@@ -242,6 +295,19 @@ export class World {
       this.river.path = path; this.river.edges = sh;
     }
     for (let i = 0; i < T.mush; i++) this.mush.push({ x: 120 + R() * (this.w - 240), y: 120 + R() * (this.h - 240), c: R() < 0.5 ? 'cyan' : 'moss', ph: R() * TAU });
+    // casas en ruinas del pueblo abandonado
+    if (T.houses) {
+      let tries = 0, placed = 0;
+      while (placed < T.houses && tries++ < 300) {
+        const x = 200 + R() * (this.w - 400), y = 190 + R() * (this.h - 380);
+        if (Math.hypot(x - this.w / 2, y - this.h / 2) < 240) continue;
+        if (this.trees.some((t) => Math.hypot(t.x - x, t.y - y) < 210)) continue;
+        const w = 100 + R() * 40, h = 76 + R() * 26;
+        this.trees.push({ x, y, cr: Math.max(w, h) * 0.6, r: 42, spr: houseSprite(R, w, h), ph: R() * TAU, alpha: 1, house: true });
+        placed++;
+      }
+      for (let i = 0; i < (T.candles || 0); i++) this.mush.push({ x: 160 + R() * (this.w - 320), y: 160 + R() * (this.h - 320), c: 'warm', ph: R() * TAU, candle: true });
+    }
     // árboles del borde
     const step = 78 / T.border;
     const add = (x, y, cr, solid = true) => {
@@ -356,7 +422,7 @@ export class World {
       let target = 1;
       if (P && Math.hypot(P.x - t.x, P.y - t.y) < t.cr * 0.95) target = 0.32;
       t.alpha += (target - t.alpha) * 0.12;
-      const sw = Math.sin(this.t * 0.7 + t.ph) * 2.2;
+      const sw = t.house ? 0 : Math.sin(this.t * 0.7 + t.ph) * 2.2;
       const S = t.spr.width;
       c.globalAlpha = t.alpha;
       c.drawImage(t.spr, t.x - S / 2 + sw, t.y - S / 2 + sw * 0.5);

@@ -1,5 +1,5 @@
 // Service worker: guarda todo para jugar sin internet
-const CACHE = 'espanto-v1';
+const CACHE = 'espanto-v2';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png',

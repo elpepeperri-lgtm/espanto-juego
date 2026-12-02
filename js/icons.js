@@ -172,6 +172,28 @@ export const Icons = {
     c.lineWidth = s * 0.14; c.lineCap = 'round';
     for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(-s * 0.55 + i * s * 0.12, -s * 0.7 + i * s * 0.3); c.quadraticCurveTo(s * 0.2, -s * 0.1 + i * s * 0.3, s * 0.6 + i * s * 0.1, s * 0.6 + i * s * 0.25); c.stroke(); }
   },
+  jaw(c, s) {
+    c.beginPath(); c.moveTo(-s * 0.9, -s * 0.1); c.lineTo(s * 0.9, -s * 0.45); c.lineTo(s * 0.85, -s * 0.2); c.lineTo(-s * 0.6, s * 0.1); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-s * 0.9, s * 0.15); c.lineTo(s * 0.85, s * 0.5); c.lineTo(s * 0.8, s * 0.25); c.lineTo(-s * 0.6, s * 0.3); c.closePath(); c.fill();
+    for (let i = 0; i < 5; i++) {
+      const x = -s * 0.4 + i * s * 0.28;
+      c.beginPath(); c.moveTo(x, -s * 0.05 - i * s * 0.07); c.lineTo(x + s * 0.08, s * 0.12 - i * s * 0.03); c.lineTo(x + s * 0.16, -s * 0.08 - i * s * 0.07); c.fill();
+    }
+  },
+  twins(c, s) {
+    for (const [x, a] of [[-s * 0.42, 0.45], [s * 0.42, 0.45], [0, 1]]) {
+      c.globalAlpha *= a;
+      c.beginPath(); c.arc(x, -s * 0.38, s * 0.22, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(x - s * 0.3, s * 0.75); c.quadraticCurveTo(x - s * 0.32, -s * 0.12, x, -s * 0.12); c.quadraticCurveTo(x + s * 0.32, -s * 0.12, x + s * 0.3, s * 0.75); c.closePath(); c.fill();
+      c.globalAlpha /= a;
+    }
+  },
+  charge(c, s) {
+    c.beginPath(); c.moveTo(s * 0.95, 0); c.lineTo(s * 0.2, -s * 0.55); c.lineTo(s * 0.2, -s * 0.22); c.lineTo(-s * 0.3, -s * 0.22); c.lineTo(-s * 0.3, s * 0.22); c.lineTo(s * 0.2, s * 0.22); c.lineTo(s * 0.2, s * 0.55); c.closePath(); c.fill();
+    c.globalAlpha *= 0.55;
+    for (let i = 0; i < 3; i++) c.fillRect(-s * 0.95 + i * s * 0.05, -s * 0.5 + i * s * 0.38, s * 0.45, s * 0.12);
+    c.globalAlpha /= 0.55;
+  },
   wave(c, s) {
     c.lineWidth = s * 0.15; c.lineCap = 'round';
     for (let k = 0; k < 2; k++) {
