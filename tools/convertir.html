@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>conversor</title>
+<script type="importmap">{ "imports": { "three": "../lib/three/build/three.module.min.js" } }</script>
+</head><body style="background:#111;color:#ccc;font:12px monospace"><pre id="log"></pre>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from '../lib/three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from '../lib/three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFExporter } from '../lib/three/examples/jsm/exporters/GLTFExporter.js';
+window.THREE = THREE; window.FBXLoader = FBXLoader; window.GLTFLoader = GLTFLoader; window.GLTFExporter = GLTFExporter;
+window.log = (...a) => { document.getElementById('log').textContent += a.join(' ') + '\n'; };
+window.ready = true;
+</script></body></html>

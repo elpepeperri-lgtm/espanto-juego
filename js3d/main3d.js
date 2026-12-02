@@ -1,0 +1,134 @@
+// Arranque 3D: misma lógica de juego, dibujo con Three.js + HUD 2D encima
+import { G } from '../js/state.js';
+import { Input, initInput } from '../js/input.js';
+import { Audio } from '../js/audio.js';
+import { FX } from '../js/fx.js';
+import { Game } from '../js/game.js';
+import { computeLayout, drawHUD, drawScreens, handleTaps } from '../js/ui.js';
+import { clamp } from '../js/util.js';
+import { R3, initRenderer, resize3d, updateCamera, buildEnv, updateEnv } from './scene3d.js';
+import { loadCharAssets, Campesino, Patasola, Placeholder, Anima, Espanto, Perro } from './chars3d.js';
+import { GroundOverlay, FlashLights } from './overlay3d.js';
+
+const glc = document.getElementById('gl');
+const hud = document.getElementById('hud');
+const hx = hud.getContext('2d');
+const params = new URLSearchParams(location.search);
+G.debug = params.has('debug');
+if (params.has('stage')) G.debugStage = Number(params.get('stage'));
+G.god = params.has('god');
+let dprCap = Math.min(window.devicePixelRatio || 1, 2);
+
+initRenderer(glc);
+if (params.has('near')) R3.camZoom = Number(params.get('near')) || 0.45;
+function resize() {
+  G.W = window.innerWidth; G.H = window.innerHeight;
+  G.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  hud.width = Math.round(G.W * G.dpr); hud.height = Math.round(G.H * G.dpr);
+  G.zoom = Math.min(G.H / 375, G.W / 700);
+  resize3d(G.W, G.H, dprCap);
+  computeLayout();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Input.clearAll(); } });
+
+// personajes ligados a las entidades del juego
+const chars = new Map();
+function charFor(e) {
+  let c = chars.get(e);
+  if (c) return c;
+  if (e === G.player) c = new Campesino();
+  else if (e.kind === 'patasola') c = new Patasola();
+  else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
+  else if (e.kind === 'espanto') c = new Espanto();
+  else if (e.kind === 'perro') c = new Perro();
+  else c = new Placeholder(e);
+  chars.set(e, c);
+  return c;
+}
+function syncChars(dt) {
+  const alive = new Set();
+  if (G.player && G.state !== 'title') alive.add(G.player);
+  else if (G.player) alive.add(G.player);
+  for (const e of G.enemies) alive.add(e);
+  for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
+  for (const e of alive) charFor(e).sync(e, dt);
+}
+
+let overlay, flashes;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let rdt = (now - last) / 1000; last = now;
+  if (rdt > 0.25) rdt = 0.016;
+  const dt = Math.min(rdt, 1 / 30);
+  G.realTime += rdt;
+  fpsAcc += rdt; fpsN++;
+  if (fpsAcc > 0.5) {
+    G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (G.fps < 52 && G.state === 'play') {
+      if (++slow >= 4) {
+        slow = 0;
+        // primero se bajan sombras y resolución, nunca los personajes
+        if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
+        else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
+      }
+    } else slow = 0;
+  }
+  Audio.update();
+  handleTaps();
+  Input.update();
+  if (G.fade > 0) G.fade = Math.max(0, G.fade - rdt * 1.6);
+  let simDt = 0;
+  if (G.state === 'play') {
+    if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
+    if (G.hitstop > 0) { G.hitstop -= rdt; FX.update(dt * 0.25); }
+    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; Game.update(simDt); }
+  } else if (G.state === 'title' || G.state === 'dead') {
+    if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
+    simDt = dt * G.timeScale; G.time += simDt; Game.update(simDt);
+  } else { simDt = 0; }
+  render(simDt, rdt);
+}
+
+function render(simDt, rdt) {
+  if (G.world && G.world !== R3.world) buildEnv(G.world);
+  if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
+  updateCamera();
+  updateEnv(rdt);
+  syncChars(simDt);
+  overlay.update();
+  flashes.update();
+  R3.renderer.render(R3.scene, R3.camera);
+  // HUD 2D
+  hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  hx.clearRect(0, 0, G.W, G.H);
+  if (G.run && G.player && G.player.hp / G.player.maxHp < 0.3 && !G.player.dead) {
+    const p = 0.5 + 0.5 * Math.sin(G.realTime * 6);
+    hx.globalAlpha = 0.25 + 0.2 * p; hx.strokeStyle = '#a00010'; hx.lineWidth = 40; hx.strokeRect(0, 0, G.W, G.H); hx.globalAlpha = 1;
+  }
+  FX.drawScreen(hx, G.W, G.H);
+  if (G.run && G.run.phase === 'bossIntro' && G.state === 'play') {
+    const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);
+    hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
+  }
+  if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
+  drawScreens(hx);
+  if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
+}
+
+async function start() {
+  initInput(hud);
+  resize();
+  await loadCharAssets();
+  Game.init();
+  overlay = new GroundOverlay();
+  flashes = new FlashLights();
+  window.__G = G; window.__Game = Game; window.__Input = Input; window.__R3 = R3; window.__chars = chars;
+  document.getElementById('loading').remove();
+  requestAnimationFrame(frame);
+}
+start();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

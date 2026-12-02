@@ -6,7 +6,7 @@ import { lightSprite, drawGlow, FX } from './fx.js';
 export const THEMES = {
   monte: {
     ground: '#0d1a12', dark: [3, 6, 15], darkA: 0.9, border: 1, inner: 7, palm: 0.35, rain: 0.45, fog: 1, flies: 28,
-    pal: ['#06100b', '#0c1d13', '#15301d', '#2b4b2d'], river: false, mush: 0, moss: false,
+    pal: ['#06100b', '#0c1d13', '#15301d', '#2b4b2d'], river: true, hw: 36, mush: 0, moss: false,
   },
   rio: {
     ground: '#0c1614', dark: [2, 7, 17], darkA: 0.88, border: 1, inner: 5, palm: 0.45, rain: 0.95, fog: 1.25, flies: 16,
