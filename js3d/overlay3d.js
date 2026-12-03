@@ -1,4 +1,4 @@
-// Capa en el suelo: reutiliza el dibujo 2D de telegrafiados, peligros, cortes y chispas
+﻿// Capa en el suelo: reutiliza el dibujo 2D de telegrafiados, peligros, cortes y chispas
 import * as THREE from 'three';
 import { G } from '../js/state.js';
 import { FX, rgba } from '../js/fx.js';
@@ -23,7 +23,10 @@ export class GroundOverlay {
   }
   update() {
     const span = SPAN_M / S, k = SIZE / span;
-    const cx = Math.round(G.cam.x), cy = Math.round(G.cam.y);
+    // en tercera persona se centra un poco por delante del jugador (lo que se ve)
+    let cx = G.cam.x, cy = G.cam.y;
+    if (R3.thirdPerson && G.player) { const f = 5 / S; cx = G.player.x + (G.camRightY ?? 0) * f; cy = G.player.y + (G.camRightX ?? 1) * -f; }
+    cx = Math.round(cx); cy = Math.round(cy);
     for (const x of [this.xN, this.xA]) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, SIZE, SIZE); x.setTransform(k, 0, 0, k, SIZE / 2 - cx * k, SIZE / 2 - cy * k); }
     const n = this.xN, a = this.xA;
     FX.drawDecals(n);

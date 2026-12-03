@@ -1,4 +1,4 @@
-// Jefes: La Patasola, El Mohán y La Madremonte
+﻿// Jefes: La Patasola, El MohÃ¡n y La Madremonte
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
@@ -25,7 +25,7 @@ class Boss extends Enemy {
     stunEnemy(this, 2.1);
     this.hidden = false; this.untouchable = false;
     FX.ring(this.x, this.y, this.r, this.r + 80, 0.6, 'gold', 6);
-    Audio.at('crit', this.x); FX.shake(0.4);
+    Audio.at('crit', this); FX.shake(0.4);
     this.D.onStagger && this.D.onStagger(this);
   }
   update(dt) {
@@ -62,7 +62,7 @@ function hop(e, dt, tx, ty, sp) {
   if (q > 0.92 && !e.landed) {
     e.landed = true;
     const pd = dist(e, P_());
-    Audio.at('thump', e.x, { g: clamp(0.9 - pd / 700, 0.12, 0.9) });
+    Audio.at('thump', e, { g: clamp(0.9 - pd / 700, 0.12, 0.9) });
     FX.burst(e.x, e.y + 4, e.hidden ? 5 : 3, { type: 'dust', smin: 10, smax: 50, lmin: 0.4, lmax: 0.8, zmin: 3, zmax: 6, grow: 10, drag: 3 });
     if (e.hidden) FX.decal(e.x, e.y + 3, 4, 'rgba(10,8,5,0.6)', 4);
   }
@@ -71,23 +71,23 @@ const PS = {};
 PS.zarpazo2 = {
   color: 'white', wind: 0.36, act: 0.14, rec: 0.55, dmg: 13, kb: 230, track: 9,
   shape: { type: 'arc', range: 54, arc: 2.0 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 50, -1, 'red', 0.2); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 50, -1, 'red', 0.2); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 54, 2.1),
   next: (e) => (e.phase >= 2 && Math.random() < 0.5 ? PS.salto : null),
 };
-PS.zarpazo = { ...PS.zarpazo2, wind: 0.55, rec: 0.12, act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 50, 1, 'red', 0.2); }, next: () => PS.zarpazo2 };
+PS.zarpazo = { ...PS.zarpazo2, wind: 0.55, rec: 0.12, act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 50, 1, 'red', 0.2); }, next: () => PS.zarpazo2 };
 PS.salto = {
   color: 'gold', wind: 0.75, act: 0.62, rec: 0.6, dmg: 24, kb: 320, track: 10, contact: 0.5, ringAt: 'target', steal: 'salto',
   shape: { type: 'circle', r: 88, at: 'target' },
-  start(e) { Audio.at('growl', e.x); },
-  act_(e, a) { a.sx = e.x; a.sy = e.y; e.untouchable = true; Audio.at('dodge', e.x); },
+  start(e) { Audio.at('growl', e); },
+  act_(e, a) { a.sx = e.x; a.sy = e.y; e.untouchable = true; Audio.at('dodge', e); },
   actUp(e, a, dt) {
     const k = Math.min(1, a.t / 0.5);
     e.x = a.sx + (a.tx - a.sx) * k; e.y = a.sy + (a.ty - a.sy) * k; e.vx = e.vy = 0;
     e.h = Math.sin(k * Math.PI) * 85;
     if (k >= 1 && !a.landed) {
       a.landed = true; e.h = 0; e.untouchable = false;
-      Audio.at('boom', e.x); FX.shake(0.5);
+      Audio.at('boom', e); FX.shake(0.5);
       FX.ring(e.x, e.y, 10, 95, 0.45, 'gold', 5); FX.ring(e.x, e.y, 10, 80, 0.4, 'rgba(190,170,130,0.6)', 8, false);
       FX.burst(e.x, e.y, 24, { type: 'dust', smin: 60, smax: 200, lmin: 0.4, lmax: 0.9, zmin: 5, zmax: 10, grow: 20, drag: 3 });
     }
@@ -97,13 +97,13 @@ PS.salto = {
 PS.patada = {
   color: 'red', wind: 0.72, act: 0.38, rec: 0.6, dmg: 20, kb: 330,
   shape: { type: 'circle', r: 98, at: 'self' },
-  act_(e) { Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, 0, TAU * 0.98, 96, 1, 'red', 0.35, 1.6); e.spin = 1; },
+  act_(e) { Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, 0, TAU * 0.98, 96, 1, 'red', 0.35, 1.6); e.spin = 1; },
   hits: (e, a, P) => circleHit(e.x, e.y, 98, P),
 };
 PS.emboscada = {
   color: 'white', wind: 0.6, act: 0.4, rec: 0.75, dmg: 16, kb: 280, track: 10,
   shape: { type: 'line', len: 300, w: 34 },
-  start(e) { e.hidden = false; e.untouchable = false; G.world.fogTarget = e.phase >= 2 ? 1.8 : 2.2; Audio.at('scream', e.x); },
+  start(e) { e.hidden = false; e.untouchable = false; G.world.fogTarget = e.phase >= 2 ? 1.8 : 2.2; Audio.at('scream', e); },
   act_(e, a) { e.vx = Math.cos(a.ang) * 600; e.vy = Math.sin(a.ang) * 600; },
   hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 8,
 };
@@ -111,13 +111,13 @@ KINDS.patasola = {
   r: 18, hp: 760, speed: 130, mass: 3, poise: 130, cd: [0.5, 1.1], phases: [0.6, 0.3], icon: 'leap', actFriction: 2.5,
   init(e) { e.hopT = 0; e.hopDur = 0.34; e.h = 0; e.hideT = 0; e.mode = 'duel'; e.modeT = 0; },
   intro(e, dt) {
-    if (!e.roared && e.introT < 2.2) { e.roared = true; Audio.at('scream', e.x); FX.shake(0.4); }
+    if (!e.roared && e.introT < 2.2) { e.roared = true; Audio.at('scream', e); FX.shake(0.4); }
     hop(e, dt, e.x + Math.cos(e.anim) * 40, e.y + Math.sin(e.anim) * 40, 80);
     e.x += e.vx * dt; e.y += e.vy * dt; G.world.collide(e);
     e.face = angTo(e, P_());
   },
   onPhase(e, ph) {
-    Audio.at('scream', e.x); FX.shake(0.5);
+    Audio.at('scream', e); FX.shake(0.5);
     if (ph === 1) { e.mode = 'hide'; e.modeT = 0; startHide(e); }
     if (ph === 2) { e.windMul = e.baseWind * 0.82; e.hopDur = 0.28; e.speed = 160; G.world.fogTarget = 1.8; }
   },
@@ -162,7 +162,7 @@ KINDS.patasola = {
     c.rotate(e.face + (e.spin ? (e.atk && e.atk.phase === 'act' ? e.atk.t * 30 : 0) : 0));
     if (e.atk == null) e.spin = 0;
     const r = e.r;
-    // cabellera larga que flota detrás
+    // cabellera larga que flota detrÃ¡s
     c.strokeStyle = fl ? '#fff' : '#030304'; c.lineCap = 'round';
     for (let i = 0; i < 14; i++) {
       const off = (i - 6.5) * 2.3, w = Math.sin(e.anim * 5 + i) * 6;
@@ -173,7 +173,7 @@ KINDS.patasola = {
       c.strokeStyle = 'rgba(80,95,130,0.25)'; c.lineWidth = 1;
       for (let i = 0; i < 6; i++) { const off = (i - 2.5) * 4; c.beginPath(); c.moveTo(-4, off * 0.5); c.quadraticCurveTo(-r * 1.3, off + Math.sin(e.anim * 5 + i) * 6, -r * 2.3, off * 1.5); c.stroke(); }
     }
-    // la única pierna (atrás, recogida o estirada)
+    // la Ãºnica pierna (atrÃ¡s, recogida o estirada)
     const legOut = e.h > 2 ? 0.4 : 1;
     c.fillStyle = fl ? '#fff' : '#2b1f18';
     c.beginPath(); c.ellipse(-r * 0.6 * legOut, r * 0.15, r * 0.55, r * 0.22, 0.2, 0, TAU); c.fill();
@@ -184,7 +184,7 @@ KINDS.patasola = {
     c.beginPath();
     for (let i = 0; i <= 14; i++) { const an = (i / 14) * TAU, rr = r * (0.82 + (i % 2) * 0.2); c.lineTo(Math.cos(an) * rr * 0.9, Math.sin(an) * rr * 0.75); }
     c.closePath(); c.fill();
-    // brazos larguísimos con garras
+    // brazos larguÃ­simos con garras
     const reach = e.atk && e.atk.phase === 'act' ? 16 : e.atk ? -2 : 6;
     c.strokeStyle = fl ? '#fff' : '#2b1f18'; c.lineWidth = 3.5;
     c.beginPath(); c.moveTo(0, -r * 0.6); c.quadraticCurveTo(r * 0.8, -r * 1.1, r + reach, -r * 0.75); c.moveTo(0, r * 0.6); c.quadraticCurveTo(r * 0.8, r * 1.1, r + reach, r * 0.75); c.stroke();
@@ -209,7 +209,7 @@ function startHide(e) {
   e.hidden = true; e.untouchable = true; e.atk = null; e.state = 'chase';
   e.hideT = e.phase >= 2 ? rand(1.8, 2.8) : rand(2.6, 3.8);
   G.world.fogTarget = e.phase >= 2 ? 2.6 : 3.0;
-  Audio.at('scream', e.x, {});
+  Audio.at('scream', e, {});
   FX.burst(e.x, e.y, 20, { type: 'leaf', smin: 40, smax: 160, lmin: 0.5, lmax: 1, zmin: 2, zmax: 3.5, drag: 2 });
 }
 // sombra propia (con altura del salto)
@@ -226,13 +226,13 @@ Enemy.prototype.drawShadow = function (c) {
   _ps.call(this, c);
 };
 
-// ======================= EL MOHÁN =======================
+// ======================= EL MOHÃN =======================
 const MO = {};
 MO.lanza = {
   color: 'white', wind: 0.7, act: 0.1, rec: 0.65, dmg: 10, kb: 180, track: 6,
   shape: { type: 'line', len: 260, w: 16 },
   act_(e, a) {
-    Audio.at('splash', e.x);
+    Audio.at('splash', e);
     const n = e.phase >= 1 ? 5 : 3;
     for (let i = 0; i < n; i++) {
       const an = a.ang + (i - (n - 1) / 2) * 0.24;
@@ -243,7 +243,7 @@ MO.lanza = {
 MO.remolino = {
   color: 'gold', wind: 0.95, act: 0.12, rec: 0.7, dmg: 12, kb: 120, track: 12, ringAt: 'target', steal: 'remolino',
   shape: { type: 'circle', r: 72, at: 'target' },
-  start(e) { Audio.at('water', e.x); },
+  start(e) { Audio.at('water', e); },
   windUp(e, a, dt) { if (Math.random() < 0.5) FX.p({ type: 'water', x: a.tx + rand(-50, 50), y: a.ty + rand(-50, 50), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.4, size: 1.5 }); },
   hits: (e, a, P) => a.t < 0.05 && circleHit(a.tx, a.ty, 72, P),
   act_(e, a) { a.pending = true; },
@@ -287,7 +287,7 @@ function whirlHazard(x, y, owner, delay = 0) {
 MO.ola = {
   color: 'red', wind: 0.95, act: 0.2, rec: 0.9, dmg: 18, kb: 320, track: 5,
   shape: { type: 'line', len: 340, w: 230 },
-  start(e) { Audio.at('water', e.x); },
+  start(e) { Audio.at('water', e); },
   act_(e, a) {
     waveHazard(e, a.ang, 0);
     if (e.phase >= 1) waveHazard(e, a.ang, 0.65);
@@ -329,17 +329,17 @@ MO.emerge = {
   color: 'white', wind: 0.6, act: 0.18, rec: 0.7, dmg: 17, kb: 300, ringAt: 'target',
   shape: { type: 'circle', r: 62, at: 'target' },
   start(e, a) { a.tx = e.diveX; a.ty = e.diveY; },
-  act_(e, a) { e.x = a.tx; e.y = a.ty; e.hidden = false; e.untouchable = false; Audio.at('splash', e.x); FX.shake(0.35); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 260, lmin: 0.3, lmax: 0.7, zmin: 2, zmax: 4 }); FX.ring(e.x, e.y, 10, 80, 0.4, 'blue', 5); },
+  act_(e, a) { e.x = a.tx; e.y = a.ty; e.hidden = false; e.untouchable = false; Audio.at('splash', e); FX.shake(0.35); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 260, lmin: 0.3, lmax: 0.7, zmin: 2, zmax: 4 }); FX.ring(e.x, e.y, 10, 80, 0.4, 'blue', 5); },
   hits: (e, a, P) => a.t < 0.1 && circleHit(a.tx, a.ty, 62, P),
 };
 KINDS.mohan = {
   r: 26, hp: 950, speed: 80, mass: 5, poise: 170, cd: [0.8, 1.5], phases: [0.5], icon: 'wave', light: 0,
   init(e) { e.diveT = 0; e.lastDive = 0; },
   intro(e, dt) {
-    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e.x, { f: 65 }); FX.shake(0.5); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 240 }); }
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e, { f: 65 }); FX.shake(0.5); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 240 }); }
     e.face = angTo(e, P_());
   },
-  onPhase(e) { Audio.at('roar', e.x, { f: 60 }); FX.shake(0.5); G.world.rainAmt = 1.4; Audio.setRain(1.4); e.windMul = e.baseWind * 0.88; },
+  onPhase(e) { Audio.at('roar', e, { f: 60 }); FX.shake(0.5); G.world.rainAmt = 1.4; Audio.setRain(1.4); e.windMul = e.baseWind * 0.88; },
   tick(e, dt) {
     if (G.world.inWater(e.x, e.y, 0) && Math.random() < dt * 6 && !e.hidden) FX.ring(e.x + rand(-20, 20), e.y + rand(-20, 20), 4, 30, 0.8, 'rgba(150,200,240,0.35)', 1.5, false);
   },
@@ -363,7 +363,7 @@ KINDS.mohan = {
       const r = Math.random();
       if (e.lastDive > 7 && r < 0.3) {
         e.lastDive = 0; e.hidden = true; e.untouchable = true; e.diveX = e.x; e.diveY = e.y; e.diveT = 1.8;
-        Audio.at('splash', e.x); FX.burst(e.x, e.y, 26, { type: 'water', smin: 60, smax: 200 });
+        Audio.at('splash', e); FX.burst(e.x, e.y, 26, { type: 'water', smin: 60, smax: 200 });
         return;
       }
       if (r < 0.38) beginAttack(e, MO.lanza);
@@ -410,7 +410,7 @@ const MM = {};
 MM.raices = {
   color: 'gold', wind: 0.85, act: 0.5, rec: 0.8, dmg: 22, kb: 240, track: 6,
   shape: { type: 'line', len: 420, w: 40 },
-  start(e) { Audio.at('creak', e.x); },
+  start(e) { Audio.at('creak', e); },
   act_(e, a) {
     const lines = e.phase >= 1 ? [-0.22, 0.22] : [0];
     for (const off of lines) {
@@ -426,12 +426,12 @@ MM.raices = {
 MM.barrido = {
   color: 'white', wind: 0.85, act: 0.2, rec: 0.75, dmg: 17, kb: 320, track: 5,
   shape: { type: 'arc', range: 150, arc: 2.4 },
-  act_(e, a) { Audio.at('swing', e.x, { heavy: true }); Audio.at('creak', e.x); FX.slash(e.x, e.y, a.ang, 2.4, e.r + 150, 1, 'moss', 0.32, 2.2); FX.burst(e.x + Math.cos(a.ang) * 90, e.y + Math.sin(a.ang) * 90, 20, { type: 'leaf', smin: 80, smax: 240, lmin: 0.5, lmax: 1 }); FX.shake(0.25); },
+  act_(e, a) { Audio.at('swing', e, { heavy: true }); Audio.at('creak', e); FX.slash(e.x, e.y, a.ang, 2.4, e.r + 150, 1, 'moss', 0.32, 2.2); FX.burst(e.x + Math.cos(a.ang) * 90, e.y + Math.sin(a.ang) * 90, 20, { type: 'leaf', smin: 80, smax: 240, lmin: 0.5, lmax: 1 }); FX.shake(0.25); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 150, 2.5),
 };
 MM.enredaderas = {
   color: 'red', wind: 0.35, act: 0.1, rec: 1.1, dmg: 0,
-  start(e) { Audio.at('creak', e.x); },
+  start(e) { Audio.at('creak', e); },
   act_(e) {
     const P = P_();
     const n = e.phase >= 1 ? 7 : 5;
@@ -443,7 +443,7 @@ MM.enredaderas = {
 };
 MM.llamado = {
   color: 'white', wind: 0.8, act: 0.1, rec: 0.8, dmg: 0,
-  start(e) { Audio.at('roar', e.x, { f: 110 }); },
+  start(e) { Audio.at('roar', e, { f: 110 }); },
   act_(e) {
     const lv = { hp: e.dmgMul, dmg: e.dmgMul, wind: 1 };
     for (let i = 0; i < 2; i++) { const an = rand(TAU); spawnEnemy(pick(['anima', 'perro']), clamp(e.x + Math.cos(an) * 90, 120, G.world.w - 120), clamp(e.y + Math.sin(an) * 90, 120, G.world.h - 120), lv, { spawnT: 0.8 }); }
@@ -453,11 +453,11 @@ KINDS.madremonte = {
   r: 30, hp: 1150, speed: 42, mass: 8, poise: 200, cd: [0.9, 1.6], phases: [0.5], icon: 'roots', light: 0,
   init(e) { e.lastCall = 6; e.lastTp = 0; e.sinkT = 0; e.thorn = null; },
   intro(e, dt) {
-    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e.x, { f: 100 }); FX.shake(0.5); FX.burst(e.x, e.y, 40, { type: 'leaf', smin: 80, smax: 260, lmin: 0.6, lmax: 1.2 }); }
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e, { f: 100 }); FX.shake(0.5); FX.burst(e.x, e.y, 40, { type: 'leaf', smin: 80, smax: 260, lmin: 0.6, lmax: 1.2 }); }
     e.face = angTo(e, P_());
   },
   onPhase(e) {
-    Audio.at('roar', e.x, { f: 90 }); FX.shake(0.6); e.windMul = e.baseWind * 0.88;
+    Audio.at('roar', e, { f: 90 }); FX.shake(0.6); e.windMul = e.baseWind * 0.88;
     // anillo de espinas que encierra la pelea
     const W = G.world;
     const ring = addHazard({
@@ -500,7 +500,7 @@ KINDS.madremonte = {
         }
         if (best) { e.x = best.x; e.y = best.y; }
         e.hidden = false; e.untouchable = false;
-        Audio.at('roots', e.x); FX.burst(e.x, e.y, 30, { type: 'chunk', col: '#3a2a18', smin: 60, smax: 200, lmin: 0.4, lmax: 0.8 });
+        Audio.at('roots', e); FX.burst(e.x, e.y, 30, { type: 'chunk', col: '#3a2a18', smin: 60, smax: 200, lmin: 0.4, lmax: 0.8 });
         e.cd = 0.4;
       }
       return;
@@ -513,7 +513,7 @@ KINDS.madremonte = {
       if (e.lastCall > 14 && adds < 2 && r < 0.3) { e.lastCall = 0; beginAttack(e, MM.llamado); return; }
       if (d < 70 && e.lastTp > 6) {
         e.lastTp = 0; e.hidden = true; e.untouchable = true; e.sinkT = 1.2; e.atk = null;
-        Audio.at('roots', e.x); FX.burst(e.x, e.y, 24, { type: 'leaf', smin: 40, smax: 160 });
+        Audio.at('roots', e); FX.burst(e.x, e.y, 24, { type: 'leaf', smin: 40, smax: 160 });
         return;
       }
       if (d < 170 && r < 0.4) beginAttack(e, MM.barrido);
@@ -562,22 +562,22 @@ const TU = {};
 TU.garra2 = {
   color: 'white', wind: 0.34, act: 0.14, rec: 0.55, dmg: 14, kb: 230, track: 9,
   shape: { type: 'arc', range: 52, arc: 2.0 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, -1, 'purple', 0.2); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, -1, 'purple', 0.2); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 52, 2.1),
 };
-TU.garra = { ...TU.garra2, wind: 0.6, rec: 0.12, act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, 1, 'purple', 0.2); }, next: () => TU.garra2 };
+TU.garra = { ...TU.garra2, wind: 0.6, rec: 0.12, act_(e, a) { e.vx = Math.cos(a.ang) * 240; e.vy = Math.sin(a.ang) * 240; Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 48, 1, 'purple', 0.2); }, next: () => TU.garra2 };
 TU.molinillo = {
   color: 'red', wind: 0.7, act: 0.4, rec: 0.6, dmg: 20, kb: 330,
   shape: { type: 'circle', r: 92, at: 'self' },
-  act_(e) { Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, 0, TAU * 0.98, 90, 1, 'red', 0.35, 1.6); },
+  act_(e) { Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, 0, TAU * 0.98, 90, 1, 'red', 0.35, 1.6); },
   hits: (e, a, P) => circleHit(e.x, e.y, 92, P),
 };
 TU.ilusiones = {
   color: 'gold', wind: 0.95, act: 0.42, rec: 0.7, dmg: 18, kb: 280, steal: 'doble', noShine: true,
   start(e, a) {
-    // la Tunda y dos copias rodean al jugador; solo la real (con sombra y pasos) hace daño
+    // la Tunda y dos copias rodean al jugador; solo la real (con sombra y pasos) hace daÃ±o
     const P = P_(), base = rand(TAU), real = Math.floor(rand(3));
-    Audio.at('spawn', P.x); FX.burst(e.x, e.y, 20, { type: 'ecto', col: 'purple', smin: 40, smax: 160 });
+    Audio.at('spawn', P); FX.burst(e.x, e.y, 20, { type: 'ecto', col: 'purple', smin: 40, smax: 160 });
     e.illus = [];
     for (let i = 0; i < 3; i++) {
       const an = base + (i * TAU) / 3, x = clamp(P.x + Math.cos(an) * 175, 100, G.world.w - 100), y = clamp(P.y + Math.sin(an) * 175, 100, G.world.h - 100);
@@ -587,7 +587,7 @@ TU.ilusiones = {
     a.ang = angTo(e, P);
   },
   windUp(e) { const P = P_(); e.face = angTo(e, P); if (e.atk) e.atk.ang = e.face; },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 470; e.vy = Math.sin(a.ang) * 470; Audio.at('thump', e.x, { g: 0.8 }); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 470; e.vy = Math.sin(a.ang) * 470; Audio.at('thump', e, { g: 0.8 }); },
   hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 6,
 };
 function illusion(boss, x, y) {
@@ -622,10 +622,10 @@ function illusion(boss, x, y) {
 function drawTunda(e, c, fl) {
   c.save(); c.translate(e.x, e.y); c.rotate(e.face);
   const r = e.r;
-  // cabello enmarañado
+  // cabello enmaraÃ±ado
   c.strokeStyle = fl ? '#fff' : '#050404'; c.lineWidth = 2.5; c.lineCap = 'round';
   for (let i = 0; i < 16; i++) { const an = Math.PI * 0.5 + (i / 15) * Math.PI, w = Math.sin(e.anim * 4 + i * 1.7) * 3; c.beginPath(); c.moveTo(Math.cos(an) * r * 0.3, Math.sin(an) * r * 0.3); c.lineTo(Math.cos(an) * r * 1.35 + w, Math.sin(an) * r * 1.35 - w); c.stroke(); }
-  // vestido rojo oscuro y raído
+  // vestido rojo oscuro y raÃ­do
   c.fillStyle = fl ? '#fff' : '#3a0d14';
   c.beginPath();
   for (let i = 0; i <= 16; i++) { const an = (i / 16) * TAU, rr = r * (0.95 + (i % 2) * 0.18); c.lineTo(Math.cos(an) * rr * 0.85, Math.sin(an) * rr * 0.8); }
@@ -645,12 +645,12 @@ KINDS.tunda = {
   r: 15, hp: 950, speed: 105, mass: 3, poise: 150, cd: [0.6, 1.2], phases: [0.66, 0.33], icon: 'eye', actFriction: 2.5,
   init(e) { e.disguised = false; e.disguiseT = 0; e.illus = []; },
   intro(e, dt) {
-    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('scream', e.x); FX.shake(0.4); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 200 }); }
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('scream', e); FX.shake(0.4); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 200 }); }
     e.face = angTo(e, P_());
   },
   onPhase(e, ph) {
-    // se disfraza de ánima entre otras ánimas: la verdadera tiene sombra y ojos rojizos
-    Audio.at('scream', e.x); FX.burst(e.x, e.y, 40, { type: 'ecto', col: 'purple', smin: 60, smax: 240, lmin: 0.5, lmax: 1 });
+    // se disfraza de Ã¡nima entre otras Ã¡nimas: la verdadera tiene sombra y ojos rojizos
+    Audio.at('scream', e); FX.burst(e.x, e.y, 40, { type: 'ecto', col: 'purple', smin: 60, smax: 240, lmin: 0.5, lmax: 1 });
     e.atk = null; e.state = 'chase'; e.disguised = true; e.disguiseT = 14; e.armor = false;
     const lv = { hp: 1, dmg: e.dmgMul, wind: 1 };
     const pos = [[e.x, e.y]];
@@ -662,7 +662,7 @@ KINDS.tunda = {
   onDamaged(e) {
     if (!e.disguised) return;
     e.disguised = false; e.armor = true;
-    Audio.at('scream', e.x); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 220 });
+    Audio.at('scream', e); FX.burst(e.x, e.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 220 });
     for (const o of G.enemies) if (!o.boss && !o.dead && o.kind === 'anima') { o.dead = true; o.deathT = 0; FX.burst(o.x, o.y, 12, { type: 'ecto', col: 'cyan' }); }
     G.world.fogTarget = G.world.T.fog;
     e.stagger();
@@ -697,19 +697,19 @@ KINDS.tunda = {
   },
 };
 
-// ======================= EL HOMBRE CAIMÁN =======================
+// ======================= EL HOMBRE CAIMÃN =======================
 const CA = {};
 CA.mordida = {
   color: 'white', wind: 0.62, act: 0.16, rec: 0.55, dmg: 18, kb: 260, track: 7,
   shape: { type: 'arc', range: 62, arc: 1.3 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('crit', e.x); FX.shake(0.2); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 260; e.vy = Math.sin(a.ang) * 260; Audio.at('crit', e); FX.shake(0.2); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 62, 1.4),
 };
 CA.embestida = {
   color: 'gold', wind: 0.82, act: 0.55, rec: 0.8, dmg: 22, kb: 360, track: 8, steal: 'embestida',
   shape: { type: 'line', len: 340, w: 46 },
-  start(e) { Audio.at('growl', e.x); },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 640; e.vy = Math.sin(a.ang) * 640; Audio.at('splash', e.x); },
+  start(e) { Audio.at('growl', e); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 640; e.vy = Math.sin(a.ang) * 640; Audio.at('splash', e); },
   actUp(e, a) { if (Math.random() < 0.6) FX.p({ type: G.world.inWater(e.x, e.y, 0) ? 'water' : 'dust', x: e.x, y: e.y, vx: rand(-40, 40), vy: rand(-40, 40), life: 0.4, size: 3, grow: 8, drag: 3 }); },
   hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 4,
   next: (e) => (e.phase >= 1 && Math.random() < 0.5 ? CA.embestida2 : null),
@@ -718,7 +718,7 @@ CA.embestida2 = { ...CA.embestida, wind: 0.55, next: null };
 CA.coletazo = {
   color: 'red', wind: 0.65, act: 0.3, rec: 0.6, dmg: 20, kb: 340,
   shape: { type: 'circle', r: 105, at: 'self' },
-  act_(e) { Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, e.face + Math.PI, TAU * 0.98, 100, -1, 'red', 0.35, 1.8); e.spinT = 0.3; },
+  act_(e) { Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, e.face + Math.PI, TAU * 0.98, 100, -1, 'red', 0.35, 1.8); e.spinT = 0.3; },
   hits: (e, a, P) => circleHit(e.x, e.y, 105, P),
 };
 CA.emerge = { ...MO.emerge, color: 'red', dmg: 20, shape: { type: 'circle', r: 66, at: 'target' }, hits: (e, a, P) => a.t < 0.1 && circleHit(a.tx, a.ty, 66, P) };
@@ -726,10 +726,10 @@ KINDS.caiman = {
   r: 22, hp: 1050, speed: 95, mass: 6, poise: 180, cd: [0.7, 1.3], phases: [0.5], icon: 'jaw', actFriction: 2.2,
   init(e) { e.lastDive = 3; },
   intro(e, dt) {
-    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e.x, { f: 55 }); FX.shake(0.5); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 240 }); }
+    if (!e.roared && e.introT < 2.3) { e.roared = true; Audio.at('roar', e, { f: 55 }); FX.shake(0.5); FX.burst(e.x, e.y, 30, { type: 'water', smin: 80, smax: 240 }); }
     e.face = angTo(e, P_());
   },
-  onPhase(e) { Audio.at('roar', e.x, { f: 50 }); FX.shake(0.5); e.windMul = e.baseWind * 0.85; e.speed = 120; },
+  onPhase(e) { Audio.at('roar', e, { f: 50 }); FX.shake(0.5); e.windMul = e.baseWind * 0.85; e.speed = 120; },
   tick(e, dt) { if (e.spinT > 0) e.spinT -= dt; },
   ai(e, dt) {
     const P = P_();
@@ -751,7 +751,7 @@ KINDS.caiman = {
       const r = Math.random();
       if (inW && e.lastDive > 6 && r < 0.35) {
         e.lastDive = 0; e.hidden = true; e.untouchable = true; e.diveX = e.x; e.diveY = e.y; e.diveT = 1.6;
-        Audio.at('splash', e.x); FX.burst(e.x, e.y, 26, { type: 'water', smin: 60, smax: 200 });
+        Audio.at('splash', e); FX.burst(e.x, e.y, 26, { type: 'water', smin: 60, smax: 200 });
         return;
       }
       if (d < 125) beginAttack(e, r < 0.55 ? CA.mordida : CA.coletazo);

@@ -106,6 +106,30 @@ export const Icons = {
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? s * 0.4 : s * 0.95; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
     c.closePath(); c.fill();
   },
+  target(c, s) {
+    c.lineWidth = s * 0.16; c.beginPath(); c.arc(0, 0, s * 0.6, 0, TAU); c.stroke();
+    for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2); c.fillRect(-s * 0.08, -s * 1.0, s * 0.16, s * 0.42); c.restore(); }
+    c.beginPath(); c.arc(0, 0, s * 0.14, 0, TAU); c.fill();
+  },
+  orbit(c, s) {
+    // flechas curvas alrededor de un punto: girar la cámara
+    c.lineWidth = s * 0.15;
+    for (const k of [0, Math.PI]) {
+      c.beginPath(); c.arc(0, 0, s * 0.75, k + 0.35, k + 2.5); c.stroke();
+      const a = k + 2.5, x = Math.cos(a) * s * 0.75, y = Math.sin(a) * s * 0.75;
+      c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2);
+      c.beginPath(); c.moveTo(s * 0.3, 0); c.lineTo(-s * 0.12, -s * 0.24); c.lineTo(-s * 0.12, s * 0.24); c.closePath(); c.fill(); c.restore();
+    }
+    c.beginPath(); c.arc(0, 0, s * 0.22, 0, TAU); c.fill();
+  },
+  lantern(c, s, on = true) {
+    c.lineWidth = s * 0.12;
+    c.beginPath(); c.arc(0, -s * 0.78, s * 0.2, Math.PI, 0); c.stroke();
+    c.fillRect(-s * 0.42, -s * 0.62, s * 0.84, s * 0.14); c.fillRect(-s * 0.42, s * 0.62, s * 0.84, s * 0.16);
+    c.strokeRect(-s * 0.32, -s * 0.48, s * 0.64, s * 1.1);
+    if (on) { c.beginPath(); c.moveTo(0, -s * 0.3); c.quadraticCurveTo(s * 0.26, s * 0.1, 0, s * 0.45); c.quadraticCurveTo(-s * 0.26, s * 0.1, 0, -s * 0.3); c.fill(); }
+    else { c.beginPath(); c.moveTo(-s * 0.7, -s * 0.7); c.lineTo(s * 0.7, s * 0.8); c.stroke(); }
+  },
   plus(c, s) { c.fillRect(-s * 0.18, -s * 0.7, s * 0.36, s * 1.4); c.fillRect(-s * 0.7, -s * 0.18, s * 1.4, s * 0.36); },
   eye(c, s) {
     c.beginPath(); c.moveTo(-s * 0.95, 0); c.quadraticCurveTo(0, -s * 0.85, s * 0.95, 0); c.quadraticCurveTo(0, s * 0.85, -s * 0.95, 0); c.fill();

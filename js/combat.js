@@ -1,4 +1,4 @@
-// Núcleo del combate: golpes, parry/bloqueo, robo de movimientos, telegrafiado y peligros de área
+﻿// NÃºcleo del combate: golpes, parry/bloqueo, robo de movimientos, telegrafiado y peligros de Ã¡rea
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
@@ -27,7 +27,7 @@ export function strikePlayer(src, o) {
   const P = G.player;
   if (!P || P.dead) return 'none';
   const sx = src.x ?? P.x, sy = src.y ?? P.y;
-  const pan = Audio.panX(sx);
+  const pan = Audio.panX(sx, sy);
   if (P.state === 'dodge' || (P.leap && P.invuln > 0)) {
     if (P.state === 'dodge' && G.time - P.dodgeT0 < 0.22) {
       FX.slow(0.35, 0.3); Audio.play('perfectDodge');
@@ -66,7 +66,7 @@ export function strikePlayer(src, o) {
       G.tut.parried = true;
       return 'parry';
     }
-    // bloqueo normal: gasta aguante, algo de daño
+    // bloqueo normal: gasta aguante, algo de daÃ±o
     P.st -= o.dmg * 2.3; P.stDelay = 0.7;
     P.hp -= o.dmg * 0.12;
     P.vx += Math.cos(ang) * (o.kb ?? 200) * 0.45; P.vy += Math.sin(ang) * (o.kb ?? 200) * 0.45;
@@ -110,8 +110,8 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   FX.shake(heavy ? 0.26 : 0.12);
   FX.hitstop(crit ? 0.13 : (o.stop ?? 0.05));
   FX.light(hx, hy, 70, 0.6, 0.15, crit ? 'gold' : 'white');
-  Audio.at('hit', e.x, { heavy, ghost: e.ghost });
-  if (crit) { Audio.at('crit', e.x); FX.ring(e.x, e.y, e.r, e.r + 50, 0.35, 'gold', 4); }
+  Audio.at('hit', e, { heavy, ghost: e.ghost });
+  if (crit) { Audio.at('crit', e); FX.ring(e.x, e.y, e.r, e.r + 50, 0.35, 'gold', 4); }
   if (G.run) G.run.score += Math.round(dmg);
   if (e.hp <= 0) killEnemy(e, ang);
 }
@@ -119,7 +119,7 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
 export function killEnemy(e, ang = 0) {
   if (e.dead) return;
   e.dead = true; e.deathT = 0; e.atk = null;
-  Audio.at('death', e.x, { ghost: e.ghost });
+  Audio.at('death', e, { ghost: e.ghost });
   FX.burst(e.x, e.y, e.boss ? 60 : 22, { type: e.ghost ? 'ecto' : 'blood', col: e.ghostCol || 'cyan', smin: 40, smax: e.boss ? 380 : 220, lmin: 0.3, lmax: 0.9, zmin: 2, zmax: 4.5, drag: 3 });
   FX.burst(e.x, e.y, 10, { type: 'spark', col: e.boss ? 'gold' : 'white', smin: 100, smax: 300, lmin: 0.2, lmax: 0.5 });
   if (!e.ghost) FX.decal(e.x, e.y, e.r * 1.4, 'rgba(60,5,10,0.5)', 16);
@@ -134,7 +134,7 @@ export function beginAttack(e, def, extra = {}) {
   const P = G.player;
   e.atk = { def, t: 0, phase: 'wind', hit: false, ang: angTo(e, P), tx: P.x, ty: P.y, shined: false, ...extra };
   e.state = 'attack';
-  const pan = Audio.panX(e.x);
+  const pan = Audio.panX(e.x, e.y);
   Audio.play(def.color === 'gold' ? 'teleGold' : def.color === 'red' ? 'teleRed' : 'teleWhite', { pan });
   def.start && def.start(e, e.atk);
   if (G.run && G.run.stage === 0 && G.run.loop === 0) {
@@ -151,7 +151,7 @@ export function updateAttack(e, dt) {
     if (d.track && a.t < W - 0.28) { a.ang = turnToward(a.ang, angTo(e, P), dt * d.track); a.tx = P.x; a.ty = P.y; }
     e.face = a.ang;
     d.windUp && d.windUp(e, a, dt);
-    if (!a.shined && a.t >= W - 0.3) { a.shined = true; Audio.at('shine', e.x); }
+    if (!a.shined && a.t >= W - 0.3) { a.shined = true; Audio.at('shine', e); }
     if (a.t >= W) { a.phase = 'act'; a.t = 0; d.act_ && d.act_(e, a); }
   } else if (a.phase === 'act') {
     d.actUp && d.actUp(e, a, dt);
@@ -238,7 +238,7 @@ export function drawTelegraphAdd(c, e) {
   }
 }
 
-// ---------- peligros (áreas, proyectiles) ----------
+// ---------- peligros (Ã¡reas, proyectiles) ----------
 export function addHazard(h) { G.hazards.push(h); return h; }
 
 // proyectil que se puede bloquear o devolver con parry
@@ -282,7 +282,7 @@ export function projectile(o) {
   });
 }
 
-// ---------- movimientos robados (versión del jugador) ----------
+// ---------- movimientos robados (versiÃ³n del jugador) ----------
 function enemiesNear(x, y, r) { return G.enemies.filter((e) => !e.dead && e.spawnT <= 0 && !e.untouchable && Math.hypot(e.x - x, e.y - y) < r + e.r); }
 export const STOLEN = {
   alarido: {
@@ -420,12 +420,12 @@ export function useStolen(p) {
   p.charges--; p.stolenUse = p.stolen; p.state = 'stolen'; p.t = 0;
   p.stopBlock && p.stopBlock();
   S.start(p);
-  if (p.charges <= 0) p.stolen = p.stolen; // se conserva el ícono apagado
+  if (p.charges <= 0) p.stolen = p.stolen; // se conserva el Ã­cono apagado
   G.tut.usedStolen = true;
   if (G.run) G.run.stolenUses++;
 }
 
-// raíz que brota del suelo (la usan la Madremonte y el jugador)
+// raÃ­z que brota del suelo (la usan la Madremonte y el jugador)
 export function rootSpike(x, y, delay, team, o = {}) {
   return {
     x, y, t: -delay, team, hit: false, life: o.life ?? 0.9, dmg: o.dmg ?? 26, r: o.r ?? 30, color: o.color ?? 'gold', steal: o.steal,
@@ -433,7 +433,7 @@ export function rootSpike(x, y, delay, team, o = {}) {
       this.t += dt;
       if (this.t >= 0 && !this.hit) {
         this.hit = true;
-        Audio.at('roots', this.x, {});
+        Audio.at('roots', this, {});
         FX.burst(this.x, this.y, 8, { type: 'chunk', col: '#3a2a18', smin: 60, smax: 160, lmin: 0.3, lmax: 0.6, zmin: 2, zmax: 4, drag: 4 });
         if (this.team === 'player') {
           for (const e of enemiesNear(this.x, this.y, this.r)) { hitEnemy(e, this.dmg * G.player.dmgMul, angTo(this, e), 120, { melee: false, stop: 0.03 }); if (!e.dead) stunEnemy(e, e.boss ? 0.7 : 1.6); }
@@ -447,7 +447,7 @@ export function rootSpike(x, y, delay, team, o = {}) {
     drawAdd(c) {
       if (this.t >= 0 || this.team === 'player') return;
       const rem = -this.t, P = G.player;
-      // el anillo de tiempo solo aparece en las raíces cercanas al jugador
+      // el anillo de tiempo solo aparece en las raÃ­ces cercanas al jugador
       if (rem < 0.5 && Math.hypot(P.x - this.x, P.y - this.y) < this.r + 60) {
         const q = rem / 0.5;
         c.strokeStyle = rgba(this.color, 0.9 * (1 - q * 0.6)); c.lineWidth = 3;

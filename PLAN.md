@@ -177,3 +177,49 @@ Esto es mucho más grande que lo anterior: es un juego de exploración de varias
 
 1. **Fase A**, para que puedas jugar algo completo pronto: pueblo + monte + quebrada, con día y noche y Patasola. Al ganarle se cruza la quebrada con el Salto y se llega a un secreto en la orilla alta. Incluye mapa, aceite, comida, rescate del niño y guardado.
 2. Después, una zona y un mito por fase (B → F). Cada fase se publica en el mismo link.
+
+---
+
+## 13. Mejoras pedidas (2026-12-03)
+
+### 13.1 Cámara libre: hecha
+- Tercera persona detrás del hombro derecho. Se gira arrastrando el dedo en la parte libre de la mitad derecha (izquierda, derecha, arriba y abajo con límite). Funciona a la vez que el joystick y los botones (multitouch).
+- El joystick es relativo a la cámara: adelante es hacia donde se mira.
+- No atraviesa árboles ni casas: dos rayos (desde el hombro y desde la cabeza) la acercan sola. Las copas que tapan la vista se vuelven transparentes.
+- **Botón de fijar objetivo** (mira): la cámara sigue al enemigo, los ataques y el bloqueo apuntan a él, y aparece una mira roja encima. Se suelta con el mismo botón o si el enemigo muere o se aleja.
+- Al correr sin tocar la cámara, se acomoda sola detrás.
+- **Sensibilidad** de 1 a 5 en pausa (ícono de giro con puntos). Se guarda en el teléfono.
+- En PC: Q/E giran la cámara. Con `?top` se ve la vista vieja desde arriba.
+- Costó ~3 h.
+
+### 13.2 Sorpresas ordenadas por diversión por hora
+
+| # | Sorpresa | Horas | Necesita | Diversión/hora |
+|---|---|---|---|---|
+| 1 | **Apagar el farol**: con el farol apagado los mitos no te ven (sigilo) pero casi no ves | 2–3 | nada | muy alta |
+| 2 | **Sonido que se ve**: onda en el borde de la pantalla del lado del ruido | 1,5–2 | nada | muy alta |
+| 3 | **Impacto**: cámara lenta en el parry perfecto, chispas, sacudida y golpe fuerte | 1–2 | nada | muy alta |
+| 4 | **Tormenta eléctrica**: cada rayo ilumina el monte y deja ver siluetas escondidas | 2–3 | nada | alta |
+| 5 | **Clima**: la lluvia gasta más aceite y el barro hace resbalar | 1–2 | aceite (fase A) | alta |
+| 6 | **Lanzar el farol**: bomba de fuego que se propaga por pasto seco; te quedas sin luz hasta recogerlo | 4–6 | nada | alta |
+| 7 | **Entorno como arma**: patear a la quebrada, empujar contra rocas, cortar ramas que caen | 4–6 | nada | alta |
+| 8 | **Remates especiales** con el enemigo casi muerto | 3–4 | nada | media-alta |
+| 9 | **Noches especiales**: luna llena (mitos más fuertes y mejores premios) y noche de ánimas en el cementerio | 2–3 | día/noche (fase A) | media-alta |
+| 10 | **Variedad**: que no haya dos peleas seguidas iguales (mezcla enemigos, terreno y clima) | 3–4 | fase A | media-alta |
+| 11 | **Persecución al amanecer**: un mito te caza y hay que llegar al pueblo antes del sol | 3–4 | mundo abierto (fase A) | media |
+| 12 | **Fusión de ataques**: dos robados forman uno nuevo (ej. Salto + Remolino = caer del cielo en un remolino) | 5–8 | varios mitos | media |
+| 13 | **Mitos que se pelean** entre ellos si los juntas | 4–6 | fases B y E | media |
+| 14 | **Mitos secretos**: Candileja (3–4 h), Sombrerón (6–8 h), Silbón (6–8 h) | 15–20 | mundo abierto | media |
+| 15 | **Mula** para viajar rápido que se asusta con los mitos | 6–10 | mundo abierto | baja |
+
+**Total que suman las sorpresas: ~57–83 h.** Con lo que ya estaba (80–110 h), el juego completo queda en **~140–190 h**.
+
+### 13.3 Recomendación
+- **Hacer ya (1 a 8), unas 19–28 h:** funcionan en la arena actual y mejoran todo lo demás.
+- **Junto con las fases del mundo (5, 9, 10, 11):** dependen del día, la noche y el aceite.
+- **Dejar para después por caros:**
+  - la **mula** (necesita animal nuevo, montar y caerse);
+  - el **Sombrerón** y el **Silbón** (dos jefes completos);
+  - los **mitos que se pelean** (necesita al Caimán y al Mohán en el mundo);
+  - la **fusión**: primero solo 3 combinaciones (~3 h) y el resto al final.
+- La **Candileja** es barata (una bola de fuego que persigue) y puede entrar pronto como primer mito secreto.

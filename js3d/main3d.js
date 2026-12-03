@@ -1,4 +1,4 @@
-// Arranque 3D: misma lógica de juego, dibujo con Three.js + HUD 2D encima
+﻿// Arranque 3D: misma lÃ³gica de juego, dibujo con Three.js + HUD 2D encima
 import { G } from '../js/state.js';
 import { Input, initInput } from '../js/input.js';
 import { Audio } from '../js/audio.js';
@@ -9,6 +9,8 @@ import { clamp } from '../js/util.js';
 import { R3, initRenderer, resize3d, updateCamera, buildEnv, updateEnv } from './scene3d.js';
 import { loadCharAssets, Campesino, Patasola, Placeholder, Anima, Espanto, Perro } from './chars3d.js';
 import { GroundOverlay, FlashLights } from './overlay3d.js';
+import { CAM, updateCamera3p, toggleLock, toScreen, saveCamCfg } from './camera3d.js';
+import { Icons } from '../js/icons.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -20,6 +22,9 @@ G.god = params.has('god');
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
 
 initRenderer(glc);
+// cámara libre en tercera persona (?top = vista vieja desde arriba)
+R3.thirdPerson = !params.has('top');
+if (R3.thirdPerson) G.camCfg = { get sens() { return CAM.sens; }, cycle() { CAM.sens = CAM.sens % 5 + 1; saveCamCfg(); } };
 if (params.has('near')) R3.camZoom = Number(params.get('near')) || 0.45;
 function resize() {
   G.W = window.innerWidth; G.H = window.innerHeight;
@@ -28,6 +33,12 @@ function resize() {
   G.zoom = Math.min(G.H / 375, G.W / 700);
   resize3d(G.W, G.H, dprCap);
   computeLayout();
+  if (R3.thirdPerson) {
+    const L = G.layout, u = L.u, A = L.btn.attack;
+    L.camDrag = true;
+    // fijar objetivo: arriba del grupo de botones
+    L.tog = { lock: { x: A.x + 6 * u, y: A.y - 178 * u, r: 25 * u, pt: -9 } };
+  }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -70,7 +81,7 @@ function frame(now) {
     if (G.fps < 52 && G.state === 'play') {
       if (++slow >= 4) {
         slow = 0;
-        // primero se bajan sombras y resolución, nunca los personajes
+        // primero se bajan sombras y resoluciÃ³n, nunca los personajes
         if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
         else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
       }
@@ -79,6 +90,10 @@ function frame(now) {
   Audio.update();
   handleTaps();
   Input.update();
+  for (const t of Input.toggles.splice(0)) {
+    if (G.state !== 'play') continue;
+    if (t === 'lock') { const on = toggleLock(); Audio.play(on ? 'select' : 'ui'); }
+  }
   if (G.fade > 0) G.fade = Math.max(0, G.fade - rdt * 1.6);
   let simDt = 0;
   if (G.state === 'play') {
@@ -95,7 +110,7 @@ function frame(now) {
 function render(simDt, rdt) {
   if (G.world && G.world !== R3.world) buildEnv(G.world);
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
-  updateCamera();
+  if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
   updateEnv(rdt);
   syncChars(simDt);
   overlay.update();
@@ -114,8 +129,28 @@ function render(simDt, rdt) {
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
   if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
+  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') drawCamHUD(hx);
   drawScreens(hx);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
+}
+
+// botón de fijar objetivo y la mira sobre el enemigo fijado
+function drawCamHUD(c) {
+  const L = G.layout, u = L.u, B = L.tog.lock, on = !!CAM.lock;
+  const pr = G.realTime - B.pt < 0.12;
+  c.fillStyle = pr ? 'rgba(255,255,255,0.2)' : on ? 'rgba(120,20,20,0.5)' : 'rgba(12,16,26,0.42)';
+  c.beginPath(); c.arc(B.x, B.y, B.r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = on ? 'rgba(255,120,100,0.9)' : 'rgba(255,255,255,0.26)'; c.lineWidth = 2; c.stroke();
+  c.save(); c.translate(B.x, B.y); c.fillStyle = c.strokeStyle = on ? '#ff8a70' : 'rgba(255,255,255,0.85)'; Icons.target(c, B.r * 0.5); c.restore();
+  if (on) {
+    const e = CAM.lock, p = toScreen(e.x, e.y, e === G.boss ? 1.3 : 0.9);
+    if (p && p.on) {
+      const s = (14 + Math.sin(G.realTime * 6) * 2) * u;
+      c.strokeStyle = 'rgba(255,90,70,0.9)'; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(p.x, p.y - s); c.lineTo(p.x + s, p.y); c.lineTo(p.x, p.y + s); c.lineTo(p.x - s, p.y); c.closePath(); c.stroke();
+      c.fillStyle = 'rgba(255,90,70,0.9)'; c.beginPath(); c.arc(p.x, p.y, 2.5 * u, 0, Math.PI * 2); c.fill();
+    }
+  }
 }
 
 async function start() {
@@ -125,7 +160,7 @@ async function start() {
   Game.init();
   overlay = new GroundOverlay();
   flashes = new FlashLights();
-  window.__G = G; window.__Game = Game; window.__Input = Input; window.__R3 = R3; window.__chars = chars;
+  window.__G = G; window.__Game = Game; window.__Input = Input; window.__R3 = R3; window.__chars = chars; window.__CAM = CAM;
   document.getElementById('loading').remove();
   requestAnimationFrame(frame);
 }

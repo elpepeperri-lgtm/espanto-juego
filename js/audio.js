@@ -1,4 +1,4 @@
-// Sonido 100% sintetizado con Web Audio
+﻿// Sonido 100% sintetizado con Web Audio
 import { G } from './state.js';
 import { clamp, rand, randi, pick } from './util.js';
 
@@ -163,7 +163,7 @@ const SFX = {
   gameover(t) { [330, 262, 220, 165].forEach((f, i) => tn(t + i * 0.28, 1.1, { f, type: 'triangle', g: 0.13, a: 0.02 })); },
 };
 
-// ---------- Música: cumbia nocturna (tambor alegre, llamador, bombo, maracas, gaita) ----------
+// ---------- MÃºsica: cumbia nocturna (tambor alegre, llamador, bombo, maracas, gaita) ----------
 const SCALE = [164.8, 196, 220, 246.9, 261.6, 293.7, 329.6, 392, 440, 523.3];
 function drum(t, kind, v) {
   const B = mus;
@@ -233,7 +233,7 @@ function ambient() {
       const f = rand(170, 320), p = rand(-0.8, 0.8);
       for (let i = 0; i < 2; i++) tn(t + i * 0.13, 0.1, { f, f2: f * 0.8, type: 'square', lp: 650, g: 0.022, pan: p, bus: amb });
     } else {
-      // pájaro nocturno lejano
+      // pÃ¡jaro nocturno lejano
       const f = rand(700, 1000), p = rand(-1, 1);
       tn(t, 0.35, { f, f2: f * 0.7, g: 0.018, pan: p, bus: amb, a: 0.05 });
       tn(t + 0.5, 0.45, { f: f * 0.9, f2: f * 0.6, g: 0.015, pan: p, bus: amb, a: 0.05 });
@@ -247,7 +247,7 @@ export const Audio = {
     if (!ac) return;
     if (ac.state !== 'running') ac.resume();
     if (!this._primed) {
-      // iOS: reproducir un buffer vacío dentro del gesto termina de desbloquear el audio
+      // iOS: reproducir un buffer vacÃ­o dentro del gesto termina de desbloquear el audio
       this._primed = true;
       const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource();
       s.buffer = b; s.connect(ac.destination); s.start(0);
@@ -259,9 +259,17 @@ export const Audio = {
     const f = SFX[name];
     if (f) f(ac.currentTime + (o.delay || 0), o.pan || 0, o);
   },
-  // paneo según posición en pantalla
-  panX(x) { return clamp((x - G.cam.x) * G.zoom / (G.W * 0.5), -1, 1) * 0.85; },
-  at(name, x, o = {}) { this.play(name, { ...o, pan: this.panX(x) }); },
+  // paneo segÃºn posiciÃ³n en pantalla
+  panX(x, y) {
+    // en 3D la cámara gira: se usa su eje derecho
+    if (G.camRightX !== undefined && y !== undefined && G.player) return clamp(((x - G.player.x) * G.camRightX + (y - G.player.y) * G.camRightY) / 320, -1, 1) * 0.85;
+    return clamp((x - G.cam.x) * G.zoom / (G.W * 0.5), -1, 1) * 0.85;
+  },
+  at(name, p, o = {}) {
+    const x = typeof p === 'object' ? p.x : p, y = typeof p === 'object' ? p.y : undefined;
+    this.play(name, { ...o, pan: this.panX(x, y) });
+    G.onSound && G.onSound(name, x, y);
+  },
   setMuted(m) {
     G.muted = m;
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.05);

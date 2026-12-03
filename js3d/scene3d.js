@@ -1,4 +1,4 @@
-// Escena 3D: renderizador, cámara inclinada, luz de luna, niebla y escenario generado del mundo 2D
+﻿// Escena 3D: renderizador, cÃ¡mara inclinada, luz de luna, niebla y escenario generado del mundo 2D
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G } from '../js/state.js';
@@ -20,7 +20,7 @@ export function initRenderer(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05080e);
   scene.fog = new THREE.FogExp2(0x070b13, 0.034);
-  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.5, 80);
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 90);
   const hemi = new THREE.HemisphereLight(0x2a3a60, 0x0b0a08, 1.5);
   scene.add(hemi); R3.hemi = hemi;
   const moon = new THREE.DirectionalLight(0x8aa0ff, 0.9);
@@ -35,8 +35,8 @@ export function resize3d(w, h, dpr) {
   R3.renderer.setPixelRatio(dpr);
   R3.renderer.setSize(w, h, false);
   R3.camera.aspect = w / h;
-  // en pantallas angostas se aleja un poco para no perder el campo de visión
-  R3.camera.fov = w / h < 1.6 ? 46 : 40;
+  // en pantallas angostas se aleja un poco para no perder el campo de visiÃ³n
+  R3.camera.fov = R3.thirdPerson ? (w / h < 1.6 ? 60 : 52) : (w / h < 1.6 ? 46 : 40);
   R3.camera.updateProjectionMatrix();
 }
 
@@ -88,9 +88,9 @@ export function buildEnv(world) {
   if (R3.env) { R3.scene.remove(R3.env.group); R3.env.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   const R = rng(world.w * 7 + world.trees.length);
   const group = new THREE.Group();
-  const env = { group, trees: [], flies: null, rain: null, fog: [], water: null, world, t: 0, lights: [] };
+  const env = { group, blockers: [], trees: [], flies: null, rain: null, fog: [], water: null, world, t: 0, lights: [] };
   const W = world.w * S, H = world.h * S;
-  // suelo (más grande que la arena para que no se vea el vacío)
+  // suelo (mÃ¡s grande que la arena para que no se vea el vacÃ­o)
   const gt = groundTextures(world.theme);
   const gmat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.96, metalness: 0 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, H + 40), gmat);
@@ -98,7 +98,7 @@ export function buildEnv(world) {
   gt.map.repeat.set((W + 40) / 5, (H + 40) / 5); gt.normal.repeat.copy(gt.map.repeat);
   ground.receiveShadow = true;
   group.add(ground);
-  // quebrada / río
+  // quebrada / rÃ­o
   if (world.river) {
     const P = world.river.pts, hw = world.river.hw * S;
     const pos = [], uv = [], idx = [];
@@ -136,14 +136,14 @@ export function buildEnv(world) {
       group.add(rk);
     }
   }
-  // árboles
+  // Ã¡rboles
   const bark = barkTextures();
   const trunkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, roughness: 0.95 });
   const leafMap = leafTexture();
   const palette = { monte: 0x2a4a2a, rio: 0x2a463a, bosque: 0x2d5a2f, pueblo: 0x2b4b2d, cienaga: 0x284636 }[world.theme] || 0x2a4a2a;
   for (const t of world.trees) {
     const x = t.x * S, z = t.y * S, cr = t.cr * S;
-    if (t.house) { group.add(houseMesh(R, t, x, z)); continue; }
+    if (t.house) { group.add(houseMesh(R, t, x, z)); env.blockers.push({ x, z, r: cr * 0.75, y0: -1, y1: 3.6 }); continue; }
     const th = 2.6 + R() * 1.6;
     const tr = Math.max(0.18, (t.r || 14) * S * 0.75);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tr * 0.6, tr, th, 9), trunkMat);
@@ -154,7 +154,9 @@ export function buildEnv(world) {
     const can = new THREE.Mesh(canopyGeometry(R, Math.max(1.2, cr * 0.85)), cmat);
     can.position.set(x, th + 0.6, z);
     group.add(can);
-    env.trees.push({ x: t.x, y: t.y, cr: t.cr, mat: cmat });
+    const crr = Math.max(1.2, cr * 0.85);
+    env.trees.push({ x: t.x, y: t.y, cr: t.cr, mat: cmat, mx: x, mz: z, cy0: th - 0.2, cy1: th + 0.6 + crr * 0.8, cR: crr * 1.1 });
+    env.blockers.push({ x, z, r: tr + 0.12, y0: -1, y1: th + 0.3 });
   }
   // rocas sueltas con musgo
   const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x343834, roughness: 0.9 });
@@ -170,7 +172,7 @@ export function buildEnv(world) {
   // pasto y helechos instanciados
   const blade = grassBlade();
   const gmat2 = new THREE.MeshStandardMaterial({ map: blade, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: 0x6f8a58 });
-  // sin invertir la normal por la cara de atrás (si no, la mitad del pasto queda negro)
+  // sin invertir la normal por la cara de atrÃ¡s (si no, la mitad del pasto queda negro)
   gmat2.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
   const q1 = new THREE.PlaneGeometry(0.7, 0.55); q1.translate(0, 0.27, 0);
   const q2 = q1.clone(); q2.rotateY(Math.PI / 2);
@@ -194,7 +196,7 @@ export function buildEnv(world) {
   grass.count = n;
   grass.receiveShadow = true;
   group.add(grass);
-  // luciérnagas
+  // luciÃ©rnagas
   const fg = new THREE.BufferGeometry();
   fg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(world.flies.length * 3), 3));
   const fmat = new THREE.PointsMaterial({ size: 0.22, map: glowTexture(), color: 0xc8ff7a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
@@ -255,11 +257,19 @@ export function updateEnv(dt) {
   env.t += dt;
   const W = env.world, P = G.player;
   // copas que se aclaran si el jugador queda debajo
+  const cam = R3.camera.position;
   for (const t of env.trees) {
     let target = 1;
-    if (P) {
+    if (P && R3.thirdPerson) {
+      // copa entre la cámara y el jugador (o la cámara metida en ella): se vuelve transparente
+      const px = P.x * S, pz = P.y * S;
+      const dx = px - cam.x, dz = pz - cam.z, L2 = dx * dx + dz * dz || 1e-6;
+      const u = Math.max(0, Math.min(1, ((t.mx - cam.x) * dx + (t.mz - cam.z) * dz) / L2));
+      const qx = cam.x + dx * u, qz = cam.z + dz * u, qy = cam.y + (1.4 - cam.y) * u;
+      if (Math.hypot(t.mx - qx, t.mz - qz) < t.cR && qy > t.cy0 - 0.5 && qy < t.cy1) target = 0.15;
+    } else if (P) {
       const dx = Math.abs(P.x - t.x), dy = t.y - P.y;
-      // debajo del jugador o entre la cámara y el jugador (la cámara mira desde el sur)
+      // debajo del jugador o entre la cÃ¡mara y el jugador (la cÃ¡mara mira desde el sur)
       if (dx < t.cr * 1.15 && dy > -t.cr * 0.9 && dy < 230) target = 0.18;
       const B = G.boss;
       if (B && !B.dead && Math.abs(B.x - t.x) < t.cr * 1.1 && t.y - B.y > -t.cr * 0.8 && t.y - B.y < 200) target = Math.min(target, 0.3);
@@ -267,7 +277,7 @@ export function updateEnv(dt) {
     t.mat.opacity += (target - t.mat.opacity) * Math.min(1, dt * 8);
     t.mat.depthWrite = t.mat.opacity > 0.95;
   }
-  // luciérnagas
+  // luciÃ©rnagas
   const fp = env.flies.geometry.attributes.position;
   W.flies.forEach((f, i) => { fp.setXYZ(i, f.x * S, 0.6 + Math.sin(f.ph * 1.7) * 0.5 + (i % 3) * 0.4, f.y * S); });
   fp.needsUpdate = true;
@@ -284,6 +294,6 @@ export function updateEnv(dt) {
   env.rain.visible = W.rainAmt > 0.05;
   env.rain.material.opacity = Math.min(0.26, 0.08 + W.rainAmt * 0.12);
   if (env.water) { const n = env.water.normalMap; n.offset.y -= dt * 0.12; n.offset.x += dt * 0.02; }
-  // relámpagos (el juego 2D los marca con darkBoost)
+  // relÃ¡mpagos (el juego 2D los marca con darkBoost)
   R3.moon.intensity = 0.9 + W.darkBoost * 4;
 }

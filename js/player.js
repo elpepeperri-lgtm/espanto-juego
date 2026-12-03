@@ -1,4 +1,4 @@
-// El campesino: movimiento, combo de machete, bloqueo/parry, esquiva y ataque robado
+﻿// El campesino: movimiento, combo de machete, bloqueo/parry, esquiva y ataque robado
 import { G } from './state.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
@@ -45,7 +45,9 @@ export class Player {
     this.stopBlock();
     const mag = Math.hypot(Input.mx, Input.my);
     const pref = mag > 0.2 ? Math.atan2(Input.my, Input.mx) : this.face;
-    const tgt = nearestEnemy(this, 170, pref, mag > 0.2 ? 1.6 : Math.PI);
+    // con objetivo fijado (3D) se ataca a ese enemigo si está a tiro
+    const lk = G.lockTarget && !G.lockTarget.dead && Math.hypot(G.lockTarget.x - this.x, G.lockTarget.y - this.y) < 230 ? G.lockTarget : null;
+    const tgt = lk || nearestEnemy(this, 170, pref, mag > 0.2 ? 1.6 : Math.PI);
     if (tgt) this.face = angTo(this, tgt);
     else if (mag > 0.2) this.face = pref;
     this.swingDir = i === 1 ? -1 : 1;
@@ -125,7 +127,7 @@ export class Player {
         const k = 1 - Math.exp(-dt * (mag > 0.05 ? 16 : 13));
         this.vx += (tvx - this.vx) * k; this.vy += (tvy - this.vy) * k;
         if (this.blocking) {
-          const tg = nearestEnemy(this, 260, this.face, Math.PI);
+          const tg = (G.lockTarget && !G.lockTarget.dead) ? G.lockTarget : nearestEnemy(this, 260, this.face, Math.PI);
           if (tg) this.face = turnToward(this.face, angTo(this, tg), dt * 10);
           else if (mag > 0.1) this.face = turnToward(this.face, Math.atan2(my, mx), dt * 8);
         } else if (mag > 0.1) this.face = turnToward(this.face, Math.atan2(my, mx), dt * 16);
@@ -201,7 +203,7 @@ export class Player {
         break;
       }
       case 'stolen': {
-        // animación de un movimiento robado (lo maneja combat.js)
+        // animaciÃ³n de un movimiento robado (lo maneja combat.js)
         const S = STOLEN[this.stolenUse];
         this.t += dt;
         S.update && S.update(this, dt);
@@ -250,7 +252,7 @@ export class Player {
     c.fillStyle = fl ? '#fff' : '#1b130d';
     c.beginPath(); c.ellipse(st, -5, 4.5, 3, 0, 0, TAU); c.ellipse(-st, 5, 4.5, 3, 0, 0, TAU); c.fill();
     // brazo con machete (lado derecho = +y local)
-    let ma = 0.9; // ángulo del machete relativo al frente
+    let ma = 0.9; // Ã¡ngulo del machete relativo al frente
     if (this.state === 'attack') {
       const A = COMBO[this.combo];
       const t = this.t, sd = this.swingDir;

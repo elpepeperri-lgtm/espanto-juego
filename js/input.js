@@ -1,4 +1,4 @@
-// Controles táctiles multitouch + teclado/mouse (solo para pruebas en PC)
+﻿// Controles tÃ¡ctiles multitouch + teclado/mouse (solo para pruebas en PC)
 import { G } from './state.js';
 import { Audio } from './audio.js';
 
@@ -11,6 +11,7 @@ export const Input = {
   held: { attack: 0, block: 0, dodge: 0, run: 0, stolen: 0 },
   pressT: { attack: -9, block: -9, dodge: -9, run: -9, stolen: -9 },
   stick: { active: false, id: null, bx: 0, by: 0, kx: 0, ky: 0 },
+  camDX: 0, camDY: 0, camTouch: false, toggles: [], rawX: 0, rawY: 0,
   keys: new Set(),
   pointers: new Map(),
   taps: [],
@@ -27,6 +28,7 @@ export const Input = {
   },
   clearAll() {
     for (const b of BTNS) { this.held[b] = 0; this.pressT[b] = -9; }
+    this.camDX = this.camDY = 0; this.camTouch = false;
     this.pointers.clear(); this.stick.active = false; this.stick.id = null; this.mx = this.my = 0; this.keys.clear();
   },
   update() {
@@ -45,6 +47,14 @@ export const Input = {
       const mm = m < dz ? 0 : (m - dz) / (1 - dz);
       this.mx = d > 0 ? (dx / d) * mm : 0; this.my = d > 0 ? (dy / d) * mm : 0;
     } else if (!this.kbMove) { this.mx = this.my = 0; }
+    // en 3D el joystick es relativo a la cámara: arriba = hacia donde se mira
+    this.rawX = this.mx; this.rawY = this.my;
+    if (typeof G.camYaw === 'number') {
+      const c = Math.cos(G.camYaw), s = Math.sin(G.camYaw), x = this.mx, y = this.my;
+      this.mx = c * x + s * y; this.my = -s * x + c * y;
+    }
+    if (this.keys.has('KeyQ')) this.camDX -= 9;
+    if (this.keys.has('KeyE')) this.camDX += 9;
   },
 };
 
@@ -55,13 +65,15 @@ function down(id, x, y) {
   if (G.state !== 'play') { Input.taps.push({ x, y }); return; }
   const L = G.layout;
   if (hitC(L.pause, x, y, 1.5)) { Input.taps.push({ x, y, pause: true }); return; }
-  // botón más cercano dentro de su radio ampliado
+  // botÃ³n mÃ¡s cercano dentro de su radio ampliado
   let best = null, bd = 1e9;
   for (const b of BTNS) {
     const B = L.btn[b];
     const d = Math.hypot(x - B.x, y - B.y);
     if (d <= B.r * 1.28 && d < bd) { bd = d; best = b; }
   }
+  // botones de alternar (fijar objetivo, farol...): solo existen en 3D
+  if (!best && L.tog) for (const k in L.tog) { const B = L.tog[k]; if (Math.hypot(x - B.x, y - B.y) <= B.r * 1.3) { Input.toggles.push(k); B.pt = G.realTime; Input.pointers.set(id, { type: 'tog' }); return; } }
   if (best) {
     Input.pointers.set(id, { type: 'btn', b: best });
     Input.held[best]++;
@@ -75,10 +87,14 @@ function down(id, x, y) {
     s.bx = Math.max(x, L.safe.l + L.stickR * 0.6); s.by = Math.min(Math.max(y, L.safe.t + L.stickR), G.H - L.safe.b - L.stickR * 0.6);
     s.kx = x; s.ky = y;
     Input.pointers.set(id, { type: 'stick' });
+  } else if (x >= G.W * 0.5 && L.camDrag) {
+    // dedo libre en la mitad derecha: gira la cámara
+    Input.pointers.set(id, { type: 'cam', lx: x, ly: y });
   }
 }
 function move(id, x, y) {
   const p = Input.pointers.get(id);
+  if (p && p.type === 'cam') { Input.camDX += x - p.lx; Input.camDY += y - p.ly; p.lx = x; p.ly = y; Input.camTouch = true; return; }
   if (!p || p.type !== 'stick') return;
   const s = Input.stick, R = G.layout.stickR;
   s.kx = x; s.ky = y;
@@ -90,6 +106,7 @@ function up(id) {
   if (!p) return;
   if (p.type === 'btn') Input.held[p.b] = Math.max(0, Input.held[p.b] - 1);
   if (p.type === 'stick') { Input.stick.active = false; Input.stick.id = null; }
+  if (p.type === 'cam') Input.camTouch = [...Input.pointers.values()].filter((q) => q.type === 'cam').length > 1;
   Input.pointers.delete(id);
 }
 
@@ -107,7 +124,7 @@ export function initInput(canvas) {
   canvas.addEventListener('pointerup', end, opt);
   canvas.addEventListener('pointercancel', end, opt);
   canvas.addEventListener('lostpointercapture', (e) => up(e.pointerId));
-  // bloquear gestos del navegador (zoom, scroll, menú)
+  // bloquear gestos del navegador (zoom, scroll, menÃº)
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart']) {
     document.addEventListener(ev, (e) => { if (e.cancelable) e.preventDefault(); }, opt);
   }

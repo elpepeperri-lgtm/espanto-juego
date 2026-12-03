@@ -1,4 +1,4 @@
-// Enemigos menores: Ánima, Perro del monte, Espanto y Fuego fatuo
+﻿// Enemigos menores: Ãnima, Perro del monte, Espanto y Fuego fatuo
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
@@ -7,7 +7,7 @@ import { beginAttack, updateAttack, stunEnemy, arcHit, projectile, drawTelegraph
 
 export const KINDS = {};
 
-// moverse hacia una distancia deseada del jugador, rodeándolo
+// moverse hacia una distancia deseada del jugador, rodeÃ¡ndolo
 export function steer(e, dt, desired, sp, strafeK = 0.6) {
   const P = G.player;
   const d = dist(e, P), a = angTo(e, P);
@@ -103,11 +103,11 @@ export function eyes(c, e, col, sep = 4, fw = 0.7, size = 3, a = 1) {
   drawGlow(c, fx - px, fy - py, size, 'white', a);
 }
 
-// ================= ÁNIMA =================
+// ================= ÃNIMA =================
 const LUNGE = {
   color: 'white', wind: 0.95, act: 0.34, rec: 0.65, dmg: 12, kb: 230, track: 5,
   shape: { type: 'line', len: 130, w: 30 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 430; e.vy = Math.sin(a.ang) * 430; Audio.at('dodge', e.x); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 430; e.vy = Math.sin(a.ang) * 430; Audio.at('dodge', e); },
   actUp(e, a, dt) { if (Math.random() < 0.8) FX.p({ type: 'ecto', col: 'cyan', x: e.x, y: e.y, life: 0.4, size: 3, drag: 2 }); },
   hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 6,
 };
@@ -146,13 +146,13 @@ KINDS.anima = {
 const BITE = {
   color: 'white', wind: 0.5, act: 0.16, rec: 0.45, dmg: 9, kb: 160, track: 8,
   shape: { type: 'arc', range: 36, arc: 1.4 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 230; e.vy = Math.sin(a.ang) * 230; Audio.at('growl', e.x); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 230; e.vy = Math.sin(a.ang) * 230; Audio.at('growl', e); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 30, 1.6),
 };
 const POUNCE = {
   color: 'red', wind: 0.62, act: 0.36, rec: 0.75, dmg: 16, kb: 260, track: 6,
   shape: { type: 'line', len: 180, w: 34 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 540; e.vy = Math.sin(a.ang) * 540; Audio.at('growl', e.x); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 540; e.vy = Math.sin(a.ang) * 540; Audio.at('growl', e); },
   hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 4,
 };
 KINDS.perro = {
@@ -192,13 +192,13 @@ KINDS.perro = {
 const GARRA = {
   color: 'white', wind: 0.62, act: 0.16, rec: 0.55, dmg: 13, kb: 220, track: 6,
   shape: { type: 'arc', range: 50, arc: 2.0 },
-  act_(e, a) { e.vx = Math.cos(a.ang) * 160; e.vy = Math.sin(a.ang) * 160; Audio.at('swing', e.x, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 46, 1, 'red', 0.2); },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 160; e.vy = Math.sin(a.ang) * 160; Audio.at('swing', e, { heavy: true }); FX.slash(e.x, e.y, a.ang, 2.0, e.r + 46, 1, 'red', 0.2); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 50, 2.1),
 };
 const ALARIDO = {
   color: 'gold', wind: 1.0, act: 0.3, rec: 0.85, dmg: 8, kb: 260, stunP: 0.7, track: 4, steal: 'alarido',
   shape: { type: 'arc', range: 150, arc: 1.3 },
-  act_(e, a) { Audio.at('scream', e.x); FX.shake(0.2); for (let i = 0; i < 3; i++) FX.ring(e.x, e.y, e.r, 170, 0.4 + i * 0.1, 'gold', 3); },
+  act_(e, a) { Audio.at('scream', e); FX.shake(0.2); for (let i = 0; i < 3; i++) FX.ring(e.x, e.y, e.r, 170, 0.4 + i * 0.1, 'gold', 3); },
   hits: (e, a, P) => arcHit(e, a, P, e.r + 150, 1.4),
 };
 KINDS.espanto = {
@@ -214,7 +214,7 @@ KINDS.espanto = {
   },
   draw(e, c, fl) {
     c.save(); c.translate(e.x, e.y); c.rotate(e.face);
-    // manto raído
+    // manto raÃ­do
     c.fillStyle = fl ? '#fff' : '#0b0a0e';
     c.beginPath();
     for (let i = 0; i <= 18; i++) {
@@ -241,7 +241,7 @@ const BOLA = {
   color: 'white', wind: 0.75, act: 0.1, rec: 0.6, dmg: 10, kb: 160, track: 6,
   shape: { type: 'line', len: 220, w: 12 },
   act_(e, a) {
-    Audio.at('fire', e.x);
+    Audio.at('fire', e);
     projectile({ x: e.x + Math.cos(a.ang) * 14, y: e.y + Math.sin(a.ang) * 14, vx: Math.cos(a.ang) * 240, vy: Math.sin(a.ang) * 240, r: 7, dmg: 10 * e.dmgMul, owner: e, trail: 'orange', color: 'white' });
   },
 };
