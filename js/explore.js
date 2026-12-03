@@ -1,0 +1,401 @@
+// Mundo abierto (fase A): la vereda con día y noche, aceite del farol, clima, objetos, gente, fogón y la Patasola
+import { G } from './state.js';
+import { Audio } from './audio.js';
+import { FX } from './fx.js';
+import { Input } from './input.js';
+import { Player } from './player.js';
+import { spawnEnemy } from './enemies.js';
+import { BOSSES } from './bosses.js';
+import { Game } from './game.js';
+import { Vereda, M, ZONES, BRIDGE } from './vereda.js';
+import { Fire } from './fire.js';
+import { rand, clamp, mulberry32 } from './util.js';
+
+const DAY_LEN = 840;            // 14 min por día
+const SAVE_KEY = 'espanto-vereda-v1';
+const P0 = ZONES.pueblo;
+export const SPOTS = {
+  fogon: { x: (P0.x + 2) * M, y: (P0.y + 2) * M },
+  spawn: { x: (P0.x + 2) * M, y: (P0.y + 6) * M },
+  madre: { x: (P0.x - 15) * M, y: (P0.y - 8) * M },
+  tendero: { x: (P0.x - 3) * M, y: (P0.y - 15) * M },
+  lair: { x: 50 * M, y: 200 * M },
+  kid: { x: 44 * M, y: 206 * M },
+  chest: { x: ZONES.orilla.x * M, y: ZONES.orilla.y * M },
+};
+const CLIMB = 6.2, LEAP_MAX = 9.5;
+
+function walkFree(W, x, y) { return W.cell(x, y) === 0; }
+
+export const Explore = {
+  world: null, items: [], npcs: [], save: null,
+
+  init() {
+    try { G.muted = localStorage.getItem('esp_mute') === '1'; } catch (e) { /* */ }
+    try { G.tut = JSON.parse(localStorage.getItem('esp_tut') || '{}'); } catch (e) { G.tut = {}; }
+    this.world = new Vereda(7);
+    this.makeItems();
+    this.makeFootprints();
+    this.toTitle();
+  },
+  stageDef() { return null; },
+  lv() { const n = G.run ? G.run.nights : 0; return { hp: 1 + n * 0.12, dmg: 1 + n * 0.08, wind: Math.max(0.75, 1 - n * 0.03) }; },
+
+  // ---------- objetos del mundo (siempre los mismos, por semilla) ----------
+  makeItems() {
+    const W = this.world, R = mulberry32(4242), out = [];
+    const put = (type, n, zoneFilter) => {
+      let tries = 0;
+      while (n > 0 && tries++ < n * 60) {
+        const x = (6 + R() * 348) * M, y = (6 + R() * 248) * M;
+        if (!walkFree(W, x, y)) continue;
+        const z = W.zoneAt(x, y);
+        if (zoneFilter && !zoneFilter(z)) continue;
+        if (Math.hypot(x / M - P0.x, y / M - P0.y) < 26) continue;
+        out.push({ id: out.length, type, x, y });
+        n--;
+      }
+    };
+    put('oil', 26); put('herb', 34); put('coin', 50);
+    out.push({ id: out.length, type: 'chest', x: SPOTS.chest.x, y: SPOTS.chest.y });
+    this.items = out;
+  },
+  // huellas de una sola pata: del puente hasta la guarida (se ven con el farol)
+  makeFootprints() {
+    const pts = [], R = mulberry32(77);
+    const path = [[BRIDGE.x - 10, BRIDGE.y + 2], [105, 178], [86, 188], [68, 192], [SPOTS.lair.x / M + 3, SPOTS.lair.y / M]];
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, ay] = path[i], [bx, by] = path[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.floor(L / 1.6);
+      const a = Math.atan2(by - ay, bx - ax);
+      for (let k = 0; k < n; k++) { const t = k / n; pts.push({ x: (ax + (bx - ax) * t + (R() - 0.5) * 0.6) * M, y: (ay + (by - ay) * t + (R() - 0.5) * 0.6) * M, a: a + (R() - 0.5) * 0.4 }); }
+    }
+    G.footprints = pts;
+  },
+
+  // ---------- guardado ----------
+  load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } },
+  write() {
+    const R = G.run, P = G.player; if (!R || !P) return;
+    const s = {
+      clock: G.clock, day: R.day, nights: R.nights, coins: R.score, oil: P.oil, maxHp: P.maxHp, abil: P.abilities,
+      quest: R.quest, picked: [...R.picked], fog: btoa(String.fromCharCode(...R.fog)), dmgMul: P.dmgMul, parryWin: P.parryWin,
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); localStorage.setItem('esp_tut', JSON.stringify(G.tut)); } catch (e) { /* */ }
+    G.savedT = 2;
+  },
+
+  toTitle() {
+    G.state = 'title'; G.run = null; G.boss = null;
+    G.world = this.world;
+    G.player = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
+    G.player.oil = 100;
+    G.enemies.length = 0; G.hazards.length = 0; G.pickups.length = 0;
+    this.npcs = []; G.npcs = this.npcs;
+    FX.reset();
+    G.cam.x = G.player.x; G.cam.y = G.player.y;
+    G.clock = 0.7; G.isNight = true;
+    G.timeScale = 1; G.slowT = 0; G.hitstop = 0; G.fade = 1;
+    Audio.setMode('title'); Audio.setRain(this.world.rainAmt);
+  },
+
+  newRun(fresh = false) {
+    const s = fresh ? null : this.load();
+    const W = this.world;
+    const P = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
+    P.oil = s ? s.oil : 100; P.abilities = s ? s.abil || {} : {};
+    if (s) { P.maxHp = s.maxHp || 100; P.hp = P.maxHp; P.dmgMul = s.dmgMul || 1; P.parryWin = s.parryWin || 0.2; }
+    G.player = P;
+    const fog = new Uint8Array(90 * 65);
+    if (s && s.fog) { const b = atob(s.fog); for (let i = 0; i < Math.min(b.length, fog.length); i++) fog[i] = b.charCodeAt(i); }
+    G.run = {
+      explore: true, phase: 'fight', score: s ? s.coins : 0, day: s ? s.day : 1, nights: s ? s.nights : 0,
+      quest: s ? s.quest : { kid: 0, chest: 0 }, picked: new Set(s ? s.picked : []), fog,
+      spawnT: 8, weatherT: rand(90, 160), thunderT: rand(8, 14), hopT: 10, restT: 0, shopT: 0, deadT: 0, wasNight: false,
+      kills: 0, parries: 0, hitsTaken: 0, noHit: 0, stolenUses: 0, bossesBeaten: s && s.quest && s.quest.kid >= 2 ? 1 : 0, herbBonus: 0,
+      timer: 0, upT: 0,
+    };
+    G.clock = s ? s.clock : 0.5;
+    G.enemies.length = 0; G.hazards.length = 0; G.pickups.length = 0; G.boss = null;
+    this.makeNpcs();
+    FX.reset();
+    G.cam.x = P.x; G.cam.y = P.y;
+    W.rainAmt = 0.15; W.fogTarget = 1;
+    Fire.init(W);
+    G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
+    Input.clearAll();
+    Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
+  },
+
+  makeNpcs() {
+    const q = G.run.quest;
+    const mk = (o) => ({ npc: true, vx: 0, vy: 0, face: Math.PI / 2, r: 12, ...o });
+    this.npcs = [
+      mk({ id: 'madre', female: true, look: 0, x: SPOTS.madre.x, y: SPOTS.madre.y, anim: q.kid >= 3 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
+      mk({ id: 'tendero', look: 1, x: SPOTS.tendero.x, y: SPOTS.tendero.y, anim: 'Idle_Loop' }),
+    ];
+    // el niño: perdido en la guarida, siguiéndote, o ya en casa
+    if (q.kid < 3) this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: q.kid >= 2 ? G.player.x + 30 : SPOTS.kid.x, y: q.kid >= 2 ? G.player.y + 30 : SPOTS.kid.y, anim: q.kid >= 2 ? null : 'Crouch_Idle_Loop' }));
+    else this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: SPOTS.madre.x + 40, y: SPOTS.madre.y + 10, anim: 'Dance_Loop' }));
+    G.npcs = this.npcs;
+  },
+  npc(id) { return this.npcs.find((n) => n.id === id); },
+
+  pause() { if (G.state === 'play') { G.state = 'pause'; Input.clearAll(); } },
+  resume() { if (G.state === 'pause' || G.state === 'map') { G.state = 'play'; Input.clearAll(); } },
+  chooseUpgrade() {},
+
+  // ---------- salto de exploración (aprendido de la Patasola) ----------
+  tryLeap(P) {
+    const W = this.world;
+    let ax, ay;
+    const mag = Math.hypot(Input.mx, Input.my);
+    if (mag > 0.2) { ax = Input.mx / mag; ay = Input.my / mag; } else { ax = -Math.sin(G.camYaw || 0); ay = -Math.cos(G.camYaw || 0); }
+    const h0 = W.height(P.x, P.y);
+    let tx = P.x + ax * 2.5 * M, ty = P.y + ay * 2.5 * M;
+    for (let d = LEAP_MAX; d >= 2.5; d -= 0.5) {
+      const x = P.x + ax * d * M, y = P.y + ay * d * M;
+      if (!walkFree(W, x, y)) continue;
+      if (W.height(x, y) - h0 > CLIMB) continue;
+      let blocked = false;
+      W.near(x, y, (o) => { if (o.r && Math.hypot(o.x - x, o.y - y) < o.r + P.r) blocked = true; });
+      if (blocked) continue;
+      tx = x; ty = y; break;
+    }
+    const dh = W.height(tx, ty) - h0;
+    P.xleap = { sx: P.x, sy: P.y, tx, ty, t: 0, T: 0.7 + Math.hypot(tx - P.x, ty - P.y) / M * 0.03, top: 2.2 + Math.max(0, dh), h0, dh };
+    P.state = 'stolen'; P.stolenUse = 'salto'; P.dodgeT0 = G.time; P.invuln = 0.5;
+    P.face = Math.atan2(ty - P.y, tx - P.x);
+    Audio.play('stolenUse'); FX.ring(P.x, P.y, 8, 50, 0.35, 'gold', 3);
+    G.tut.leapUsed = true;
+  },
+  updateLeap(P, dt) {
+    const L = P.xleap; L.t += dt;
+    const k = Math.min(1, L.t / L.T);
+    P.x = L.sx + (L.tx - L.sx) * k; P.y = L.sy + (L.ty - L.sy) * k; P.vx = P.vy = 0;
+    // altura relativa al suelo debajo (el render suma la altura del terreno)
+    const ground = this.world.height(P.x, P.y), abs = L.h0 + L.dh * k + Math.sin(k * Math.PI) * L.top;
+    P.leap = { h: Math.max(0, abs - ground) * M };
+    if (k >= 1) {
+      P.xleap = null; P.leap = null; P.state = 'move'; P.px = P.x; P.py = P.y;
+      Audio.play('thump', { g: 0.5 }); FX.shake(0.2);
+      FX.burst(P.x, P.y, 10, { type: 'dust', smin: 30, smax: 90, lmin: 0.3, lmax: 0.6, zmin: 2, zmax: 4, grow: 10, drag: 3 });
+    }
+  },
+
+  // ---------- bucle ----------
+  update(dt) {
+    const W = this.world, P = G.player, R = G.run;
+    W.update(dt);
+    if (G.state === 'title') {
+      G.clock = 0.72; G.isNight = true;
+      P.face += dt * 0.15;
+      FX.update(dt);
+      return;
+    }
+    if (!R || G.state !== 'play') return;
+    // reloj
+    G.clock = (G.clock + dt / DAY_LEN) % 1;
+    const night = G.clock > 0.6 && G.clock < 0.97;
+    if (night && !R.wasNight) { Audio.play('creak'); }
+    if (!night && R.wasNight) { R.nights++; R.day++; Audio.play('victory'); for (const e of G.enemies) if (!e.dead && !e.boss) { e.dead = true; e.deathT = 0; } }
+    R.wasNight = night; G.isNight = night; G.daylight = G.clock > 0.03 && G.clock < 0.58;
+
+    // clima: llovizna, aguacero con rayos o despejado
+    R.weatherT -= dt;
+    if (R.weatherT <= 0) { R.weatherT = rand(100, 200); const r = Math.random(); W.rainTarget = r < 0.35 ? 0 : r < 0.75 ? 0.45 : 1.25; }
+    if (W.rainTarget !== undefined) { const old = W.rainAmt; W.rainAmt += (W.rainTarget - W.rainAmt) * Math.min(1, dt * 0.15); if (Math.abs(old - W.rainAmt) > 0.002) Audio.setRain(W.rainAmt); }
+    if (W.rainAmt > 0.8) {
+      R.thunderT -= dt;
+      if (R.thunderT <= 0) { R.thunderT = rand(10, 22); FX.flash('190,205,255', 0.3); W.darkBoost = 0.55; Audio.play('thunder', { delay: 0.6 }); }
+    }
+    // barro: con aguacero se resbala fuera del pueblo
+    const inPueblo = Math.hypot(P.x / M - P0.x, P.y / M - P0.y) < P0.r;
+    P.grip = W.rainAmt > 0.8 && !inPueblo ? 0.3 : 1;
+
+    // farol: gasta aceite (más con lluvia)
+    if (P.lanternOn !== false && !P.lanternLost) {
+      P.oil = Math.max(0, P.oil - dt * (night ? 0.3 : 0.12) * (1 + W.rainAmt * 0.6));
+      if (P.oil <= 0) { P.lanternOn = false; Audio.play('lanternOff'); }
+    }
+    if (P.oil <= 0 && P.lanternOn) P.lanternOn = false;
+
+    // salto de exploración
+    if (P.xleap) this.updateLeap(P, dt);
+    else {
+      if (P.state === 'move' && P.abilities.salto && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15)) { Input.buffered('stolen'); this.tryLeap(P); this.updateLeap(P, dt); }
+      else P.update(dt);
+    }
+    Game.updateWorld(dt);
+    if (G.tut.hint) G.tut.hint.t -= dt;
+
+    this.updateItems(P);
+    this.updateNpcs(P, dt);
+    this.updateSpawns(P, dt, night, inPueblo);
+    this.updateBoss(P, dt);
+    this.updateRest(P, dt, night);
+    this.reveal(P);
+    if (G.savedT > 0) G.savedT -= dt;
+
+    // muerte: vuelves al fogón (pierdes la mitad de las monedas)
+    if (P.dead) {
+      R.deadT += dt;
+      if (R.deadT > 2.2) this.respawn();
+    }
+  },
+
+  respawn() {
+    const R = G.run, old = G.player;
+    const P = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
+    P.oil = Math.max(40, old.oil); P.abilities = old.abilities; P.maxHp = old.maxHp; P.hp = P.maxHp; P.dmgMul = old.dmgMul; P.parryWin = old.parryWin;
+    G.player = P; R.deadT = 0; R.score = Math.floor(R.score / 2);
+    for (const e of G.enemies) if (!e.boss) { e.dead = true; e.deathT = 9; }
+    if (G.boss) { G.enemies.splice(G.enemies.indexOf(G.boss), 1); G.boss = null; Audio.setMode('explore'); }
+    const kid = this.npc('kid'); if (kid && R.quest.kid === 2) { kid.x = P.x + 30; kid.y = P.y + 30; }
+    Fire.lantern = null; G.thrownLantern = null;
+    G.cam.x = P.x; G.cam.y = P.y; G.fade = 1;
+    Audio.play('spawn');
+  },
+
+  updateItems(P) {
+    const R = G.run;
+    for (const it of this.items) {
+      if (R.picked.has(it.id)) continue;
+      if (Math.abs(it.x - P.x) > 40 || Math.abs(it.y - P.y) > 40) continue;
+      if (Math.hypot(it.x - P.x, it.y - P.y) > 34 || P.dead) continue;
+      R.picked.add(it.id);
+      if (it.type === 'oil') { P.oil = Math.min(100, P.oil + 35); Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'orange', 3); }
+      else if (it.type === 'herb') { P.hp = Math.min(P.maxHp, P.hp + 25); Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'green', 3); }
+      else if (it.type === 'coin') { R.score += 5; Audio.play('pickup'); FX.ring(P.x, P.y, 6, 30, 0.3, 'gold', 2); }
+      else if (it.type === 'chest') {
+        // secreto de la orilla alta: más vida y monedas
+        R.quest.chest = 1; P.maxHp += 25; P.hp = P.maxHp; R.score += 60;
+        Audio.play('steal'); FX.ring(P.x, P.y, 10, 120, 0.8, 'gold', 6); FX.flash('255,220,140', 0.3);
+        this.write();
+      }
+      G.onPick && G.onPick(it);
+    }
+    // hierbas que sueltan los enemigos
+    for (let i = G.pickups.length - 1; i >= 0; i--) {
+      const h = G.pickups[i]; h.t += 0.016;
+      if (Math.hypot(h.x - P.x, h.y - P.y) < 30 && !P.dead) { P.hp = Math.min(P.maxHp, P.hp + 18); R.score += 3; G.pickups.splice(i, 1); Audio.play('pickup'); }
+      else if (h.t > 30) G.pickups.splice(i, 1);
+    }
+  },
+
+  updateNpcs(P, dt) {
+    const R = G.run, q = R.quest;
+    for (const n of this.npcs) {
+      const d = Math.hypot(n.x - P.x, n.y - P.y);
+      n.near = d < 4 * M;
+      if (n.id !== 'kid' && n.near) n.face = Math.atan2(P.y - n.y, P.x - n.x);
+    }
+    const kid = this.npc('kid'), madre = this.npc('madre');
+    if (q.kid === 0 && madre.near) { q.kid = 1; Audio.play('ui'); }
+    // el niño te sigue cuando la Patasola cae
+    if (kid && q.kid === 2) {
+      const d = Math.hypot(P.x - kid.x, P.y - kid.y);
+      const sp = d > 3 * M ? (d > 9 * M ? 220 : 150) : 0;
+      if (d > 30 * M) { kid.x = P.x + 30; kid.y = P.y + 30; }
+      const a = Math.atan2(P.y - kid.y, P.x - kid.x);
+      kid.vx += (Math.cos(a) * sp - kid.vx) * Math.min(1, dt * 6); kid.vy += (Math.sin(a) * sp - kid.vy) * Math.min(1, dt * 6);
+      kid.x += kid.vx * dt; kid.y += kid.vy * dt; if (sp) kid.face = a;
+      const W = this.world;
+      if (!W.walkable(kid.x, kid.y)) { kid.x -= kid.vx * dt; kid.y -= kid.vy * dt; }
+      kid.anim = null;
+      if (Math.hypot(kid.x - madre.x, kid.y - madre.y) < 5 * M || (madre.near && d < 8 * M)) {
+        q.kid = 3; kid.vx = kid.vy = 0; kid.anim = 'Dance_Loop'; madre.anim = 'Idle_Talking_Loop';
+        R.score += 50; P.maxHp += 15; P.hp = P.maxHp;
+        Audio.play('victory'); FX.ring(madre.x, madre.y, 10, 120, 0.8, 'gold', 5);
+        G.onRescue && G.onRescue();
+        this.write();
+      }
+    }
+    // tienda: quedarse junto al tendero compra aceite (10 monedas)
+    const t = this.npc('tendero');
+    if (t.near && Math.hypot(P.vx, P.vy) < 20 && P.oil < 95 && R.score >= 10) {
+      R.shopT += dt;
+      if (R.shopT > 1.2) { R.shopT = 0; R.score -= 10; P.oil = Math.min(100, P.oil + 50); Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'orange', 3); }
+    } else R.shopT = 0;
+  },
+
+  // de noche salen espantos, ánimas y perros (nunca en el pueblo); lejos se borran
+  updateSpawns(P, dt, night, inPueblo) {
+    const R = G.run, W = this.world;
+    for (const e of G.enemies) if (!e.dead && !e.boss && Math.hypot(e.x - P.x, e.y - P.y) > 55 * M) { e.dead = true; e.deathT = 9; }
+    if (!night || G.boss) return;
+    R.spawnT -= dt;
+    // pasos de la Patasola a lo lejos: guían hacia su guarida
+    R.hopT -= dt;
+    if (R.hopT <= 0 && R.quest.kid < 2) {
+      R.hopT = rand(12, 22);
+      const L = SPOTS.lair, d = Math.hypot(L.x - P.x, L.y - P.y);
+      if (d < 120 * M) { const a = Math.atan2(L.y - P.y, L.x - P.x); Audio.at('thump', { x: P.x + Math.cos(a) * 15 * M, y: P.y + Math.sin(a) * 15 * M }, { g: 0.45 }); }
+    }
+    const alive = G.enemies.filter((e) => !e.dead).length;
+    if (R.spawnT > 0 || inPueblo || alive >= 3 + Math.min(2, R.nights)) return;
+    R.spawnT = rand(10, 20);
+    const z = W.zoneAt(P.x, P.y);
+    const pool = z === 'monte' ? ['anima', 'perro', 'perro', 'espanto'] : z === 'cafetal' ? ['anima', 'espanto', 'fatuo'] : ['anima', 'perro', 'fatuo', 'espanto'];
+    const n = Math.random() < 0.4 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const a = rand(0, Math.PI * 2), d = rand(18, 26) * M;
+        const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
+        if (!walkFree(W, x, y) || Math.hypot(x / M - P0.x, y / M - P0.y) < P0.r + 8) continue;
+        spawnEnemy(pool[(Math.random() * pool.length) | 0], x, y, this.lv(), { spawnT: 0.9 });
+        break;
+      }
+    }
+  },
+
+  // la Patasola cuida al niño en su guarida
+  updateBoss(P, dt) {
+    const R = G.run, q = R.quest;
+    if (q.kid < 2 && !G.boss && Math.hypot(P.x - SPOTS.lair.x, P.y - SPOTS.lair.y) < 22 * M) {
+      const b = BOSSES.patasola.create(SPOTS.lair.x - 6 * M, SPOTS.lair.y - 4 * M, this.lv());
+      G.enemies.push(b); G.boss = b; b.introT = 3;
+      Audio.setMode('boss'); R.phase = 'bossIntro'; R.timer = 3;
+      G.world.fogTarget = 1.6;
+    }
+    if (R.phase === 'bossIntro') { R.timer -= dt; if (R.timer <= 0) { R.phase = 'fight'; if (G.boss) G.boss.introT = 0; } }
+    const B = G.boss;
+    if (B && B.dead && B.deathT > 0.1 && !B.rewarded) {
+      B.rewarded = true;
+      for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 0; }
+      G.hazards.length = 0;
+      FX.slow(0.2, 1.4); FX.flash('255,230,180', 0.6);
+      Audio.play('victory'); Audio.setMode('explore');
+      q.kid = 2; R.bossesBeaten = 1; R.score += 120;
+      P.abilities.salto = true; P.steal('salto');
+      P.hp = P.maxHp; G.world.fogTarget = 1;
+      G.onBossReward && G.onBossReward('salto');
+      this.write();
+    }
+    if (B && B.dead && B.deathT > 3) { G.enemies.splice(G.enemies.indexOf(B), 1); G.boss = null; }
+  },
+
+  // fogón: quedarse quieto al lado descansa, guarda, llena el aceite y pasa la noche
+  updateRest(P, dt, night) {
+    const R = G.run, F = SPOTS.fogon;
+    const near = Math.hypot(P.x - F.x, P.y - F.y) < 2.8 * M && Math.hypot(P.vx, P.vy) < 15 && !G.boss && P.state === 'move' && !P.blocking;
+    R.restT = near ? R.restT + dt : 0;
+    if (R.restT > 1.6) {
+      R.restT = -9; // una vez por visita
+      P.hp = P.maxHp; P.oil = 100;
+      if (night) { G.clock = 0.02; R.nights++; R.day++; G.fade = 1.2; for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 9; } }
+      Audio.play('select'); FX.ring(F.x, F.y, 10, 90, 0.7, 'orange', 4);
+      this.write();
+    }
+    if (!near && R.restT < 0) R.restT = 0;
+  },
+
+  // mapa con niebla: celdas de 4 m que se descubren alrededor
+  reveal(P) {
+    const f = G.run.fog, cx = Math.floor(P.x / M / 4), cy = Math.floor(P.y / M / 4), r = 4;
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+      if (i * i + j * j > r * r) continue;
+      const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= 90 || y >= 65) continue;
+      f[y * 90 + x] = 1;
+    }
+  },
+};

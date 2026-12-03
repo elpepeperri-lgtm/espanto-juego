@@ -4,10 +4,12 @@ import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryU
 import { G } from '../js/state.js';
 import { FX } from '../js/fx.js';
 import { M, ZONES, BRIDGE, fbm2 } from '../js/vereda.js';
+import { Fire } from '../js/fire.js';
 import { S, R3 } from './scene3d.js';
 import { detailTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm, woolTexture } from './tex.js';
 
 const CH = 32; // metros por trozo
+const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta']);
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), MT = new THREE.Matrix4(), CO = new THREE.Color();
 let W = null, root = null, mats = null, geos = null;
 const chunks = new Map();
@@ -36,7 +38,7 @@ function rockGeo(R) {
 function buildGeos() {
   const R = rngf(99);
   const trunk = new THREE.CylinderGeometry(0.22, 0.38, 1, 9); trunk.translate(0, 0.5, 0);
-  const canopies = [0, 1, 2].map(() => blobGeo(R, 2.4, 6));
+  const canopies = [0, 1, 2].map(() => blobGeo(R, 2.4, 6, 0.7, 1));
   const bush = blobGeo(R, 0.9, 4, 0.8, 1);
   const cafe = blobGeo(R, 0.65, 4, 1.1, 1);
   // palma: tronco curvo + hojas
@@ -140,6 +142,7 @@ function buildChunk(cx, cy) {
   g.add(mesh);
   // objetos de este trozo
   const lists = {};
+  const detail = new THREE.Group();
   const push = (k, m) => { (lists[k] || (lists[k] = [])).push(m); };
   const R = rngf(cx * 977 + cy * 131);
   for (const o of W.objs) {
@@ -167,6 +170,15 @@ function buildChunk(cx, cy) {
     const s = 0.5 + R() * 0.9;
     V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s * (0.7 + R() * 0.6), s);
     push('grass', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+    (lists.grassDry || (lists.grassDry = [])).push(Fire.dry && Fire.isDry(xm * M, ym * M));
+  }
+  // manchas de pasto seco (se queman)
+  if (Fire.dry) for (let i = 0; i < 120; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 360 || ym >= 260 || !Fire.isDry(xm * M, ym * M)) continue;
+    const s = 0.6 + R() * 0.7;
+    V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s * (0.8 + R() * 0.5), s);
+    push('grass', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); lists.grassDry.push(true);
   }
   const defs = {
     trunk: [geos.trunk, mats.trunk, true], canopy0: [geos.canopies[0], mats.canopy, false], canopy1: [geos.canopies[1], mats.canopy, false], canopy2: [geos.canopies[2], mats.canopy, false],
@@ -175,6 +187,7 @@ function buildChunk(cx, cy) {
   };
   for (let i = 0; i < 5; i++) defs['rock' + i] = [geos.rocks[i], mats.rock, true];
   for (const k in lists) {
+    if (k === 'grassDry') continue;
     const [geo2, mat, cast] = defs[k];
     const im = new THREE.InstancedMesh(geo2, mat, lists[k].length);
     lists[k].forEach((m, i) => im.setMatrixAt(i, m));
@@ -182,11 +195,15 @@ function buildChunk(cx, cy) {
       // rocas con tonos distintos (gris, musgo, tierra)
       lists[k].forEach((m, i) => { const r = R(); CO.setRGB(0.22 + r * 0.12, 0.23 + r * 0.1 + (R() < 0.4 ? 0.06 : 0), 0.21 + r * 0.08); im.setColorAt(i, CO); });
     }
+    if (k === 'grassDry') continue;
+    if (k === 'grass' && lists.grassDry) lists[k].forEach((m, i) => { if (lists.grassDry[i]) CO.setRGB(1.5, 1.15, 0.55); else CO.setRGB(1, 1, 1); im.setColorAt(i, CO); });
     if (k.startsWith('canopy')) lists[k].forEach((m, i) => { const r = 0.75 + R() * 0.5; CO.setRGB(0.36 * r, 0.55 * r, 0.32 * r); im.setColorAt(i, CO); });
     im.castShadow = cast; im.receiveShadow = true;
     im.computeBoundingSphere();
-    g.add(im);
+    // detalle (pasto, matas, rocas pequeñas) solo en los trozos cercanos
+    if (DETAIL.has(k) || k.startsWith('rock')) detail.add(im); else g.add(im);
   }
+  g.add(detail); g.userData.detail = detail;
   return g;
 }
 
@@ -325,6 +342,14 @@ export function initWorld3d(world) {
   if (!mats) buildMats();
   buildPueblo(); buildWater(); buildAmbient();
   R3.world = world;
+  // obstáculos para la cámara (troncos, casas, rocas grandes)
+  const tall = { arbol: 4, palma: 6, guadua: 7, casa: 3.4, iglesia: 9, roca: 1.4, frailejon: 1.4 };
+  const near = [];
+  R3.env = { blockers: [], trees: [], near(ax, az, bx, bz) {
+    near.length = 0;
+    W.near(((ax + bx) / 2) * M, ((az + bz) / 2) * M, (o) => { if (o.r) { const h = W.height(o.x, o.y); near.push({ x: o.x / M, z: o.y / M, r: o.r / M + 0.1, y0: h - 1, y1: h + (tall[o.type] || 2) }); } });
+    return near;
+  } };
 }
 
 // ---------- cielo de día y noche ----------
@@ -342,12 +367,13 @@ export function updateWorld3d(dt) {
   // trozos activos alrededor de la cámara
   const cx = Math.floor(G.cam.x / M / CH), cy = Math.floor(G.cam.y / M / CH);
   const need = new Set();
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
     const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x * CH >= 360 || y * CH >= 260) continue;
     const k = x + ',' + y; need.add(k);
   }
   let built = 0;
   for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; }
+  for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number); c.userData.detail.visible = Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1; }
   for (const [k, c] of chunks) if (!need.has(k)) { root.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== geos.grass && o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); chunks.delete(k); }
   if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y), P.y / M);
   // cielo según la hora (G.clock: 0 amanecer, 0.57 anochecer)

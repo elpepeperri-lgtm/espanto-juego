@@ -1,0 +1,181 @@
+// Mundo abierto en 3D: objetos para recoger, huellas de la Patasola, HUD de exploración y mapa con niebla
+import * as THREE from 'three';
+import { G } from '../js/state.js';
+import { Icons } from '../js/icons.js';
+import { M, ZONES } from '../js/vereda.js';
+import { Explore, SPOTS } from '../js/explore.js';
+import { S, R3 } from './scene3d.js';
+import { CAM, toScreen } from './camera3d.js';
+import { glowTexture } from './tex.js';
+
+// ---------- objetos en el mundo (una malla instanciada por tipo) ----------
+const meshes = {};
+const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+export function initItems3d() {
+  const defs = {
+    oil: [new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.2, roughness: 0.3 })],
+    herb: [new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x5fd36a, emissive: 0x2a8a30, emissiveIntensity: 1.0, roughness: 0.6 })],
+    coin: [new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08010, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 })],
+    chest: [new THREE.BoxGeometry(0.9, 0.55, 0.6), new THREE.MeshStandardMaterial({ color: 0x6a4424, emissive: 0x403010, emissiveIntensity: 0.6, roughness: 0.7 })],
+  };
+  for (const k in defs) {
+    const list = Explore.items.filter((i) => i.type === k);
+    const im = new THREE.InstancedMesh(defs[k][0], defs[k][1], Math.max(1, list.length));
+    im.count = list.length; im.frustumCulled = false;
+    R3.scene.add(im);
+    meshes[k] = { im, list };
+  }
+  // halo dorado sobre el cofre para que se vea desde lejos
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc860, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  halo.scale.set(2.2, 2.2, 1); R3.scene.add(halo); meshes.halo = halo;
+}
+export function updateItems3d() {
+  const R = G.run, W = G.world, t = G.realTime;
+  for (const k of ['oil', 'herb', 'coin', 'chest']) {
+    const { im, list } = meshes[k];
+    list.forEach((it, i) => {
+      const gone = R && R.picked.has(it.id);
+      const h = W.height(it.x, it.y);
+      v.set(it.x / M, h + (k === 'chest' ? 0.28 : 0.45 + Math.sin(t * 2 + it.id) * 0.08), it.y / M);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k === 'chest' ? 0.6 : t * 2 + it.id);
+      const s = gone ? 0 : 1;
+      if (k === 'coin') { q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)); }
+      sc.set(s, s, s); m4.compose(v, q, sc); im.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+  }
+  const ch = meshes.chest.list[0];
+  meshes.halo.visible = !!ch && !(R && R.picked.has(ch.id));
+  if (ch) { meshes.halo.position.set(ch.x / M, W.height(ch.x, ch.y) + 1.2, ch.y / M); meshes.halo.material.opacity = 0.5 + 0.3 * Math.sin(t * 3); }
+}
+
+// ---------- huellas de una pata (en la capa del suelo, solo con el farol) ----------
+export function drawFootprints(c) {
+  const P = G.player, F = G.footprints;
+  if (!P || !F || (G.run && G.run.quest.kid >= 2)) return;
+  const lit = P.lanternOn !== false && !P.lanternLost;
+  for (const f of F) {
+    const d = Math.hypot(f.x - P.x, f.y - P.y);
+    if (d > 520) continue;
+    const a = lit ? Math.max(0, 1 - d / 420) * 0.85 : Math.max(0, 1 - d / 90) * 0.35;
+    if (a <= 0.02) continue;
+    c.save(); c.translate(f.x, f.y); c.rotate(f.a + Math.PI / 2);
+    c.fillStyle = `rgba(20,12,8,${a})`;
+    c.beginPath(); c.ellipse(0, 0, 4.5, 8, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(0, 10, 3.5, 3.5, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+}
+
+// ---------- HUD de exploración ----------
+function ic(c, name, x, y, s, col, arg) { c.save(); c.translate(x, y); c.fillStyle = c.strokeStyle = col; Icons[name](c, s, arg); c.restore(); }
+function bubble(c, x, y, u, draw) {
+  c.fillStyle = 'rgba(12,16,26,0.75)'; c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(x, y, 15 * u, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(x - 4 * u, y + 13 * u); c.lineTo(x, y + 21 * u); c.lineTo(x + 4 * u, y + 13 * u); c.fill();
+  draw(x, y);
+}
+export function drawExploreHUD(c) {
+  const L = G.layout, u = L.u, P = G.player, R = G.run;
+  if (!P || !R) return;
+  // aceite del farol (debajo del aguante)
+  const hx = L.hud.x, hy = L.hud.y + 38 * u;
+  const ok = P.oil > 20 || Math.sin(G.realTime * 8) > 0;
+  ic(c, 'drop', hx + 6 * u, hy + 3 * u, 7 * u, ok ? '#ffa848' : '#ff5030');
+  c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(hx + 18 * u, hy, 90 * u, 6 * u);
+  c.fillStyle = P.oil > 20 ? '#e8902a' : '#d04020'; c.fillRect(hx + 18 * u, hy, 90 * u * (P.oil / 100), 6 * u);
+  // monedas (el número grande de arriba a la derecha)
+  const rx = G.W - L.safe.r - 16 * u, ry = L.safe.t + 22 * u;
+  const digitsW = String(R.score).length * 14 * u;
+  ic(c, 'coin', rx - digitsW - 14 * u, ry, 9 * u, '#ffd060');
+  // reloj: sol o luna en un arco
+  const cx = G.W / 2, cy = L.safe.t + 20 * u, ang = Math.PI + G.clock * Math.PI * 2;
+  c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy + 10 * u, 22 * u, Math.PI, 0); c.stroke();
+  const night = G.isNight, k = night ? (G.clock - 0.6) / 0.37 : ((G.clock + 0.03) % 1) / 0.63;
+  const a2 = Math.PI + Math.max(0, Math.min(1, k)) * Math.PI;
+  ic(c, night ? 'moon' : 'sun', cx + Math.cos(a2) * 22 * u, cy + 10 * u + Math.sin(a2) * 22 * u, 6 * u, night ? '#cfd8ff' : '#ffd060');
+  if (G.savedT > 0) { c.globalAlpha = Math.min(1, G.savedT); ic(c, 'home', cx, cy + 34 * u, 6 * u, '#ffd27a'); c.globalAlpha = 1; }
+  // gente: burbujas con íconos
+  const q = R.quest;
+  for (const n of Explore.npcs) {
+    const p = toScreen(n.x, n.y, n.kid ? 1.5 : 2.3);
+    if (!p || !p.on || Math.hypot(n.x - P.x, n.y - P.y) > 30 * M) continue;
+    if (n.id === 'madre' && q.kid < 3) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'kid', x, y, 8 * u, '#ffe2a8'); });
+    if (n.id === 'madre' && q.kid >= 3) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'heart', x, y, 7 * u, '#ff6070'); });
+    if (n.id === 'kid' && q.kid < 2 && Math.hypot(n.x - P.x, n.y - P.y) < 14 * M) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'skull', x, y, 7 * u, '#ff8070'); });
+    if (n.id === 'tendero') bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'drop', x - 5 * u, y, 6 * u, '#ffa848'); ic(c, 'coin', x + 6 * u, y, 5 * u, '#ffd060'); });
+  }
+  // compra y descanso: anillo de progreso
+  const prog = (t, T, col, name, x, y) => {
+    c.strokeStyle = col; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 18 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, t / T)); c.stroke();
+    ic(c, name, x, y, 8 * u, col);
+  };
+  const pp = toScreen(P.x, P.y, 2.4);
+  if (pp && R.restT > 0.15) prog(R.restT, 1.6, '#ffb060', 'home', pp.x, pp.y);
+  if (pp && R.shopT > 0.15) prog(R.shopT, 1.2, '#ffd060', 'coin', pp.x, pp.y);
+  // pista del salto: si ya lo tiene, el botón robado muestra el salto en gris
+  const B = L.btn.stolen;
+  if (P.abilities && P.abilities.salto && !(P.charges > 0 && P.stolen)) ic(c, 'leap', B.x, B.y, B.r * 0.5, 'rgba(255,230,160,0.75)');
+  // botón del mapa
+  const MB = L.tog.map;
+  c.fillStyle = 'rgba(12,16,26,0.42)'; c.beginPath(); c.arc(MB.x, MB.y, MB.r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.26)'; c.lineWidth = 2; c.stroke();
+  ic(c, 'map', MB.x, MB.y, MB.r * 0.5, 'rgba(255,255,255,0.85)');
+}
+
+// ---------- mapa ----------
+let base = null, fogCv = null;
+function buildBase() {
+  const W = G.world, cv = document.createElement('canvas'); cv.width = 360; cv.height = 260;
+  const x = cv.getContext('2d'), img = x.createImageData(360, 260);
+  const ZC = { pueblo: [150, 120, 85], monte: [50, 80, 42], orilla: [70, 95, 50], cafetal: [80, 90, 45], niebla: [60, 85, 70], paramo: [120, 120, 90], rio: [95, 85, 60], cueva: [80, 75, 70], cementerio: [85, 85, 75] };
+  for (let j = 0; j < 260; j++) for (let i = 0; i < 360; i++) {
+    const c = W.walk[j * 360 + i], z = W.zoneAt(i * M, j * M), h = W.hgrid[j * 361 + i], hx = W.hgrid[j * 361 + i + 1];
+    let col = ZC[z] || [60, 70, 50];
+    const sh = 1 + (hx - h) * 0.6;
+    col = col.map((v2) => v2 * sh);
+    if (c === 1) col = [40, 80, 110]; else if (c === 2) col = [25, 55, 90]; else if (c === 3) col = col.map((v2) => v2 * 0.6);
+    const o = (j * 360 + i) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  for (const o of W.objs) if (o.type === 'casa' || o.type === 'iglesia') { x.fillStyle = '#c9a070'; x.fillRect(o.x / M - 2, o.y / M - 2, 4, 4); }
+  base = cv;
+}
+export function drawMap(c) {
+  if (!base) buildBase();
+  const W = G.W, H = G.H, u = G.layout.u, R = G.run, P = G.player;
+  c.fillStyle = 'rgba(2,4,10,0.85)'; c.fillRect(0, 0, W, H);
+  const s = Math.min((W - 60) / 360, (H - 40) / 260), ox = (W - 360 * s) / 2, oy = (H - 260 * s) / 2;
+  c.imageSmoothingEnabled = true; c.drawImage(base, ox, oy, 360 * s, 260 * s);
+  // niebla de lo no explorado
+  // niebla suave: una imagen chica escalada con suavizado
+  if (!fogCv) { fogCv = document.createElement('canvas'); fogCv.width = 90; fogCv.height = 65; }
+  const fx = fogCv.getContext('2d'), fd = fx.createImageData(90, 65);
+  for (let i = 0; i < 90 * 65; i++) { fd.data[i * 4] = 6; fd.data[i * 4 + 1] = 8; fd.data[i * 4 + 2] = 14; fd.data[i * 4 + 3] = R.fog[i] ? 0 : 248; }
+  fx.putImageData(fd, 0, 0);
+  c.drawImage(fogCv, ox, oy, 360 * s, 260 * s);
+  c.strokeStyle = 'rgba(255,230,180,0.4)'; c.lineWidth = 2; c.strokeRect(ox, oy, 360 * s, 260 * s);
+  const seen = (x, y) => R.fog[Math.floor(y / M / 4) * 90 + Math.floor(x / M / 4)];
+  const at = (x, y) => [ox + x / M * s, oy + y / M * s];
+  // pueblo y fogón
+  let [x, y] = at(SPOTS.fogon.x, SPOTS.fogon.y); ic(c, 'home', x, y - 10 * u, 7 * u, '#ffd27a');
+  // misión del niño
+  const q = R.quest;
+  if (q.kid >= 1 && q.kid < 2) { [x, y] = at(SPOTS.lair.x, SPOTS.lair.y); ic(c, 'kid', x, y, 7 * u, '#ffe2a8'); if (seen(SPOTS.lair.x, SPOTS.lair.y)) ic(c, 'skull', x + 12 * u, y - 8 * u, 6 * u, '#ff7060'); }
+  if (q.kid === 2) { [x, y] = at(SPOTS.madre.x, SPOTS.madre.y); ic(c, 'kid', x, y, 7 * u, '#ffe2a8'); }
+  // caminos cerrados: ícono del ataque que falta
+  for (const g of G.world.gates) {
+    if (!seen(g.x, g.y)) continue;
+    const has = P.abilities && P.abilities[g.need];
+    [x, y] = at(g.x, g.y);
+    c.fillStyle = has ? 'rgba(255,215,110,0.35)' : 'rgba(0,0,0,0.6)'; c.beginPath(); c.arc(x, y, 9 * u, 0, Math.PI * 2); c.fill();
+    ic(c, { salto: 'leap', remolino: 'spiral', embestida: 'charge', raices: 'roots', doble: 'twins' }[g.need] || 'star', x, y, 6 * u, has ? '#ffd76a' : 'rgba(255,255,255,0.5)');
+  }
+  // cofre secreto ya visto
+  if (!q.chest && seen(SPOTS.chest.x, SPOTS.chest.y)) { [x, y] = at(SPOTS.chest.x, SPOTS.chest.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
+  // tú (flecha hacia donde mira la cámara)
+  [x, y] = at(P.x, P.y);
+  c.save(); c.translate(x, y); c.rotate(-(G.camYaw || 0));
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -9 * u); c.lineTo(6 * u, 6 * u); c.lineTo(0, 3 * u); c.lineTo(-6 * u, 6 * u); c.closePath(); c.fill();
+  c.restore();
+}

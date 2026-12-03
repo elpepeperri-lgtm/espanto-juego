@@ -129,7 +129,8 @@ export class Player {
         if (this.blocking) sp = BLOCK_SPEED;
         sp *= this.speedMul * wMul;
         const tvx = mx * sp, tvy = my * sp;
-        const k = 1 - Math.exp(-dt * (mag > 0.05 ? 16 : 13));
+        // barro: con poco agarre se resbala
+        const k = 1 - Math.exp(-dt * (mag > 0.05 ? 16 : 13) * (this.grip ?? 1));
         this.vx += (tvx - this.vx) * k; this.vy += (tvy - this.vy) * k;
         if (this.blocking) {
           const tg = (G.lockTarget && !G.lockTarget.dead) ? G.lockTarget : nearestEnemy(this, 260, this.face, Math.PI);

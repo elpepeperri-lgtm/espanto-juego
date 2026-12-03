@@ -9,6 +9,7 @@ import { CAM } from './camera3d.js';
 import { Espanto, Patasola } from './chars3d.js';
 import { glowTexture } from './tex.js';
 
+const FLASH_SKY = new THREE.Color(0x8a9ac8);
 const silMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
 let lurkers = [], bolt = null, flash = 0, lastBoost = 0, flashT = 0, pulses = [];
 
@@ -96,7 +97,11 @@ export function updateStorm(dt) {
   R3.moon.intensity += flash * 7;
   R3.hemi.intensity += flash * 2.2;
   R3.scene.fog.density *= 1 - flash * 0.75;
-  R3.scene.background.setRGB(0.02 + flash * 0.3, 0.031 + flash * 0.33, 0.055 + flash * 0.42, THREE.SRGBColorSpace);
+  // el cielo se aclara con el rayo (sin pisar el color del día o la noche)
+  if (!R3.skyBase) R3.skyBase = R3.scene.background.clone();
+  if (!R3.skyOwned) R3.skyBase.copy(R3.scene.background);
+  if (flash > 0) { R3.scene.background.copy(R3.skyBase).lerp(FLASH_SKY, flash * 0.45); R3.skyOwned = true; }
+  else if (R3.skyOwned) { R3.scene.background.copy(R3.skyBase); R3.skyOwned = false; }
   bolt.visible = flash > 0.5 && flashT > 0.75;
   bolt.material.opacity = flash;
   for (const L of lurkers) {

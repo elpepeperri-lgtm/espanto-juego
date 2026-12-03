@@ -107,7 +107,7 @@ export function updateCamera3p(dt) {
   G.camYaw = CAM.yaw;
 
   // punto de giro: la cabeza del campesino (sigue suave)
-  const lh = P.leap ? P.leap.h * S * 0.6 : 0;
+  const lh = P.leap ? P.leap.h * S * (P.xleap ? 0.9 : 0.6) : 0;
   _v.set(P.x * S, gh(P.x, P.y) + 1.45 + lh, P.y * S);
   if (!CAM.ready) { CAM.pv.copy(_v); CAM.ready = true; }
   CAM.pv.lerp(_v, 1 - Math.exp(-dt * 14));

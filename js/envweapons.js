@@ -21,7 +21,7 @@ export function doFinisher(P, e) {
   Audio.play('finisher');
   P.hp = Math.min(P.maxHp, P.hp + 6);
   P.st = P.maxSt;
-  if (G.run) G.run.score += e.boss ? 1000 : 200;
+  if (G.run) G.run.score += G.run.explore ? (e.boss ? 0 : 3) : e.boss ? 1000 : 200;
   G.tut.finisher = true;
   G.onFinisher && G.onFinisher(e);
 }
@@ -33,14 +33,15 @@ export function afterMove(e, bx, by, dt) {
   const W = G.world;
   const spd = Math.hypot(e.vx, e.vy);
   // al agua honda: se lo lleva la corriente
-  if (!e.fly && !e.boss && W.inWater && W.inWater(e.x, e.y, -12)) {
+  const deep = W.depthAt ? W.depthAt(e.x, e.y) > 0.35 : W.inWater && W.inWater(e.x, e.y, -12);
+  if (!e.fly && !e.boss && deep) {
     e.flungT = 0;
     Audio.at('splash', e); Audio.at('death', e, { ghost: e.ghost });
     FX.burst(e.x, e.y, 34, { type: 'water', smin: 80, smax: 300, lmin: 0.4, lmax: 0.9, zmin: 2, zmax: 4 });
     FX.ring(e.x, e.y, e.r, e.r + 70, 0.5, 'blue', 5);
     e.swept = true;
     killEnemy(e, Math.atan2(e.vy, e.vx));
-    if (G.run) G.run.score += 150;
+    if (G.run) G.run.score += G.run.explore ? 3 : 150;
     G.onSwept && G.onSwept(e);
     return;
   }
@@ -64,7 +65,7 @@ export function tryBranch(P, range) {
   const W = G.world; if (!W || !W.trees) return;
   let best = null, bd = 1e9;
   for (const t of W.trees) {
-    if (t.house || !t.r) continue;
+    if (t.house || !t.r || (t.type && t.type !== 'arbol' && t.type !== 'palma')) continue;
     const d = Math.hypot(t.x - P.x, t.y - P.y) - t.r;
     if (d > range + 12 || d > bd) continue;
     if (Math.abs(angDiff(P.face, angTo(P, t))) > 0.9) continue;

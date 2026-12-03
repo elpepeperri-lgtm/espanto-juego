@@ -6,7 +6,9 @@ import { Audio } from './audio.js';
 import { STOLEN } from './combat.js';
 import { drawGlow, rgba } from './fx.js';
 import { clamp, TAU, lerp } from './util.js';
-import { Game, UPGRADES } from './game.js';
+import { Game as Game2D, UPGRADES } from './game.js';
+// el modo de juego activo (arena 2D/3D o mundo abierto)
+const Game = new Proxy({}, { get: (_, k) => (G.Game || Game2D)[k] });
 
 export function computeLayout() {
   const s = getComputedStyle(document.getElementById('safe'));
@@ -82,8 +84,10 @@ export function drawHUD(c) {
   // puntaje y récord
   const rx = G.W - L.safe.r - 16 * u, ry = L.safe.t + 22 * u;
   digits(c, R.score, rx, ry, 24 * u);
-  icon(c, 'trophy', rx - 60 * u, ry + 26 * u, 7 * u, 'rgba(255,210,110,0.75)');
-  digits(c, Math.max(G.record.score, 0), rx, ry + 26 * u, 13 * u, 'right', 'rgba(255,225,160,0.75)');
+  if (!R.explore) {
+    icon(c, 'trophy', rx - 60 * u, ry + 26 * u, 7 * u, 'rgba(255,210,110,0.75)');
+    digits(c, Math.max(G.record.score, 0), rx, ry + 26 * u, 13 * u, 'right', 'rgba(255,225,160,0.75)');
+  }
   // progreso de la etapa: oleadas + jefe
   const st = Game.stageDef();
   if (st) {

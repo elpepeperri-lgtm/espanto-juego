@@ -63,7 +63,7 @@ export class Vereda {
     this.buildWalk();
     this.populate();
     // compatibilidad con la lógica de combate (spawnPos revisa troncos)
-    this.trees = this.objs.filter((o) => o.r > 0).map((o) => ({ x: o.x, y: o.y, r: o.r }));
+    this.trees = this.objs.filter((o) => o.r > 0).map((o) => ({ x: o.x, y: o.y, r: o.r, type: o.type, cr: o.type === 'arbol' ? 2.3 * M * (o.s || 1) : o.type === 'palma' ? 1.6 * M : 0, house: o.type === 'casa' || o.type === 'iglesia' }));
     for (let i = 0; i < 40; i++) this.flies.push({ x: 0, y: 0, ox: rand(-1, 1), oy: rand(-1, 1), ph: rand(7), sp: 0.6 + Math.random() });
     for (let i = 0; i < 14; i++) this.fog.push({ x: 0, y: 0, ox: rand(-1, 1), oy: rand(-1, 1), r: 160 + Math.random() * 180, a: 0.5 + Math.random() * 0.5 });
   }

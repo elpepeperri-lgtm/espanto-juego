@@ -18,6 +18,10 @@ import { finishable } from '../js/envweapons.js';
 import { initStorm, updateStorm, strike } from './storm3d.js';
 import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
+import { Explore } from '../js/explore.js';
+import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
+import { Villager } from './chars3d.js';
+import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap } from './explore3d.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -26,6 +30,10 @@ const params = new URLSearchParams(location.search);
 G.debug = params.has('debug');
 if (params.has('stage')) G.debugStage = Number(params.get('stage'));
 G.god = params.has('god');
+// modo: mundo abierto (por defecto) o la arena de oleadas (?arena)
+const VEREDA = !params.has('arena');
+const GameX = VEREDA ? Explore : Game;
+G.Game = GameX;
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
 
 initRenderer(glc);
@@ -48,11 +56,12 @@ function resize() {
       lock: { x: A.x + 6 * u, y: A.y - 178 * u, r: 25 * u, pt: -9 },
       lantern: { x: A.x - 62 * u, y: A.y - 168 * u, r: 25 * u, pt: -9 },
     };
+    if (VEREDA) L.tog.map = { x: L.pause.x, y: L.pause.y + 50 * u, r: L.pause.r, pt: -9 };
   }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { Game.pause(); Input.clearAll(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { GameX.pause(); Input.clearAll(); } });
 
 // personajes ligados a las entidades del juego
 const chars = new Map();
@@ -60,6 +69,7 @@ function charFor(e) {
   let c = chars.get(e);
   if (c) return c;
   if (e === G.player) c = new Campesino();
+  else if (e.npc) c = new Villager(e);
   else if (e.kind === 'patasola') c = new Patasola();
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
   else if (e.kind === 'espanto') c = new Espanto();
@@ -73,6 +83,7 @@ function syncChars(dt) {
   if (G.player && G.state !== 'title') alive.add(G.player);
   else if (G.player) alive.add(G.player);
   for (const e of G.enemies) alive.add(e);
+  if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
   for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
   for (const e of alive) charFor(e).sync(e, dt);
 }
@@ -98,12 +109,15 @@ function frame(now) {
     } else slow = 0;
   }
   Audio.update();
+  // mapa abierto: cualquier toque lo cierra
+  if (G.state === 'map' && Input.taps.length) { Input.taps.length = 0; G.state = 'play'; Input.clearAll(); Audio.play('ui'); }
   handleTaps();
   Input.update();
   for (const t of Input.toggles.splice(0)) {
     if (G.state !== 'play') continue;
     if (t === 'lock') { const on = toggleLock(); Audio.play(on ? 'select' : 'ui'); }
     if (t === 'lantern' && G.player) toggleLantern(G.player);
+    if (t === 'map') { G.state = 'map'; Input.clearAll(); Audio.play('ui'); continue; }
     if (t === 'throw' && G.player) { const T = throwTarget(); Fire.throwLantern(G.player, T.x, T.y); }
   }
   if (G.fade > 0) G.fade = Math.max(0, G.fade - rdt * 1.6);
@@ -111,25 +125,26 @@ function frame(now) {
   if (G.state === 'play') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     if (G.hitstop > 0) { G.hitstop -= rdt; FX.update(dt * 0.25); }
-    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; Game.update(simDt); Fire.update(simDt); }
+    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; GameX.update(simDt); Fire.update(simDt); }
   } else if (G.state === 'title' || G.state === 'dead') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
-    simDt = dt * G.timeScale; G.time += simDt; Game.update(simDt);
+    simDt = dt * G.timeScale; G.time += simDt; GameX.update(simDt);
   } else { simDt = 0; }
   render(simDt, rdt);
 }
 
-let lastP = null;
+let lastP = null, houseLit = false;
 function render(simDt, rdt) {
   if (G.player !== lastP) { lastP = G.player; Fire.lantern = null; G.thrownLantern = null; }
-  if (G.world && G.world !== R3.world) { Fire.init(G.world); buildEnv(G.world); }
+  if (G.world && G.world !== R3.world) { if (Fire.world !== G.world) Fire.init(G.world); if (VEREDA) { initWorld3d(G.world); houseLit = false; } else buildEnv(G.world); }
+  if (VEREDA && G.run && G.run.quest.kid >= 3 && !houseLit) { houseLit = true; setHouseLit(0, true); }
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
-  updateEnv(rdt);
+  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
   R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);
-  R3.hemi.intensity = 1.5 * (1 - R3.darkK * 0.72);
+  R3.hemi.intensity *= 1 - R3.darkK * 0.72;
   R3.moon.intensity *= 1 - R3.darkK * 0.6;
   updateStorm(rdt);
   syncChars(simDt);
@@ -152,7 +167,8 @@ function render(simDt, rdt) {
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
   if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
-  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); }
+  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
+  if (G.state === 'map' && G.run) drawMap(hx);
   drawScreens(hx);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
 }
@@ -223,7 +239,8 @@ async function start() {
   initInput(hud);
   resize();
   await loadCharAssets();
-  Game.init();
+  GameX.init();
+  if (VEREDA) { initItems3d(); G.drawGroundExtra = drawFootprints; G.onRescue = () => { houseLit = true; setHouseLit(0, true); }; }
   initRadar();
   Sparks.init();
   initStorm();
@@ -245,7 +262,7 @@ async function start() {
   };
   overlay = new GroundOverlay();
   flashes = new FlashLights();
-  window.__G = G; window.__Game = Game; window.__Input = Input; window.__R3 = R3; window.__chars = chars; window.__CAM = CAM;
+  window.__G = G; window.__Game = GameX; window.__Input = Input; window.__R3 = R3; window.__chars = chars; window.__CAM = CAM;
   document.getElementById('loading').remove();
   requestAnimationFrame(frame);
 }

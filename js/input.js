@@ -138,6 +138,7 @@ export function initInput(canvas) {
     if (!e.repeat && e.code === 'KeyF') Input.toggles.push('lantern');
     if (!e.repeat && e.code === 'KeyT') Input.toggles.push('lock');
     if (!e.repeat && e.code === 'KeyG') Input.toggles.push('throw');
+    if (!e.repeat && e.code === 'KeyM') { if (G.state === 'map') Input.taps.push({ key: 'map' }); else Input.toggles.push('map'); }
     if (!e.repeat && KEYMAP[e.code]) Input.pressT[KEYMAP[e.code]] = G.time;
     Input.keys.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();

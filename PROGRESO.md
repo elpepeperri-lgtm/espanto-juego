@@ -26,9 +26,22 @@
   - **Entorno como arma:** atacar corriendo da un empujón que lanza lejos. Contra un árbol, una roca o una casa aturde y hace daño. A la quebrada honda, se lo lleva la corriente. Machetear un árbol tumba una rama sobre el enemigo más cercano bajo la copa (círculo rojo de aviso).
   - **Remates:** machete dorado sobre enemigos casi muertos o aturdidos. El siguiente golpe los remata con cámara lenta, chispas doradas y algo de vida. A los jefes, solo aturdidos y con menos del 12 %.
   - Capturas 11–13 en `capturas/`.
+- 2026-12-03 · **Fase A del mundo abierto** (`js/explore.js`, `js3d/explore3d.js`, con `js/vereda.js` y `js3d/world3d.js` conectados). Ahora es el modo por defecto de `proto.html`; la arena vieja queda en `proto.html?arena`.
+  - **La vereda:** 360 × 260 m con pueblo, monte, quebrada, orilla alta y más. Se dibuja por trozos de 32 m alrededor de la cámara; pasto, matas y rocas pequeñas solo cerca.
+  - **Día y noche:** 14 min por día, con reloj de sol y luna. De noche salen ánimas, perros, espantos y fuegos fatuos (nunca en el pueblo). Al amanecer se van.
+  - **Clima:** despejado, llovizna o aguacero con rayos. La lluvia gasta más aceite y el aguacero hace barro que resbala fuera del pueblo.
+  - **Aceite del farol:** barra bajo el aguante. Se gasta con el farol prendido y se llena con gotas que hay en el mundo, en la tienda (10 monedas) o en el fogón.
+  - **Fogón:** quedarse quieto al lado descansa, guarda, llena el aceite y, si es de noche, pasa al amanecer.
+  - **Objetos:** 26 gotas de aceite, 34 hierbas, 50 monedas y un cofre secreto en la orilla alta (+25 de vida).
+  - **Misión del niño:** la madre lo pide con un ícono. Las huellas de una pata se ven con el farol y unos golpes lejanos guían a la guarida. La Patasola lo cuida. Al vencerla se aprende el **Salto** y el niño te sigue; llevarlo con la madre ilumina su casa y da vida y monedas.
+  - **Salto de exploración:** el botón robado, sin cargas, salta hasta 9,5 m y sube hasta 6 m. Cruza agua honda y sube a la orilla alta.
+  - **Mapa** (botón bajo la pausa, tecla M): se revela al explorar y marca el pueblo, la misión, la guarida, los caminos cerrados con el ataque que falta, el cofre y tu posición.
+  - **Muerte:** vuelves al fogón y pierdes la mitad de las monedas.
+  - **Guardado** en el teléfono: reloj, aceite, monedas, vida, habilidades, misiones, objetos recogidos y mapa.
+  - Capturas 14–18 en `capturas/`.
 
 ## Pendiente (en este orden)
-1. Fase A del mundo abierto (vereda + Patasola + día y noche + aceite + mapa + guardado), con clima, noches especiales y persecución al amanecer.
+1. Pulir la fase A en el teléfono (rendimiento con el mundo grande) y sumar noches especiales y la persecución al amanecer.
 2. Fases B–F y el resto de sorpresas.
 3. Al final, el .ipa (Capacitor + GitHub Actions + Sideloadly).
 

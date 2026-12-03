@@ -130,6 +130,29 @@ export const Icons = {
     if (on) { c.beginPath(); c.moveTo(0, -s * 0.3); c.quadraticCurveTo(s * 0.26, s * 0.1, 0, s * 0.45); c.quadraticCurveTo(-s * 0.26, s * 0.1, 0, -s * 0.3); c.fill(); }
     else { c.beginPath(); c.moveTo(-s * 0.7, -s * 0.7); c.lineTo(s * 0.7, s * 0.8); c.stroke(); }
   },
+  kid(c, s) {
+    c.beginPath(); c.arc(0, -s * 0.55, s * 0.3, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-s * 0.35, -s * 0.15); c.lineTo(s * 0.35, -s * 0.15); c.lineTo(s * 0.45, s * 0.45); c.lineTo(-s * 0.45, s * 0.45); c.closePath(); c.fill();
+    c.fillRect(-s * 0.3, s * 0.45, s * 0.2, s * 0.45); c.fillRect(s * 0.1, s * 0.45, s * 0.2, s * 0.45);
+  },
+  coin(c, s) {
+    c.beginPath(); c.arc(0, 0, s * 0.8, 0, TAU); c.fill();
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.lineWidth = s * 0.14; c.beginPath(); c.arc(0, 0, s * 0.52, 0, TAU); c.stroke(); c.restore();
+  },
+  sun(c, s) {
+    c.beginPath(); c.arc(0, 0, s * 0.45, 0, TAU); c.fill();
+    c.lineWidth = s * 0.14; c.lineCap = 'round';
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(Math.cos(a) * s * 0.65, Math.sin(a) * s * 0.65); c.lineTo(Math.cos(a) * s * 0.95, Math.sin(a) * s * 0.95); c.stroke(); }
+  },
+  moon(c, s) {
+    c.beginPath(); c.arc(0, 0, s * 0.75, 0, TAU); c.fill();
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(s * 0.38, -s * 0.22, s * 0.62, 0, TAU); c.fill(); c.restore();
+  },
+  map(c, s) {
+    c.beginPath(); c.moveTo(-s * 0.9, -s * 0.6); c.lineTo(-s * 0.3, -s * 0.8); c.lineTo(s * 0.3, -s * 0.6); c.lineTo(s * 0.9, -s * 0.8); c.lineTo(s * 0.9, s * 0.6); c.lineTo(s * 0.3, s * 0.8); c.lineTo(-s * 0.3, s * 0.6); c.lineTo(-s * 0.9, s * 0.8); c.closePath(); c.fill();
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.lineWidth = s * 0.1;
+    c.beginPath(); c.moveTo(-s * 0.3, -s * 0.8); c.lineTo(-s * 0.3, s * 0.6); c.moveTo(s * 0.3, -s * 0.6); c.lineTo(s * 0.3, s * 0.8); c.stroke(); c.restore();
+  },
   plus(c, s) { c.fillRect(-s * 0.18, -s * 0.7, s * 0.36, s * 1.4); c.fillRect(-s * 0.7, -s * 0.18, s * 1.4, s * 0.36); },
   eye(c, s) {
     c.beginPath(); c.moveTo(-s * 0.95, 0); c.quadraticCurveTo(0, -s * 0.85, s * 0.95, 0); c.quadraticCurveTo(0, s * 0.85, -s * 0.95, 0); c.fill();
