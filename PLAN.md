@@ -214,7 +214,7 @@ Esto es mucho más grande que lo anterior: es un juego de exploración de varias
 
 **Total que suman las sorpresas: ~57–83 h.** Con lo que ya estaba (80–110 h), el juego completo queda en **~140–190 h**.
 
-**Estado 2026-12-03:** las sorpresas 1–4 y 6–8 están hechas (~8 h reales). La 5 (clima y aceite) entra con la fase A.
+**Estado 2026-12-03:** ya están hechas las sorpresas 1–9 y 11, y la Candileja de la 14. La fase A del mundo abierto también está jugable. Faltan la 10 (variedad), 12 (fusión), 13 (mitos que se pelean), el Sombrerón, el Silbón y la mula.
 
 ### 13.3 Recomendación
 - **Hacer ya (1 a 8), unas 19–28 h:** funcionan en la arena actual y mejoran todo lo demás.

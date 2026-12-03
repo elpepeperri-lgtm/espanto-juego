@@ -9,6 +9,7 @@ import { BOSSES } from './bosses.js';
 import { Game } from './game.js';
 import { Vereda, M, ZONES, BRIDGE } from './vereda.js';
 import { Fire } from './fire.js';
+import { Nights } from './nights.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -39,7 +40,7 @@ export const Explore = {
     this.toTitle();
   },
   stageDef() { return null; },
-  lv() { const n = G.run ? G.run.nights : 0; return { hp: 1 + n * 0.12, dmg: 1 + n * 0.08, wind: Math.max(0.75, 1 - n * 0.03) }; },
+  lv() { const n = G.run ? G.run.nights : 0, k = G.run ? Nights.lvMul(G.run) : 1; return { hp: (1 + n * 0.12) * k, dmg: (1 + n * 0.08) * k, wind: Math.max(0.75, 1 - n * 0.03) }; },
 
   // ---------- objetos del mundo (siempre los mismos, por semilla) ----------
   makeItems() {
@@ -196,8 +197,8 @@ export const Explore = {
     // reloj
     G.clock = (G.clock + dt / DAY_LEN) % 1;
     const night = G.clock > 0.6 && G.clock < 0.97;
-    if (night && !R.wasNight) { Audio.play('creak'); }
-    if (!night && R.wasNight) { R.nights++; R.day++; Audio.play('victory'); for (const e of G.enemies) if (!e.dead && !e.boss) { e.dead = true; e.deathT = 0; } }
+    if (night && !R.wasNight) { Audio.play('creak'); Nights.start(R); }
+    if (!night && R.wasNight) { Nights.end(R); R.nights++; R.day++; Audio.play('victory'); for (const e of G.enemies) if (!e.dead && !e.boss) { e.dead = true; e.deathT = 0; } }
     R.wasNight = night; G.isNight = night; G.daylight = G.clock > 0.03 && G.clock < 0.58;
 
     // clima: llovizna, aguacero con rayos o despejado
@@ -232,6 +233,7 @@ export const Explore = {
     this.updateNpcs(P, dt);
     this.updateSpawns(P, dt, night, inPueblo);
     this.updateBoss(P, dt);
+    Nights.update(dt, R, P, W, inPueblo, night, this.lv());
     this.updateRest(P, dt, night);
     this.reveal(P);
     if (G.savedT > 0) G.savedT -= dt;
@@ -248,6 +250,7 @@ export const Explore = {
     const P = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
     P.oil = Math.max(40, old.oil); P.abilities = old.abilities; P.maxHp = old.maxHp; P.hp = P.maxHp; P.dmgMul = old.dmgMul; P.parryWin = old.parryWin;
     G.player = P; R.deadT = 0; R.score = Math.floor(R.score / 2);
+    R.candi = null; R.hunt = null; if (G.isNight) Audio.setMode('explore');
     for (const e of G.enemies) if (!e.boss) { e.dead = true; e.deathT = 9; }
     if (G.boss) { G.enemies.splice(G.enemies.indexOf(G.boss), 1); G.boss = null; Audio.setMode('explore'); }
     const kid = this.npc('kid'); if (kid && R.quest.kid === 2) { kid.x = P.x + 30; kid.y = P.y + 30; }
@@ -321,7 +324,7 @@ export const Explore = {
   // de noche salen espantos, ánimas y perros (nunca en el pueblo); lejos se borran
   updateSpawns(P, dt, night, inPueblo) {
     const R = G.run, W = this.world;
-    for (const e of G.enemies) if (!e.dead && !e.boss && Math.hypot(e.x - P.x, e.y - P.y) > 55 * M) { e.dead = true; e.deathT = 9; }
+    for (const e of G.enemies) if (!e.dead && !e.boss && !e.hunter && !e.secret && Math.hypot(e.x - P.x, e.y - P.y) > 55 * M) { e.dead = true; e.deathT = 9; }
     if (!night || G.boss) return;
     R.spawnT -= dt;
     // pasos de la Patasola a lo lejos: guían hacia su guarida
@@ -332,17 +335,18 @@ export const Explore = {
       if (d < 120 * M) { const a = Math.atan2(L.y - P.y, L.x - P.x); Audio.at('thump', { x: P.x + Math.cos(a) * 15 * M, y: P.y + Math.sin(a) * 15 * M }, { g: 0.45 }); }
     }
     const alive = G.enemies.filter((e) => !e.dead).length;
-    if (R.spawnT > 0 || inPueblo || alive >= 3 + Math.min(2, R.nights)) return;
-    R.spawnT = rand(10, 20);
+    if (R.spawnT > 0 || inPueblo || alive >= 3 + Math.min(2, R.nights) + Nights.extra(R)) return;
+    R.spawnT = rand(10, 20) * Nights.rate(R);
     const z = W.zoneAt(P.x, P.y);
     const pool = z === 'monte' ? ['anima', 'perro', 'perro', 'espanto'] : z === 'cafetal' ? ['anima', 'espanto', 'fatuo'] : ['anima', 'perro', 'fatuo', 'espanto'];
+    const pool2 = Nights.pool(R, pool);
     const n = Math.random() < 0.4 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       for (let tries = 0; tries < 20; tries++) {
         const a = rand(0, Math.PI * 2), d = rand(18, 26) * M;
         const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
         if (!walkFree(W, x, y) || Math.hypot(x / M - P0.x, y / M - P0.y) < P0.r + 8) continue;
-        spawnEnemy(pool[(Math.random() * pool.length) | 0], x, y, this.lv(), { spawnT: 0.9 });
+        spawnEnemy(pool2[(Math.random() * pool2.length) | 0], x, y, this.lv(), { spawnT: 0.9 });
         break;
       }
     }

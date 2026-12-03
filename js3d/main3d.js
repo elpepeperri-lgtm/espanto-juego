@@ -13,7 +13,7 @@ import { CAM, updateCamera3p, toggleLock, toScreen, saveCamCfg } from './camera3
 import { Icons } from '../js/icons.js';
 import { toggleLantern, dark } from '../js/stealth.js';
 import { initRadar, drawRadar } from './radar3d.js';
-import { Sparks, addBranch3d, updateBranches } from './fx3d.js';
+import { Sparks, addBranch3d, updateBranches, Flame3D } from './fx3d.js';
 import { finishable } from '../js/envweapons.js';
 import { initStorm, updateStorm, strike } from './storm3d.js';
 import { Fire } from '../js/fire.js';
@@ -74,6 +74,7 @@ function charFor(e) {
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
   else if (e.kind === 'espanto') c = new Espanto();
   else if (e.kind === 'perro') c = new Perro();
+  else if (e.kind === 'fatuo' || e.kind === 'candileja') c = new Flame3D(e, e.kind === 'candileja');
   else c = new Placeholder(e);
   chars.set(e, c);
   return c;
@@ -148,6 +149,11 @@ function render(simDt, rdt) {
   R3.moon.intensity *= 1 - R3.darkK * 0.6;
   updateStorm(rdt);
   syncChars(simDt);
+  // cámara muy pegada (árboles detrás): el campesino se vuelve transparente para no tapar
+  if (R3.thirdPerson && G.player) {
+    const pc = chars.get(G.player), al = Math.max(0.12, Math.min(1, (CAM.cur - 0.7) / 0.9));
+    if (pc && Math.abs((pc.alpha ?? 1) - al) > 0.04) { pc.alpha = al; pc.setOpacity(al); }
+  }
   overlay.update();
   flashes.update();
   Sparks.update(rdt * (G.timeScale || 1));

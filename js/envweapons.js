@@ -10,6 +10,7 @@ export function finishable(e) {
   if (!e || e.dead || e.spawnT > 0 || e.untouchable) return false;
   const k = e.hp / e.maxHp;
   if (e.boss) return e.state === 'stun' && k < 0.12;
+  if (e.secret || e.hunter) return e.state === 'stun' && k < 0.35;
   return k < 0.28 || e.state === 'stun';
 }
 

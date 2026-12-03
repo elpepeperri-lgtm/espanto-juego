@@ -9,7 +9,7 @@ export const dark = () => !!(G.player && G.player.lanternOn === false && !G.dayl
 
 // radio (px) en que el enemigo nota al jugador
 function senseRadius(e, P) {
-  if (P.lanternOn !== false || G.daylight) return 1100;
+  if (P.lanternOn !== false || G.daylight || e.hunter) return 1100;
   const spd = Math.hypot(P.vx, P.vy);
   let r = e.ghost ? 150 : 120;
   if (spd > 160) r = 330;          // correr hace ruido

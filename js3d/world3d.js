@@ -331,6 +331,9 @@ function buildAmbient() {
       transformed.z = uC.z + mod(position.z - uC.z + 13.0, 26.0) - 13.0;`);
   };
   env.rain = new THREE.LineSegments(rg, rmat); env.rain.frustumCulled = false; root.add(env.rain);
+  // luna en el cielo (llena en noches especiales)
+  env.moonSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xdfe6ff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  env.moonSp.renderOrder = -1; root.add(env.moonSp);
 }
 
 export function initWorld3d(world) {
@@ -391,7 +394,15 @@ export function updateWorld3d(dt) {
   R3.hemi.color.copy(lerpSky(a, b, t, 'hemiS')); R3.hemi.groundColor.copy(lerpSky(a, b, t, 'hemiG'));
   R3.hemi.intensity = a.hemi + (b.hemi - a.hemi) * t;
   R3.moon.color.copy(lerpSky(a, b, t, 'sunC'));
-  R3.moon.intensity = a.sun + (b.sun - a.sun) * t + W.darkBoost * 4;
+  R3.moon.intensity = (a.sun + (b.sun - a.sun) * t) * (G.fullMoon && G.isNight ? 1.7 : 1) + W.darkBoost * 4;
+  if (G.animasNight && G.isNight) R3.scene.fog.color.lerp(CB.set(0x0c2a30), 0.6);
+  if (env.moonSp) {
+    const cp = R3.camera.position, s = G.fullMoon ? 22 : 12;
+    env.moonSp.position.set(cp.x - 40, cp.y + 45, cp.z - 60);
+    env.moonSp.scale.set(s, s, 1);
+    env.moonSp.material.opacity = G.isNight ? (G.fullMoon ? 1 : 0.55) : 0;
+    env.moonSp.material.color.set(G.animasNight ? 0x9ff0ff : G.fullMoon ? 0xfff2d0 : 0xdfe6ff);
+  }
   const ang = c * Math.PI * 2;
   R3.moon.position.set(G.cam.x / M - Math.cos(ang) * 20, 25, G.cam.y / M - 12);
   // luciérnagas (de noche)

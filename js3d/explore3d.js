@@ -93,7 +93,17 @@ export function drawExploreHUD(c) {
   c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy + 10 * u, 22 * u, Math.PI, 0); c.stroke();
   const night = G.isNight, k = night ? (G.clock - 0.6) / 0.37 : ((G.clock + 0.03) % 1) / 0.63;
   const a2 = Math.PI + Math.max(0, Math.min(1, k)) * Math.PI;
-  ic(c, night ? 'moon' : 'sun', cx + Math.cos(a2) * 22 * u, cy + 10 * u + Math.sin(a2) * 22 * u, 6 * u, night ? '#cfd8ff' : '#ffd060');
+  const mcol = G.fullMoon ? '#fff0b0' : G.animasNight ? '#8ff0ff' : '#cfd8ff';
+  const mx2 = cx + Math.cos(a2) * 22 * u, my2 = cy + 10 * u + Math.sin(a2) * 22 * u;
+  if (night && G.fullMoon) { c.fillStyle = mcol; c.beginPath(); c.arc(mx2, my2, 6.5 * u, 0, Math.PI * 2); c.fill(); }
+  else ic(c, night ? 'moon' : 'sun', mx2, my2, 6 * u, night ? mcol : '#ffd060');
+  // persecución: calavera roja y el pueblo late (corre al pueblo o aguanta hasta el sol)
+  if (R.hunt && !R.hunt.dead) {
+    const k = 0.5 + 0.5 * Math.sin(G.realTime * 7);
+    ic(c, 'skull', cx - 34 * u, cy + 10 * u, (6 + k * 2) * u, `rgba(255,70,60,${0.7 + 0.3 * k})`);
+    ic(c, 'home', cx + 34 * u, cy + 10 * u, (6 + k * 2) * u, `rgba(255,215,120,${0.6 + 0.4 * k})`);
+    c.strokeStyle = `rgba(160,0,10,${0.18 + 0.12 * k})`; c.lineWidth = 26; c.strokeRect(0, 0, G.W, G.H);
+  }
   if (G.savedT > 0) { c.globalAlpha = Math.min(1, G.savedT); ic(c, 'home', cx, cy + 34 * u, 6 * u, '#ffd27a'); c.globalAlpha = 1; }
   // gente: burbujas con íconos
   const q = R.quest;

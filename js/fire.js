@@ -23,7 +23,7 @@ export const Fire = {
       const k = vn(i / 7, j / 7) * 0.65 + vn(i / 2.5 + 9, j / 2.5) * 0.35;
       if (k > 0.52 && !(world.inWater && world.inWater(x, y, -10))) this.dry[j * this.cols + i] = 1;
     }
-    this.lantern = null; G.thrownLantern = null;
+    this.lantern = null; G.thrownLantern = null; this.ashCount = 0;
   },
   idx(x, y) { const i = Math.floor(x / CELL), j = Math.floor(y / CELL); return i < 0 || j < 0 || i >= this.cols || j >= this.rows ? -1 : j * this.cols + i; },
   isDry(x, y) { const k = this.idx(x, y); return k >= 0 && this.dry[k] && !this.ash[k]; },
@@ -106,7 +106,7 @@ export const Fire = {
       this.burn[k] -= dt * decay;
       if (this.burn[k] <= 0) {
         this.burn[k] = 0; this.list.splice(n, 1);
-        if (this.dry[k]) { this.ash[k] = 1; G.onAsh && G.onAsh(k); }
+        if (this.dry[k]) { this.ash[k] = 1; this.ashCount++; G.onAsh && G.onAsh(k); }
         continue;
       }
       // se propaga al pasto seco vecino
@@ -130,7 +130,7 @@ export const Fire = {
     }
     if (P && !P.dead && !P.leap && this.burningAt(P.x, P.y)) {
       P.burning = 0.6;
-      if (!G.god) { P.hp -= 7 * dt; if (P.hp <= 0) { P.hp = 0; P.die(); } }
+      if (!G.god && !(P.abilities && P.abilities.fireproof)) { P.hp -= 7 * dt; if (P.hp <= 0) { P.hp = 0; P.die(); } }
     } else if (P && P.burning > 0) P.burning -= dt;
     if (Math.random() < dt * 3 && this.list.length) { const c = this.cellXY(this.list[(Math.random() * this.list.length) | 0]); Audio.at('crackle', c); }
   },

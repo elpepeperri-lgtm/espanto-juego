@@ -72,3 +72,45 @@ export function updateBranches(dt) {
     if (b.t > b.fall + 6) { R3.scene.remove(b.g); b.g.traverse((o) => o.geometry && o.geometry.dispose()); branches.splice(i, 1); }
   }
 }
+
+// fuego fatuo y Candileja: bolas de fuego con luz propia (sin modelo)
+let glowTx = null;
+function glowT() {
+  if (glowTx) return glowTx;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  glowTx = new THREE.CanvasTexture(c); return glowTx;
+}
+export class Flame3D {
+  constructor(e, big) {
+    this.big = big; this.root = new THREE.Group(); this.balls = [];
+    const n = big ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const b = new THREE.Group();
+      for (const [col, s] of [[0xff5a10, big ? 1.6 : 0.8], [0xffb030, big ? 0.9 : 0.45], [0xfff4d0, big ? 0.4 : 0.2]]) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT(), color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+        sp.scale.set(s, s, 1); b.add(sp);
+      }
+      this.root.add(b); this.balls.push(b);
+    }
+    this.light = new THREE.PointLight(0xff8a30, big ? 30 : 7, big ? 14 : 7, 1.6); this.root.add(this.light);
+    R3.scene.add(this.root); this.t = Math.random() * 9;
+  }
+  sync(e, dt) {
+    this.t += dt;
+    const gh = R3.world && R3.world.height ? R3.world.height(e.x, e.y) : 0;
+    this.root.position.set(e.x * S, gh + (this.big ? 1.5 : 1.1) + Math.sin(this.t * 3) * 0.15, e.y * S);
+    this.balls.forEach((b, i) => {
+      const a = this.t * 2.5 + i * 2.09, r = this.big ? 0.55 : 0;
+      b.position.set(Math.cos(a) * r, Math.sin(this.t * 7 + i) * 0.08, Math.sin(a) * r);
+      const f = 0.85 + Math.sin(this.t * 17 + i) * 0.1 + Math.random() * 0.08; b.scale.setScalar(f * (e.hitFlash > 0 ? 1.4 : 1));
+    });
+    this.light.intensity = (this.big ? 30 : 7) * (0.85 + Math.random() * 0.2);
+    const alive = !e.dead || e.deathT < 0.4;
+    this.root.visible = alive && !(e.spawnT > 0 && Math.random() < 0.5);
+    if (alive && Math.random() < dt * (this.big ? 25 : 6)) Sparks.burst(e.x, e.y, (this.big ? 1.5 : 1.1), 1, { col: 'orange', speed: 1, up: 2, grav: -1, life: 0.9, len: 0.06 });
+  }
+  dispose() { R3.scene.remove(this.root); }
+}

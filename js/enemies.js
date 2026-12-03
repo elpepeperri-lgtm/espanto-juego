@@ -5,7 +5,8 @@ import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, rand, angTo, dist, turnToward, clamp, pick } from './util.js';
 import { perceive, searchTarget } from './stealth.js';
 import { afterMove } from './envweapons.js';
-import { beginAttack, updateAttack, stunEnemy, arcHit, projectile, drawTelegraph, drawTelegraphAdd } from './combat.js';
+import { Fire } from './fire.js';
+import { beginAttack, updateAttack, stunEnemy, arcHit, projectile, drawTelegraph, drawTelegraphAdd, strikePlayer } from './combat.js';
 
 export const KINDS = {};
 
@@ -277,6 +278,29 @@ KINDS.fatuo = {
     drawGlow(c, e.x, e.y, e.r * 0.9, 'white', a);
     if (Math.random() < 0.4) FX.p({ type: 'ember', col: 'orange', x: e.x + rand(-5, 5), y: e.y + rand(-5, 5), vx: rand(-20, 20), vy: rand(-40, -10), life: 0.5, size: 1.5, drag: 1 });
   },
+};
+
+// ================= LA CANDILEJA (mito secreto) =================
+const EMBESTIDA_FUEGO = {
+  color: 'white', wind: 0.75, act: 0.5, rec: 0.95, dmg: 16, kb: 300, track: 4,
+  shape: { type: 'line', len: 270, w: 42 },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 560; e.vy = Math.sin(a.ang) * 560; Audio.at('ignite', e); },
+  actUp(e) { if (Math.random() < 0.5) Fire.igniteAt(e.x, e.y, 0, false); FX.p({ type: 'ember', col: 'orange', x: e.x + rand(-10, 10), y: e.y + rand(-10, 10), vx: rand(-30, 30), vy: rand(-60, -10), life: 0.6, size: 2.5, drag: 1 }); },
+  hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 8,
+};
+KINDS.candileja = {
+  r: 18, hp: 280, speed: 118, fly: true, mass: 2.2, score: 900, cd: [1.3, 2.1], actFriction: 1.4, parryStun: 2.4, light: 160,
+  init(e) { e.secret = true; e.contactT = 0; },
+  ai(e, dt) {
+    const P = G.player;
+    const d = steer(e, dt, 30, e.speed, 0.3);
+    e.contactT -= dt;
+    if (!P.decoy && d < e.r + P.r + 4 && e.contactT <= 0) { e.contactT = 0.9; strikePlayer(e, { dmg: 7, color: 'red', kb: 180 }); P.burning = 1; }
+    if (Math.random() < dt * 2.5) Fire.igniteAt(e.x, e.y, 0, false);
+    if (e.cd <= 0 && d < 320) beginAttack(e, EMBESTIDA_FUEGO);
+  },
+  draw() {},
+  drawAdd(e, c, a) { drawGlow(c, e.x, e.y, e.r * 4, 'orange', 0.35 * a); },
 };
 
 export function spawnEnemy(kind, x, y, lv, opts) {

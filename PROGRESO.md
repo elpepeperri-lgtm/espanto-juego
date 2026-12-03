@@ -39,9 +39,17 @@
   - **Muerte:** vuelves al fogón y pierdes la mitad de las monedas.
   - **Guardado** en el teléfono: reloj, aceite, monedas, vida, habilidades, misiones, objetos recogidos y mapa.
   - Capturas 14–18 en `capturas/`.
+- 2026-12-03 · **Noches especiales, persecución y primer mito secreto** (`js/nights.js`):
+  - **Luna llena** (20 % de las noches desde la segunda): luna grande en el cielo, más luz, mitos un 30 % más fuertes y monedas dobles.
+  - **Noche de ánimas** (16 %): casi solo ánimas y fuegos fatuos, el doble de seguido, con niebla verdosa.
+  - **Persecución** (30 % de las noches): un espanto cazador (doble de vida, más rápido, ignora el sigilo) te persigue. La calavera roja y el pueblo laten junto al reloj: hay que llegar al pueblo o aguantar hasta el sol.
+  - **La Candileja:** si quemas mucho monte de noche (40 celdas), sale del fuego. Es una bola de fuego triple que persigue, embiste y prende el pasto por donde pasa; con parry queda aturdida. Al vencerla ya no te quema el fuego.
+  - Los fuegos fatuos ahora son llamas de verdad con luz (antes eran una cápsula de prueba).
+  - Con la cámara muy pegada entre árboles, el campesino se vuelve transparente para no tapar la vista.
+  - Capturas 19–20.
 
 ## Pendiente (en este orden)
-1. Pulir la fase A en el teléfono (rendimiento con el mundo grande) y sumar noches especiales y la persecución al amanecer.
+1. Pulir la fase A en el teléfono (rendimiento con el mundo grande).
 2. Fases B–F y el resto de sorpresas.
 3. Al final, el .ipa (Capacitor + GitHub Actions + Sideloadly).
 

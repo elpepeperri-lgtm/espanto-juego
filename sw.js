@@ -1,5 +1,5 @@
 // Service worker: primero la red (versión más nueva) y si no hay internet, lo guardado
-const CACHE = 'espanto-v6';
+const CACHE = 'espanto-v7';
 const FILES = ['./', './index.html', './proto.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
