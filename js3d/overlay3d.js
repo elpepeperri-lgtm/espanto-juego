@@ -1,4 +1,4 @@
-﻿// Capa en el suelo: reutiliza el dibujo 2D de telegrafiados, peligros, cortes y chispas
+// Capa en el suelo: reutiliza el dibujo 2D de telegrafiados, peligros, cortes y chispas
 import * as THREE from 'three';
 import { G } from '../js/state.js';
 import { FX, rgba } from '../js/fx.js';

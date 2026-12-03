@@ -1,4 +1,4 @@
-﻿// CÃ¡mara libre en tercera persona: detrÃ¡s del hombro, se gira arrastrando el dedo en la mitad derecha
+// Cámara libre en tercera persona: detrás del hombro, se gira arrastrando el dedo en la mitad derecha
 import * as THREE from 'three';
 import { G } from '../js/state.js';
 import { Input } from '../js/input.js';
@@ -9,7 +9,7 @@ import { S, R3 } from './scene3d.js';
 const PITCH_MIN = 0.06, PITCH_MAX = 1.2;
 export const CAM = {
   yaw: 0, pitch: 0.36, tyaw: 0, tpitch: 0.36,
-  dist: 5.4, cur: 5.4, idle: 9, lock: null, lockT: 0,
+  dist: 5.4, cur: 5.4, kick: 0, idle: 9, lock: null, lockT: 0,
   pv: new THREE.Vector3(), look: new THREE.Vector3(), ready: false,
   sens: 3, // 1..5 (ajustes)
 };
@@ -17,10 +17,10 @@ try { const s = JSON.parse(localStorage.getItem('espanto-cfg') || '{}'); if (s.s
 export function saveCamCfg() { try { localStorage.setItem('espanto-cfg', JSON.stringify({ sens: CAM.sens })); } catch (e) { /* */ } }
 
 const gh = (x, y) => (R3.world && R3.world.height ? R3.world.height(x, y) : 0);
-// yaw para que "adelante" apunte en la direcciÃ³n (dx, dy) del mapa
+// yaw para que "adelante" apunte en la dirección (dx, dy) del mapa
 export const yawFor = (dx, dy) => Math.atan2(-dx, -dy);
 
-// objetivo fijado: el mÃ¡s cercano y mÃ¡s al centro de lo que se ve
+// objetivo fijado: el más cercano y más al centro de lo que se ve
 export function pickLock() {
   const P = G.player; if (!P) return null;
   const fx = -Math.sin(CAM.yaw), fy = -Math.cos(CAM.yaw);
@@ -41,7 +41,7 @@ export function toggleLock() {
   return !!CAM.lock;
 }
 
-// ---- choques: la cÃ¡mara se acerca si algo la tapa ----
+// ---- choques: la cámara se acerca si algo la tapa ----
 function hitDist(ax, ay, az, bx, by, bz) {
   const env = R3.env; let best = 1;
   if (!env) return 1;
@@ -79,7 +79,7 @@ export function updateCamera3p(dt) {
   } else CAM.idle += dt;
   if (Input.camTouch) CAM.idle = 0;
 
-  // objetivo fijado: la cÃ¡mara gira sola hacia el enemigo
+  // objetivo fijado: la cámara gira sola hacia el enemigo
   const L = CAM.lock;
   if (L && (L.dead || !G.enemies.includes(L) || Math.hypot(L.x - P.x, L.y - P.y) * S > 26)) CAM.lock = null;
   // al empezar, la cámara arranca detrás del campesino
@@ -93,7 +93,7 @@ export function updateCamera3p(dt) {
     CAM.lockT = Math.min(1, CAM.lockT + dt * 3);
   } else {
     CAM.lockT = Math.max(0, CAM.lockT - dt * 3);
-    // al correr se acomoda sola detrÃ¡s si no la estoy moviendo
+    // al correr se acomoda sola detrás si no la estoy moviendo
     const spd = Math.hypot(P.vx, P.vy);
     if (playing && CAM.idle > 0.7 && spd > 150 && P.state === 'move') {
       const want = yawFor(P.vx, P.vy), d = angDiff(CAM.tyaw, want);
@@ -137,13 +137,19 @@ export function updateCamera3p(dt) {
     CAM.look.lerp(_v, 0.3 * CAM.lockT);
   }
   c.lookAt(CAM.look);
+  // golpe de cámara (parry, remate): se cierra el ángulo un instante
+  if (CAM.kick > 0 || c.fov !== R3.baseFov) {
+    CAM.kick = Math.max(0, CAM.kick - dt * 2.2);
+    c.fov = R3.baseFov - CAM.kick * CAM.kick * 9;
+    c.updateProjectionMatrix();
+  }
   R3.moon.target.position.set(CAM.pv.x, 0, CAM.pv.z);
   R3.camRight = { x: cy, y: -sy };
   // para el sonido y la capa del suelo: centro en el jugador, un poco adelante
   G.camRightX = cy; G.camRightY = -sy;
 }
 
-// pasa un punto del mundo (px del juego) a la pantalla; null si estÃ¡ detrÃ¡s
+// pasa un punto del mundo (px del juego) a la pantalla; null si está detrás
 export function toScreen(x, y, h = 1) {
   _v.set(x * S, gh(x, y) + h, y * S).project(R3.camera);
   if (_v.z > 1) return null;

@@ -214,6 +214,8 @@ Esto es mucho más grande que lo anterior: es un juego de exploración de varias
 
 **Total que suman las sorpresas: ~57–83 h.** Con lo que ya estaba (80–110 h), el juego completo queda en **~140–190 h**.
 
+**Estado 2026-12-03:** las sorpresas 1–4 y 6–8 están hechas (~8 h reales). La 5 (clima y aceite) entra con la fase A.
+
 ### 13.3 Recomendación
 - **Hacer ya (1 a 8), unas 19–28 h:** funcionan en la arena actual y mejoran todo lo demás.
 - **Junto con las fases del mundo (5, 9, 10, 11):** dependen del día, la noche y el aceite.

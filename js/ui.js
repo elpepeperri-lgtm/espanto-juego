@@ -1,4 +1,4 @@
-﻿// Interfaz solo con Ã­conos: HUD, botones tÃ¡ctiles, joystick y pantallas
+// Interfaz solo con íconos: HUD, botones táctiles, joystick y pantallas
 import { G } from './state.js';
 import { Input, BTNS } from './input.js';
 import { Icons } from './icons.js';
@@ -79,7 +79,7 @@ export function drawHUD(c) {
   const stk = P.st / P.maxSt;
   icon(c, 'bolt', hx + 6 * u, hy + 25 * u, 7 * u, P.state === 'stun' ? '#ff5050' : '#e7d36a');
   bar(c, hx + 20 * u, hy + 22 * u, (110 + (P.maxSt - 100) * 0.8) * u, 6 * u, stk, stk < 0.25 ? '#c98a3a' : '#d9c75e');
-  // puntaje y rÃ©cord
+  // puntaje y récord
   const rx = G.W - L.safe.r - 16 * u, ry = L.safe.t + 22 * u;
   digits(c, R.score, rx, ry, 24 * u);
   icon(c, 'trophy', rx - 60 * u, ry + 26 * u, 7 * u, 'rgba(255,210,110,0.75)');
@@ -127,7 +127,7 @@ export function drawHUD(c) {
 
 function drawControls(c) {
   const L = G.layout, u = L.u, P = G.player;
-  // botÃ³n de pausa
+  // botón de pausa
   circleBtn(c, L.pause.x, L.pause.y, L.pause.r, 0.85);
   icon(c, 'pause', L.pause.x, L.pause.y, 8 * u);
   // joystick
@@ -308,9 +308,9 @@ export function drawScreens(c) {
       screenBtn(c, 'home', W / 2 + 50 * u, H * 0.82, 26 * u, 'home');
     }
   }
-  // transiciÃ³n
+  // transición
   if (G.fade > 0) { c.fillStyle = `rgba(0,0,0,${clamp(G.fade, 0, 1)})`; c.fillRect(0, 0, W, H); }
-  // gira el telÃ©fono
+  // gira el teléfono
   if (H > W * 1.05) {
     c.fillStyle = '#05070d'; c.fillRect(0, 0, W, H);
     icon(c, 'rotate', W / 2, H / 2, Math.min(W, H) * 0.18, 'rgba(255,255,255,0.85)', G.realTime);

@@ -1,4 +1,4 @@
-﻿// Arranque 3D: misma lÃ³gica de juego, dibujo con Three.js + HUD 2D encima
+// Arranque 3D: misma lógica de juego, dibujo con Three.js + HUD 2D encima
 import { G } from '../js/state.js';
 import { Input, initInput } from '../js/input.js';
 import { Audio } from '../js/audio.js';
@@ -11,6 +11,13 @@ import { loadCharAssets, Campesino, Patasola, Placeholder, Anima, Espanto, Perro
 import { GroundOverlay, FlashLights } from './overlay3d.js';
 import { CAM, updateCamera3p, toggleLock, toScreen, saveCamCfg } from './camera3d.js';
 import { Icons } from '../js/icons.js';
+import { toggleLantern, dark } from '../js/stealth.js';
+import { initRadar, drawRadar } from './radar3d.js';
+import { Sparks, addBranch3d, updateBranches } from './fx3d.js';
+import { finishable } from '../js/envweapons.js';
+import { initStorm, updateStorm, strike } from './storm3d.js';
+import { Fire } from '../js/fire.js';
+import { initFire3d, updateFire3d } from './fire3d.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -37,7 +44,10 @@ function resize() {
     const L = G.layout, u = L.u, A = L.btn.attack;
     L.camDrag = true;
     // fijar objetivo: arriba del grupo de botones
-    L.tog = { lock: { x: A.x + 6 * u, y: A.y - 178 * u, r: 25 * u, pt: -9 } };
+    L.tog = {
+      lock: { x: A.x + 6 * u, y: A.y - 178 * u, r: 25 * u, pt: -9 },
+      lantern: { x: A.x - 62 * u, y: A.y - 168 * u, r: 25 * u, pt: -9 },
+    };
   }
 }
 window.addEventListener('resize', resize);
@@ -81,7 +91,7 @@ function frame(now) {
     if (G.fps < 52 && G.state === 'play') {
       if (++slow >= 4) {
         slow = 0;
-        // primero se bajan sombras y resoluciÃ³n, nunca los personajes
+        // primero se bajan sombras y resolución, nunca los personajes
         if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
         else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
       }
@@ -93,13 +103,15 @@ function frame(now) {
   for (const t of Input.toggles.splice(0)) {
     if (G.state !== 'play') continue;
     if (t === 'lock') { const on = toggleLock(); Audio.play(on ? 'select' : 'ui'); }
+    if (t === 'lantern' && G.player) toggleLantern(G.player);
+    if (t === 'throw' && G.player) { const T = throwTarget(); Fire.throwLantern(G.player, T.x, T.y); }
   }
   if (G.fade > 0) G.fade = Math.max(0, G.fade - rdt * 1.6);
   let simDt = 0;
   if (G.state === 'play') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     if (G.hitstop > 0) { G.hitstop -= rdt; FX.update(dt * 0.25); }
-    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; Game.update(simDt); }
+    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; Game.update(simDt); Fire.update(simDt); }
   } else if (G.state === 'title' || G.state === 'dead') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     simDt = dt * G.timeScale; G.time += simDt; Game.update(simDt);
@@ -107,14 +119,25 @@ function frame(now) {
   render(simDt, rdt);
 }
 
+let lastP = null;
 function render(simDt, rdt) {
-  if (G.world && G.world !== R3.world) buildEnv(G.world);
+  if (G.player !== lastP) { lastP = G.player; Fire.lantern = null; G.thrownLantern = null; }
+  if (G.world && G.world !== R3.world) { Fire.init(G.world); buildEnv(G.world); }
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
   updateEnv(rdt);
+  // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
+  const dk = dark() && G.state !== 'title';
+  R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);
+  R3.hemi.intensity = 1.5 * (1 - R3.darkK * 0.72);
+  R3.moon.intensity *= 1 - R3.darkK * 0.6;
+  updateStorm(rdt);
   syncChars(simDt);
   overlay.update();
   flashes.update();
+  Sparks.update(rdt * (G.timeScale || 1));
+  updateFire3d(simDt);
+  updateBranches(simDt);
   R3.renderer.render(R3.scene, R3.camera);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
@@ -129,14 +152,50 @@ function render(simDt, rdt) {
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
   if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
-  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') drawCamHUD(hx);
+  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); }
   drawScreens(hx);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
 }
 
 // botón de fijar objetivo y la mira sobre el enemigo fijado
+function togBtn(c, B, active, col, draw) {
+  const pr = G.realTime - B.pt < 0.12;
+  c.fillStyle = pr ? 'rgba(255,255,255,0.2)' : active ? col[0] : 'rgba(12,16,26,0.42)';
+  c.beginPath(); c.arc(B.x, B.y, B.r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = active ? col[1] : 'rgba(255,255,255,0.26)'; c.lineWidth = 2; c.stroke();
+  c.save(); c.translate(B.x, B.y); c.fillStyle = c.strokeStyle = active ? col[2] : 'rgba(255,255,255,0.85)'; draw(c, B.r * 0.5); c.restore();
+}
 function drawCamHUD(c) {
-  const L = G.layout, u = L.u, B = L.tog.lock, on = !!CAM.lock;
+  const L = G.layout, u = L.u, P = G.player;
+  const lit = P && P.lanternOn !== false;
+  togBtn(c, L.tog.lantern, lit, ['rgba(120,80,10,0.45)', 'rgba(255,200,90,0.85)', '#ffd27a'], (cc, s) => Icons.lantern(cc, s, lit));
+  // ojos sobre los enemigos: rojo = te ve, amarillo = te busca
+  if (P) for (const e of G.enemies) {
+    if (e.dead || e.spawnT > 0 || e.seen === undefined) continue;
+    const show = dark() || e.alertT > 0;
+    if (!show) continue;
+    const p = toScreen(e.x, e.y, e === G.boss ? 2.6 : 2.0);
+    if (!p || !p.on) continue;
+    const pop = e.alertT > 0 ? 1 + e.alertT * 0.6 : 1;
+    c.save(); c.translate(p.x, p.y); c.globalAlpha = e.seen ? 0.95 : 0.7;
+    c.fillStyle = e.seen ? '#ff4a3a' : '#ffd25a';
+    Icons.eye(c, 7 * u * pop);
+    c.restore();
+  }
+  // machete dorado sobre los que se pueden rematar
+  if (P) for (const e of G.enemies) {
+    if (!finishable(e) || Math.hypot(e.x - P.x, e.y - P.y) > 240) continue;
+    const p = toScreen(e.x, e.y, e.boss ? 2.9 : 2.3);
+    if (!p || !p.on) continue;
+    const k = 0.5 + 0.5 * Math.sin(G.realTime * 8);
+    c.save(); c.translate(p.x, p.y - 12 * u); c.rotate(-0.6); c.fillStyle = `rgba(255,${200 + k * 40},90,${0.75 + 0.25 * k})`; Icons.machete(c, (8 + k * 2) * u); c.restore();
+  }
+  // mira del lanzamiento mientras se mantiene el botón del farol
+  for (const q of Input.pointers.values()) if (q.type === 'tog' && q.k === 'lantern' && G.realTime - q.t0 > 0.32 && P && !P.lanternLost) {
+    const T = throwTarget(), s = toScreen(T.x, T.y, 0.05);
+    if (s && s.on) { const k = 0.5 + 0.5 * Math.sin(G.realTime * 10); c.strokeStyle = `rgba(255,150,60,${0.6 + 0.4 * k})`; c.lineWidth = 3; c.beginPath(); c.ellipse(s.x, s.y, 26 * u, 11 * u, 0, 0, Math.PI * 2); c.stroke(); c.fillStyle = 'rgba(255,150,60,0.25)'; c.fill(); }
+  }
+  const B = L.tog.lock, on = !!CAM.lock;
   const pr = G.realTime - B.pt < 0.12;
   c.fillStyle = pr ? 'rgba(255,255,255,0.2)' : on ? 'rgba(120,20,20,0.5)' : 'rgba(12,16,26,0.42)';
   c.beginPath(); c.arc(B.x, B.y, B.r, 0, Math.PI * 2); c.fill();
@@ -153,11 +212,37 @@ function drawCamHUD(c) {
   }
 }
 
+// a dónde cae el farol: al objetivo fijado o 6,5 m hacia donde mira la cámara
+function throwTarget() {
+  const P = G.player, L = CAM.lock;
+  if (L && Math.hypot(L.x - P.x, L.y - P.y) < 320) return { x: L.x, y: L.y };
+  return { x: P.x - Math.sin(CAM.yaw) * 260, y: P.y - Math.cos(CAM.yaw) * 260 };
+}
+
 async function start() {
   initInput(hud);
   resize();
   await loadCharAssets();
   Game.init();
+  initRadar();
+  Sparks.init();
+  initStorm();
+  initFire3d();
+  G.onBranch = (h, fall) => addBranch3d(h, fall);
+  G.onFinisher = (e) => { Sparks.burst(e.x, e.y, 1.1, 90, { col: 'gold', speed: 10, life: 0.8 }); CAM.kick = 1.25; };
+  G.onSlam = (x, y) => { Sparks.burst(x, y, 0.8, 30, { col: 'white', speed: 6 }); CAM.kick = Math.max(CAM.kick, 0.4); };
+  G.onBlast = (x, y) => { Sparks.burst(x, y, 0.4, 60, { col: 'orange', speed: 8, life: 0.8 }); CAM.kick = Math.max(CAM.kick, 0.5); };
+  window.__strike = strike;
+  // impacto: chispas en el aire y golpe de cámara
+  G.onParry = (x, y, gold, ang) => {
+    Sparks.burst(x, y, 1.25, gold ? 70 : 45, { col: gold ? 'gold' : 'white', speed: 9, life: 0.6 });
+    CAM.kick = gold ? 1 : 0.7;
+    Audio.play('slowmo');
+  };
+  G.onHit = (x, y, heavy, crit, ang, e) => {
+    Sparks.burst(x, y, 1.0, crit ? 34 : heavy ? 20 : 10, { col: crit ? 'gold' : e.ghost ? 'cyan' : 'white', ang: ang, spread: 1.4, speed: crit ? 8 : 6 });
+    if (crit) CAM.kick = Math.max(CAM.kick, 0.45);
+  };
   overlay = new GroundOverlay();
   flashes = new FlashLights();
   window.__G = G; window.__Game = Game; window.__Input = Input; window.__R3 = R3; window.__chars = chars; window.__CAM = CAM;

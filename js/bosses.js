@@ -1,4 +1,4 @@
-﻿// Jefes: La Patasola, El MohÃ¡n y La Madremonte
+// Jefes: La Patasola, El Mohán y La Madremonte
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
@@ -162,7 +162,7 @@ KINDS.patasola = {
     c.rotate(e.face + (e.spin ? (e.atk && e.atk.phase === 'act' ? e.atk.t * 30 : 0) : 0));
     if (e.atk == null) e.spin = 0;
     const r = e.r;
-    // cabellera larga que flota detrÃ¡s
+    // cabellera larga que flota detrás
     c.strokeStyle = fl ? '#fff' : '#030304'; c.lineCap = 'round';
     for (let i = 0; i < 14; i++) {
       const off = (i - 6.5) * 2.3, w = Math.sin(e.anim * 5 + i) * 6;
@@ -173,7 +173,7 @@ KINDS.patasola = {
       c.strokeStyle = 'rgba(80,95,130,0.25)'; c.lineWidth = 1;
       for (let i = 0; i < 6; i++) { const off = (i - 2.5) * 4; c.beginPath(); c.moveTo(-4, off * 0.5); c.quadraticCurveTo(-r * 1.3, off + Math.sin(e.anim * 5 + i) * 6, -r * 2.3, off * 1.5); c.stroke(); }
     }
-    // la Ãºnica pierna (atrÃ¡s, recogida o estirada)
+    // la única pierna (atrás, recogida o estirada)
     const legOut = e.h > 2 ? 0.4 : 1;
     c.fillStyle = fl ? '#fff' : '#2b1f18';
     c.beginPath(); c.ellipse(-r * 0.6 * legOut, r * 0.15, r * 0.55, r * 0.22, 0.2, 0, TAU); c.fill();
@@ -184,7 +184,7 @@ KINDS.patasola = {
     c.beginPath();
     for (let i = 0; i <= 14; i++) { const an = (i / 14) * TAU, rr = r * (0.82 + (i % 2) * 0.2); c.lineTo(Math.cos(an) * rr * 0.9, Math.sin(an) * rr * 0.75); }
     c.closePath(); c.fill();
-    // brazos larguÃ­simos con garras
+    // brazos larguísimos con garras
     const reach = e.atk && e.atk.phase === 'act' ? 16 : e.atk ? -2 : 6;
     c.strokeStyle = fl ? '#fff' : '#2b1f18'; c.lineWidth = 3.5;
     c.beginPath(); c.moveTo(0, -r * 0.6); c.quadraticCurveTo(r * 0.8, -r * 1.1, r + reach, -r * 0.75); c.moveTo(0, r * 0.6); c.quadraticCurveTo(r * 0.8, r * 1.1, r + reach, r * 0.75); c.stroke();
@@ -226,7 +226,7 @@ Enemy.prototype.drawShadow = function (c) {
   _ps.call(this, c);
 };
 
-// ======================= EL MOHÃN =======================
+// ======================= EL MOHÁN =======================
 const MO = {};
 MO.lanza = {
   color: 'white', wind: 0.7, act: 0.1, rec: 0.65, dmg: 10, kb: 180, track: 6,
@@ -575,7 +575,7 @@ TU.molinillo = {
 TU.ilusiones = {
   color: 'gold', wind: 0.95, act: 0.42, rec: 0.7, dmg: 18, kb: 280, steal: 'doble', noShine: true,
   start(e, a) {
-    // la Tunda y dos copias rodean al jugador; solo la real (con sombra y pasos) hace daÃ±o
+    // la Tunda y dos copias rodean al jugador; solo la real (con sombra y pasos) hace daño
     const P = P_(), base = rand(TAU), real = Math.floor(rand(3));
     Audio.at('spawn', P); FX.burst(e.x, e.y, 20, { type: 'ecto', col: 'purple', smin: 40, smax: 160 });
     e.illus = [];
@@ -622,10 +622,10 @@ function illusion(boss, x, y) {
 function drawTunda(e, c, fl) {
   c.save(); c.translate(e.x, e.y); c.rotate(e.face);
   const r = e.r;
-  // cabello enmaraÃ±ado
+  // cabello enmarañado
   c.strokeStyle = fl ? '#fff' : '#050404'; c.lineWidth = 2.5; c.lineCap = 'round';
   for (let i = 0; i < 16; i++) { const an = Math.PI * 0.5 + (i / 15) * Math.PI, w = Math.sin(e.anim * 4 + i * 1.7) * 3; c.beginPath(); c.moveTo(Math.cos(an) * r * 0.3, Math.sin(an) * r * 0.3); c.lineTo(Math.cos(an) * r * 1.35 + w, Math.sin(an) * r * 1.35 - w); c.stroke(); }
-  // vestido rojo oscuro y raÃ­do
+  // vestido rojo oscuro y raído
   c.fillStyle = fl ? '#fff' : '#3a0d14';
   c.beginPath();
   for (let i = 0; i <= 16; i++) { const an = (i / 16) * TAU, rr = r * (0.95 + (i % 2) * 0.18); c.lineTo(Math.cos(an) * rr * 0.85, Math.sin(an) * rr * 0.8); }
@@ -649,7 +649,7 @@ KINDS.tunda = {
     e.face = angTo(e, P_());
   },
   onPhase(e, ph) {
-    // se disfraza de Ã¡nima entre otras Ã¡nimas: la verdadera tiene sombra y ojos rojizos
+    // se disfraza de ánima entre otras ánimas: la verdadera tiene sombra y ojos rojizos
     Audio.at('scream', e); FX.burst(e.x, e.y, 40, { type: 'ecto', col: 'purple', smin: 60, smax: 240, lmin: 0.5, lmax: 1 });
     e.atk = null; e.state = 'chase'; e.disguised = true; e.disguiseT = 14; e.armor = false;
     const lv = { hp: 1, dmg: e.dmgMul, wind: 1 };
@@ -697,7 +697,7 @@ KINDS.tunda = {
   },
 };
 
-// ======================= EL HOMBRE CAIMÃN =======================
+// ======================= EL HOMBRE CAIMÁN =======================
 const CA = {};
 CA.mordida = {
   color: 'white', wind: 0.62, act: 0.16, rec: 0.55, dmg: 18, kb: 260, track: 7,

@@ -1,8 +1,9 @@
-﻿// Escena 3D: renderizador, cÃ¡mara inclinada, luz de luna, niebla y escenario generado del mundo 2D
+// Escena 3D: renderizador, cámara inclinada, luz de luna, niebla y escenario generado del mundo 2D
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G } from '../js/state.js';
 import { FX } from '../js/fx.js';
+import { Fire } from '../js/fire.js';
 import { groundTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm } from './tex.js';
 
 export const S = 1 / 40; // 1 px del juego 2D = 2,5 cm
@@ -35,8 +36,8 @@ export function resize3d(w, h, dpr) {
   R3.renderer.setPixelRatio(dpr);
   R3.renderer.setSize(w, h, false);
   R3.camera.aspect = w / h;
-  // en pantallas angostas se aleja un poco para no perder el campo de visiÃ³n
-  R3.camera.fov = R3.thirdPerson ? (w / h < 1.6 ? 60 : 52) : (w / h < 1.6 ? 46 : 40);
+  // en pantallas angostas se aleja un poco para no perder el campo de visión
+  R3.baseFov = R3.camera.fov = R3.thirdPerson ? (w / h < 1.6 ? 60 : 52) : (w / h < 1.6 ? 46 : 40);
   R3.camera.updateProjectionMatrix();
 }
 
@@ -90,7 +91,7 @@ export function buildEnv(world) {
   const group = new THREE.Group();
   const env = { group, blockers: [], trees: [], flies: null, rain: null, fog: [], water: null, world, t: 0, lights: [] };
   const W = world.w * S, H = world.h * S;
-  // suelo (mÃ¡s grande que la arena para que no se vea el vacÃ­o)
+  // suelo (más grande que la arena para que no se vea el vacío)
   const gt = groundTextures(world.theme);
   const gmat = new THREE.MeshStandardMaterial({ map: gt.map, normalMap: gt.normal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.96, metalness: 0 });
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, H + 40), gmat);
@@ -98,7 +99,7 @@ export function buildEnv(world) {
   gt.map.repeat.set((W + 40) / 5, (H + 40) / 5); gt.normal.repeat.copy(gt.map.repeat);
   ground.receiveShadow = true;
   group.add(ground);
-  // quebrada / rÃ­o
+  // quebrada / río
   if (world.river) {
     const P = world.river.pts, hw = world.river.hw * S;
     const pos = [], uv = [], idx = [];
@@ -136,7 +137,7 @@ export function buildEnv(world) {
       group.add(rk);
     }
   }
-  // Ã¡rboles
+  // árboles
   const bark = barkTextures();
   const trunkMat = new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, roughness: 0.95 });
   const leafMap = leafTexture();
@@ -172,7 +173,7 @@ export function buildEnv(world) {
   // pasto y helechos instanciados
   const blade = grassBlade();
   const gmat2 = new THREE.MeshStandardMaterial({ map: blade, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: 0x6f8a58 });
-  // sin invertir la normal por la cara de atrÃ¡s (si no, la mitad del pasto queda negro)
+  // sin invertir la normal por la cara de atrás (si no, la mitad del pasto queda negro)
   gmat2.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
   const q1 = new THREE.PlaneGeometry(0.7, 0.55); q1.translate(0, 0.27, 0);
   const q2 = q1.clone(); q2.rotateY(Math.PI / 2);
@@ -180,23 +181,42 @@ export function buildEnv(world) {
   // normales hacia arriba: el pasto se ilumina como el suelo y no se ve negro a contraluz
   const nrm = clump.attributes.normal;
   for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-  const N = 1100;
+  // pasto seco (se quema): manchas amarillas extra
+  const dryCells = [];
+  if (Fire.dry && Fire.world === world) for (let k = 0; k < Fire.dry.length; k++) if (Fire.dry[k]) dryCells.push(k);
+  const N = 1100 + Math.min(1400, dryCells.length * 2);
   const grass = new THREE.InstancedMesh(clump, gmat2, N);
+  env.grass = grass; env.grassCells = new Map();
+  const gcol = new THREE.Color(), cell = (x, y) => Fire.dry && Fire.world === world ? Fire.idx(x, y) : -1;
+  const addCell = (k, i) => { if (k < 0) return; let a = env.grassCells.get(k); if (!a) env.grassCells.set(k, a = []); a.push(i); };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p3 = new THREE.Vector3();
   let n = 0;
-  for (let i = 0; i < N * 2 && n < N; i++) {
+  for (let i = 0; i < 2200 && n < 1100; i++) {
     const x = R() * world.w, y = R() * world.h;
     if (world.inWater(x, y, -6)) continue;
     const cl = fbm(x / 160, y / 160, 64, 2, 4);
     if (cl < 0.45 && R() < 0.7) continue;
     p3.set(x * S, 0, y * S); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28);
     const s = 0.5 + R() * 0.9; sc.set(s, s * (0.7 + R() * 0.6), s);
-    m4.compose(p3, q, sc); grass.setMatrixAt(n++, m4);
+    m4.compose(p3, q, sc); grass.setMatrixAt(n, m4);
+    const k = cell(x, y), dry = k >= 0 && Fire.dry[k];
+    grass.setColorAt(n, dry ? gcol.setRGB(1.5, 1.15, 0.55) : gcol.setRGB(1, 1, 1));
+    if (dry) addCell(k, n);
+    n++;
+  }
+  for (const k of dryCells) {
+    for (let r = 0; r < 2 && n < N; r++) {
+      const c = Fire.cellXY(k), x = c.x + (R() - 0.5) * 40, y = c.y + (R() - 0.5) * 40;
+      p3.set(x * S, 0, y * S); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28);
+      const s = 0.6 + R() * 0.7; sc.set(s, s * (0.8 + R() * 0.5), s);
+      m4.compose(p3, q, sc); grass.setMatrixAt(n, m4);
+      grass.setColorAt(n, gcol.setRGB(1.45 + R() * 0.2, 1.1, 0.5)); addCell(k, n); n++;
+    }
   }
   grass.count = n;
   grass.receiveShadow = true;
   group.add(grass);
-  // luciÃ©rnagas
+  // luciérnagas
   const fg = new THREE.BufferGeometry();
   fg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(world.flies.length * 3), 3));
   const fmat = new THREE.PointsMaterial({ size: 0.22, map: glowTexture(), color: 0xc8ff7a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
@@ -269,7 +289,7 @@ export function updateEnv(dt) {
       if (Math.hypot(t.mx - qx, t.mz - qz) < t.cR && qy > t.cy0 - 0.5 && qy < t.cy1) target = 0.15;
     } else if (P) {
       const dx = Math.abs(P.x - t.x), dy = t.y - P.y;
-      // debajo del jugador o entre la cÃ¡mara y el jugador (la cÃ¡mara mira desde el sur)
+      // debajo del jugador o entre la cámara y el jugador (la cámara mira desde el sur)
       if (dx < t.cr * 1.15 && dy > -t.cr * 0.9 && dy < 230) target = 0.18;
       const B = G.boss;
       if (B && !B.dead && Math.abs(B.x - t.x) < t.cr * 1.1 && t.y - B.y > -t.cr * 0.8 && t.y - B.y < 200) target = Math.min(target, 0.3);
@@ -277,7 +297,7 @@ export function updateEnv(dt) {
     t.mat.opacity += (target - t.mat.opacity) * Math.min(1, dt * 8);
     t.mat.depthWrite = t.mat.opacity > 0.95;
   }
-  // luciÃ©rnagas
+  // luciérnagas
   const fp = env.flies.geometry.attributes.position;
   W.flies.forEach((f, i) => { fp.setXYZ(i, f.x * S, 0.6 + Math.sin(f.ph * 1.7) * 0.5 + (i % 3) * 0.4, f.y * S); });
   fp.needsUpdate = true;
@@ -294,6 +314,6 @@ export function updateEnv(dt) {
   env.rain.visible = W.rainAmt > 0.05;
   env.rain.material.opacity = Math.min(0.26, 0.08 + W.rainAmt * 0.12);
   if (env.water) { const n = env.water.normalMap; n.offset.y -= dt * 0.12; n.offset.x += dt * 0.02; }
-  // relÃ¡mpagos (el juego 2D los marca con darkBoost)
+  // relámpagos (el juego 2D los marca con darkBoost)
   R3.moon.intensity = 0.9 + W.darkBoost * 4;
 }

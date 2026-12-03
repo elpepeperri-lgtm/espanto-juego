@@ -1,4 +1,4 @@
-﻿// Sonido 100% sintetizado con Web Audio
+// Sonido 100% sintetizado con Web Audio
 import { G } from './state.js';
 import { clamp, rand, randi, pick } from './util.js';
 
@@ -159,11 +159,22 @@ const SFX = {
     nz(t, 1.6, { f: 650, f2: 240, q: 1, g: 0.32, a: 0.12, pan: p });
   },
   thunder(t) { nz(t, 3, { ft: 'lowpass', f: 420, f2: 55, g: 0.85, a: 0.04 }); nz(t + 0.05, 0.45, { ft: 'lowpass', f: 1600, f2: 300, g: 0.5 }); },
+  lanternOff(t) { nz(t, 0.25, { f: 2400, f2: 300, q: 1.2, g: 0.22, a: 0.01 }); tn(t + 0.05, 0.2, { f: 160, f2: 60, g: 0.25 }); },
+  lanternOn(t) { for (let i = 0; i < 5; i++) nz(t + i * 0.025, 0.03, { f: 3500, q: 4, g: 0.12 }); nz(t + 0.08, 0.5, { f: 500, f2: 1400, q: 0.8, g: 0.22, a: 0.08 }); },
+  alert(t, p) { tn(t, 0.35, { f: 740, f2: 700, type: 'sawtooth', lp: 2200, g: 0.1, pan: p }); tn(t, 0.35, { f: 1046, f2: 990, type: 'sawtooth', lp: 2200, g: 0.08, pan: p }); tn(t, 0.25, { f: 90, f2: 50, g: 0.5, pan: p }); },
+  lost(t, p) { tn(t, 0.5, { f: 600, f2: 380, type: 'triangle', g: 0.06, pan: p, a: 0.05 }); },
+  sneak(t, p) { tn(t, 0.5, { f: 90, f2: 25, g: 1, pan: p }); nz(t, 0.3, { f: 5000, f2: 900, q: 2, g: 0.35, pan: p }); [2093, 2637, 3136].forEach((f, i) => tn(t + i * 0.03, 0.6, { f, g: 0.07, pan: p })); },
+  ignite(t, p) { nz(t, 0.9, { f: 300, f2: 1600, q: 0.6, g: 0.4, a: 0.05, pan: p }); tn(t, 0.4, { f: 70, f2: 40, g: 0.6, pan: p }); },
+  crackle(t, p) { for (let i = 0; i < 3; i++) nz(t + Math.random() * 0.2, 0.025, { f: 2500 + Math.random() * 2500, q: 5, g: 0.08, pan: p }); },
+  slowmo(t) { tn(t, 0.9, { f: 180, f2: 60, type: 'triangle', g: 0.25, a: 0.02 }); nz(t, 0.9, { f: 1200, f2: 200, q: 3, g: 0.12, a: 0.05 }); },
+  kick(t, p) { tn(t, 0.18, { f: 140, f2: 45, g: 0.9, pan: p }); nz(t, 0.12, { ft: 'lowpass', f: 900, g: 0.5, pan: p }); },
+  crack(t, p) { for (let i = 0; i < 6; i++) nz(t + i * 0.04, 0.05, { f: 1200 + i * 300, q: 3, g: 0.2, pan: p }); nz(t + 0.2, 0.5, { ft: 'lowpass', f: 700, f2: 150, g: 0.5, pan: p }); },
+  finisher(t) { tn(t, 0.8, { f: 70, f2: 30, g: 1 }); nz(t, 0.12, { ft: 'highpass', f: 2500, g: 0.7 }); [523, 659, 784, 1047].forEach((f, i) => tn(t + 0.1 + i * 0.05, 1.0, { f, type: 'triangle', g: 0.08 })); },
   victory(t) { [440, 523, 659, 880, 1047].forEach((f, i) => tn(t + i * 0.13, 1.4, { f, type: 'triangle', g: 0.12, a: 0.02 })); },
   gameover(t) { [330, 262, 220, 165].forEach((f, i) => tn(t + i * 0.28, 1.1, { f, type: 'triangle', g: 0.13, a: 0.02 })); },
 };
 
-// ---------- MÃºsica: cumbia nocturna (tambor alegre, llamador, bombo, maracas, gaita) ----------
+// ---------- Música: cumbia nocturna (tambor alegre, llamador, bombo, maracas, gaita) ----------
 const SCALE = [164.8, 196, 220, 246.9, 261.6, 293.7, 329.6, 392, 440, 523.3];
 function drum(t, kind, v) {
   const B = mus;
@@ -233,7 +244,7 @@ function ambient() {
       const f = rand(170, 320), p = rand(-0.8, 0.8);
       for (let i = 0; i < 2; i++) tn(t + i * 0.13, 0.1, { f, f2: f * 0.8, type: 'square', lp: 650, g: 0.022, pan: p, bus: amb });
     } else {
-      // pÃ¡jaro nocturno lejano
+      // pájaro nocturno lejano
       const f = rand(700, 1000), p = rand(-1, 1);
       tn(t, 0.35, { f, f2: f * 0.7, g: 0.018, pan: p, bus: amb, a: 0.05 });
       tn(t + 0.5, 0.45, { f: f * 0.9, f2: f * 0.6, g: 0.015, pan: p, bus: amb, a: 0.05 });
@@ -247,7 +258,7 @@ export const Audio = {
     if (!ac) return;
     if (ac.state !== 'running') ac.resume();
     if (!this._primed) {
-      // iOS: reproducir un buffer vacÃ­o dentro del gesto termina de desbloquear el audio
+      // iOS: reproducir un buffer vacío dentro del gesto termina de desbloquear el audio
       this._primed = true;
       const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource();
       s.buffer = b; s.connect(ac.destination); s.start(0);
@@ -259,7 +270,7 @@ export const Audio = {
     const f = SFX[name];
     if (f) f(ac.currentTime + (o.delay || 0), o.pan || 0, o);
   },
-  // paneo segÃºn posiciÃ³n en pantalla
+  // paneo según posición en pantalla
   panX(x, y) {
     // en 3D la cámara gira: se usa su eje derecho
     if (G.camRightX !== undefined && y !== undefined && G.player) return clamp(((x - G.player.x) * G.camRightX + (y - G.player.y) * G.camRightY) / 320, -1, 1) * 0.85;

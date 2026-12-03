@@ -1,8 +1,9 @@
-﻿// NÃºcleo del combate: golpes, parry/bloqueo, robo de movimientos, telegrafiado y peligros de Ã¡rea
+// Núcleo del combate: golpes, parry/bloqueo, robo de movimientos, telegrafiado y peligros de área
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, clamp, angDiff, angTo, dist, rand, turnToward } from './util.js';
+import { sneakBonus } from './stealth.js';
 
 // ---------- utilidades ----------
 export function nearestEnemy(p, range, prefAng = 0, cone = Math.PI) {
@@ -51,6 +52,7 @@ export function strikePlayer(src, o) {
       FX.ring(px, py, 6, 80, 0.35, gold ? 'gold' : 'white', 5);
       FX.light(px, py, 170, 1, 0.45, gold ? 'gold' : 'white');
       Audio.play('parry', { pan, gold });
+      G.onParry && G.onParry(px, py, gold, ang);
       P.blockStart = -99;
       src.onParried && src.onParried(src);
       if (gold && o.steal) {
@@ -66,7 +68,7 @@ export function strikePlayer(src, o) {
       G.tut.parried = true;
       return 'parry';
     }
-    // bloqueo normal: gasta aguante, algo de daÃ±o
+    // bloqueo normal: gasta aguante, algo de daño
     P.st -= o.dmg * 2.3; P.stDelay = 0.7;
     P.hp -= o.dmg * 0.12;
     P.vx += Math.cos(ang) * (o.kb ?? 200) * 0.45; P.vy += Math.sin(ang) * (o.kb ?? 200) * 0.45;
@@ -92,6 +94,7 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   const crit = e.state === 'stun' || e.state === 'stagger';
   if (crit) dmg *= 1.7;
   else if (P.riposte > 0 && o.melee !== false) dmg *= 1.25;
+  dmg *= sneakBonus(e);
   e.hp -= dmg; e.hitFlash = 0.12;
   const heavy = o.heavy || crit;
   const mass = e.mass || 1;
@@ -112,7 +115,8 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   FX.light(hx, hy, 70, 0.6, 0.15, crit ? 'gold' : 'white');
   Audio.at('hit', e, { heavy, ghost: e.ghost });
   if (crit) { Audio.at('crit', e); FX.ring(e.x, e.y, e.r, e.r + 50, 0.35, 'gold', 4); }
-  if (G.run) G.run.score += Math.round(dmg);
+  G.onHit && G.onHit(hx, hy, heavy, crit, ang, e);
+  if (G.run) G.run.score += Math.round(Math.min(dmg, 80));
   if (e.hp <= 0) killEnemy(e, ang);
 }
 
@@ -238,7 +242,7 @@ export function drawTelegraphAdd(c, e) {
   }
 }
 
-// ---------- peligros (Ã¡reas, proyectiles) ----------
+// ---------- peligros (áreas, proyectiles) ----------
 export function addHazard(h) { G.hazards.push(h); return h; }
 
 // proyectil que se puede bloquear o devolver con parry
@@ -282,7 +286,7 @@ export function projectile(o) {
   });
 }
 
-// ---------- movimientos robados (versiÃ³n del jugador) ----------
+// ---------- movimientos robados (versión del jugador) ----------
 function enemiesNear(x, y, r) { return G.enemies.filter((e) => !e.dead && e.spawnT <= 0 && !e.untouchable && Math.hypot(e.x - x, e.y - y) < r + e.r); }
 export const STOLEN = {
   alarido: {
@@ -420,12 +424,12 @@ export function useStolen(p) {
   p.charges--; p.stolenUse = p.stolen; p.state = 'stolen'; p.t = 0;
   p.stopBlock && p.stopBlock();
   S.start(p);
-  if (p.charges <= 0) p.stolen = p.stolen; // se conserva el Ã­cono apagado
+  if (p.charges <= 0) p.stolen = p.stolen; // se conserva el ícono apagado
   G.tut.usedStolen = true;
   if (G.run) G.run.stolenUses++;
 }
 
-// raÃ­z que brota del suelo (la usan la Madremonte y el jugador)
+// raíz que brota del suelo (la usan la Madremonte y el jugador)
 export function rootSpike(x, y, delay, team, o = {}) {
   return {
     x, y, t: -delay, team, hit: false, life: o.life ?? 0.9, dmg: o.dmg ?? 26, r: o.r ?? 30, color: o.color ?? 'gold', steal: o.steal,
@@ -447,7 +451,7 @@ export function rootSpike(x, y, delay, team, o = {}) {
     drawAdd(c) {
       if (this.t >= 0 || this.team === 'player') return;
       const rem = -this.t, P = G.player;
-      // el anillo de tiempo solo aparece en las raÃ­ces cercanas al jugador
+      // el anillo de tiempo solo aparece en las raíces cercanas al jugador
       if (rem < 0.5 && Math.hypot(P.x - this.x, P.y - this.y) < this.r + 60) {
         const q = rem / 0.5;
         c.strokeStyle = rgba(this.color, 0.9 * (1 - q * 0.6)); c.lineWidth = 3;

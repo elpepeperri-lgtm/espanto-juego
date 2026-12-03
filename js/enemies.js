@@ -1,13 +1,15 @@
-﻿// Enemigos menores: Ãnima, Perro del monte, Espanto y Fuego fatuo
+// Enemigos menores: Ánima, Perro del monte, Espanto y Fuego fatuo
 import { G } from './state.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, rand, angTo, dist, turnToward, clamp, pick } from './util.js';
+import { perceive, searchTarget } from './stealth.js';
+import { afterMove } from './envweapons.js';
 import { beginAttack, updateAttack, stunEnemy, arcHit, projectile, drawTelegraph, drawTelegraphAdd } from './combat.js';
 
 export const KINDS = {};
 
-// moverse hacia una distancia deseada del jugador, rodeÃ¡ndolo
+// moverse hacia una distancia deseada del jugador, rodeándolo
 export function steer(e, dt, desired, sp, strafeK = 0.6) {
   const P = G.player;
   const d = dist(e, P), a = angTo(e, P);
@@ -57,10 +59,24 @@ export class Enemy {
     if (this.state === 'attack') { updateAttack(this, dt); fr = this.atk && this.atk.phase === 'act' ? (this.D.actFriction ?? 3) : 8; }
     else if (this.state === 'stun') { this.t += dt; fr = 6; if (this.t >= this.stunT) { this.state = 'chase'; this.cd = rand(0.3, 0.8); } }
     else if (this.state === 'hurt') { this.t += dt; fr = 7; if (this.t > 0.3) { this.state = 'chase'; this.cd = Math.max(this.cd, 0.35); } }
-    else { this.cd -= dt; this.D.ai(this, dt); fr = 0; }
+    else {
+      this.cd -= dt;
+      perceive(this, dt);
+      if (this.seen || !G.player) this.D.ai(this, dt);
+      else {
+        // te perdió en lo oscuro: va al último sitio donde te vio y busca (no ataca a ciegas)
+        const real = G.player;
+        G.player = searchTarget(this, dt);
+        this.cd = Math.max(this.cd, 0.35);
+        try { this.D.ai(this, dt); } finally { G.player = real; }
+      }
+      fr = 0;
+    }
     if (fr) { const f = Math.exp(-fr * dt); this.vx *= f; this.vy *= f; }
     this.x += this.vx * dt; this.y += this.vy * dt;
+    const bx = this.x, by = this.y;
     G.world.collide(this, this.fly);
+    if (this.flungT > 0) afterMove(this, bx, by, dt);
   }
   alpha() { return this.spawnT > 0 ? 1 - this.spawnT / this.spawnMax : this.dead ? Math.max(0, 1 - this.deathT / 0.5) : 1; }
   drawShadow(c) {
@@ -103,7 +119,7 @@ export function eyes(c, e, col, sep = 4, fw = 0.7, size = 3, a = 1) {
   drawGlow(c, fx - px, fy - py, size, 'white', a);
 }
 
-// ================= ÃNIMA =================
+// ================= ÁNIMA =================
 const LUNGE = {
   color: 'white', wind: 0.95, act: 0.34, rec: 0.65, dmg: 12, kb: 230, track: 5,
   shape: { type: 'line', len: 130, w: 30 },
@@ -214,7 +230,7 @@ KINDS.espanto = {
   },
   draw(e, c, fl) {
     c.save(); c.translate(e.x, e.y); c.rotate(e.face);
-    // manto raÃ­do
+    // manto raído
     c.fillStyle = fl ? '#fff' : '#0b0a0e';
     c.beginPath();
     for (let i = 0; i <= 18; i++) {

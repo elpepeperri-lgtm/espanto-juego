@@ -1,4 +1,4 @@
-﻿// Controles tÃ¡ctiles multitouch + teclado/mouse (solo para pruebas en PC)
+// Controles táctiles multitouch + teclado/mouse (solo para pruebas en PC)
 import { G } from './state.js';
 import { Audio } from './audio.js';
 
@@ -65,7 +65,7 @@ function down(id, x, y) {
   if (G.state !== 'play') { Input.taps.push({ x, y }); return; }
   const L = G.layout;
   if (hitC(L.pause, x, y, 1.5)) { Input.taps.push({ x, y, pause: true }); return; }
-  // botÃ³n mÃ¡s cercano dentro de su radio ampliado
+  // botón más cercano dentro de su radio ampliado
   let best = null, bd = 1e9;
   for (const b of BTNS) {
     const B = L.btn[b];
@@ -73,7 +73,7 @@ function down(id, x, y) {
     if (d <= B.r * 1.28 && d < bd) { bd = d; best = b; }
   }
   // botones de alternar (fijar objetivo, farol...): solo existen en 3D
-  if (!best && L.tog) for (const k in L.tog) { const B = L.tog[k]; if (Math.hypot(x - B.x, y - B.y) <= B.r * 1.3) { Input.toggles.push(k); B.pt = G.realTime; Input.pointers.set(id, { type: 'tog' }); return; } }
+  if (!best && L.tog) for (const k in L.tog) { const B = L.tog[k]; if (Math.hypot(x - B.x, y - B.y) <= B.r * 1.3) { B.pt = G.realTime; if (k !== 'lantern') Input.toggles.push(k); Input.pointers.set(id, { type: 'tog', k, t0: G.realTime }); return; } }
   if (best) {
     Input.pointers.set(id, { type: 'btn', b: best });
     Input.held[best]++;
@@ -106,6 +106,8 @@ function up(id) {
   if (!p) return;
   if (p.type === 'btn') Input.held[p.b] = Math.max(0, Input.held[p.b] - 1);
   if (p.type === 'stick') { Input.stick.active = false; Input.stick.id = null; }
+  // farol: toque = prender/apagar, mantener = lanzarlo
+  if (p.type === 'tog' && p.k === 'lantern') Input.toggles.push(G.realTime - p.t0 > 0.32 ? 'throw' : 'lantern');
   if (p.type === 'cam') Input.camTouch = [...Input.pointers.values()].filter((q) => q.type === 'cam').length > 1;
   Input.pointers.delete(id);
 }
@@ -124,7 +126,7 @@ export function initInput(canvas) {
   canvas.addEventListener('pointerup', end, opt);
   canvas.addEventListener('pointercancel', end, opt);
   canvas.addEventListener('lostpointercapture', (e) => up(e.pointerId));
-  // bloquear gestos del navegador (zoom, scroll, menÃº)
+  // bloquear gestos del navegador (zoom, scroll, menú)
   for (const ev of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart']) {
     document.addEventListener(ev, (e) => { if (e.cancelable) e.preventDefault(); }, opt);
   }
@@ -133,6 +135,9 @@ export function initInput(canvas) {
     if (e.code === 'Escape' || e.code === 'KeyP') { Input.taps.push({ key: 'pause' }); return; }
     if (e.code === 'Enter') { Input.taps.push({ key: 'enter' }); }
     if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) Input.taps.push({ key: e.code });
+    if (!e.repeat && e.code === 'KeyF') Input.toggles.push('lantern');
+    if (!e.repeat && e.code === 'KeyT') Input.toggles.push('lock');
+    if (!e.repeat && e.code === 'KeyG') Input.toggles.push('throw');
     if (!e.repeat && KEYMAP[e.code]) Input.pressT[KEYMAP[e.code]] = G.time;
     Input.keys.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();

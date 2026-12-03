@@ -310,6 +310,7 @@ export class Campesino extends Char {
     else if (p.state === 'hurt') this.play('Hit_Chest', { once: true, fade: 0.08, ts: 1.2 });
     else if (p.state === 'stun') this.play('Hit_Head', { once: true, fade: 0.1, ts: 0.6 });
     else if (p.state === 'dodge') this.play('Roll', { once: true, fade: 0.08, ts: 3.6, offset: 0.12, key: 'roll' + p.dodgeT0 });
+    else if (p.state === 'attack' && p.combo === 3) this.play('Punch_Cross', { once: true, fade: 0.06, ts: 1.9, key: 'kick' + this.attackKey });
     else if (p.state === 'attack') this.play('Sword_Attack', { once: true, fade: 0.06, ts: p.combo === 2 ? 2.4 : 3.1, offset: p.combo === 1 ? 0.35 : 0.2, key: 'atk' + p.combo + '_' + this.attackKey });
     else if (p.state === 'stolen') { const n = p.stolenUse === 'salto' ? 'Jump_Start' : p.stolenUse === 'alarido' ? 'Spell_Simple_Shoot' : p.stolenUse === 'embestida' ? 'Sprint_Loop' : 'Punch_Cross'; this.play(n, { once: n !== 'Sprint_Loop', fade: 0.08, ts: 1.6, key: 'st' + p.stolenUse + p.dodgeT0 }); }
     else if (p.blocking) this.play('Sword_Idle', { fade: 0.1 });
@@ -318,12 +319,20 @@ export class Campesino extends Char {
     if (p.state !== 'attack') this.attackKey++;
     this.mixer.update(dt);
     this.root.updateMatrixWorld(true);
-    this.bones.hand_l.getWorldPosition(v3);
-    this.lantern.position.set(v3.x, v3.y - 0.13, v3.z);
-    this.lantern.rotation.set(Math.sin(G.realTime * 3.1) * 0.12, 0, Math.cos(G.realTime * 2.3) * 0.1);
-    this.light.position.set(Math.cos(p.face) * 0.22, 0.05, Math.sin(p.face) * 0.22);
-    // farol: se apaga sin aceite o de día
-    const on = p.lanternOn !== false;
+    const TL = p.lanternLost && G.thrownLantern;
+    if (TL) {
+      // el farol lanzado: vuela dando vueltas y queda ardiendo en el piso
+      this.lantern.position.set(TL.x * S, groundH(TL.x, TL.y) + TL.h * S + 0.12, TL.y * S);
+      this.lantern.rotation.set(TL.spin, TL.spin * 0.7, TL.state === 'ground' ? 1.35 : 0);
+      this.light.position.set(0, 0.3, 0);
+    } else {
+      this.bones.hand_l.getWorldPosition(v3);
+      this.lantern.position.set(v3.x, v3.y - 0.13, v3.z);
+      this.lantern.rotation.set(Math.sin(G.realTime * 3.1) * 0.12, 0, Math.cos(G.realTime * 2.3) * 0.1);
+      this.light.position.set(Math.cos(p.face) * 0.22, 0.05, Math.sin(p.face) * 0.22);
+    }
+    // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
+    const on = TL ? !TL.out : p.lanternOn !== false;
     const target = on ? 45 * p.lanternFlick : 0;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
     this.light.castShadow = on && (R3.quality ?? 1) > 0;

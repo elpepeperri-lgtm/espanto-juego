@@ -1,10 +1,11 @@
-﻿// El campesino: movimiento, combo de machete, bloqueo/parry, esquiva y ataque robado
+// El campesino: movimiento, combo de machete, bloqueo/parry, esquiva y ataque robado
 import { G } from './state.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, clamp, angDiff, turnToward, rand, angTo } from './util.js';
 import { nearestEnemy, hitEnemy, useStolen, STOLEN } from './combat.js';
+import { KICK, tryBranch, finishable, doFinisher } from './envweapons.js';
 
 const WALK = 128, RUN = 205, BLOCK_SPEED = 52;
 const DODGE_COST = 22, DODGE_T = 0.3;
@@ -12,6 +13,7 @@ export const COMBO = [
   { wind: 0.07, act: 0.09, rec: 0.17, range: 60, arc: 2.0, dmg: 10, kb: 140, lunge: 120, stop: 0.04 },
   { wind: 0.07, act: 0.09, rec: 0.17, range: 62, arc: 2.0, dmg: 11, kb: 150, lunge: 130, stop: 0.045 },
   { wind: 0.13, act: 0.11, rec: 0.32, range: 70, arc: 2.6, dmg: 22, kb: 300, lunge: 170, stop: 0.09, heavy: true },
+  KICK, // 3: empujón corriendo
 ];
 
 export class Player {
@@ -49,9 +51,12 @@ export class Player {
     const lk = G.lockTarget && !G.lockTarget.dead && Math.hypot(G.lockTarget.x - this.x, G.lockTarget.y - this.y) < 230 ? G.lockTarget : null;
     const tgt = lk || nearestEnemy(this, 170, pref, mag > 0.2 ? 1.6 : Math.PI);
     if (tgt) this.face = angTo(this, tgt);
+    // remate: enemigo casi muerto o aturdido y a tiro
+    this.finisher = i !== 3 && tgt && finishable(tgt) && Math.hypot(tgt.x - this.x, tgt.y - this.y) - tgt.r < 85 ? tgt : null;
+    if (this.finisher) { this.combo = i = 2; G.onFinisherStart && G.onFinisherStart(this.finisher); }
     else if (mag > 0.2) this.face = pref;
     this.swingDir = i === 1 ? -1 : 1;
-    Audio.play('swing', { heavy: !!COMBO[i].heavy });
+    Audio.play(i === 3 ? 'dodge' : 'swing', { heavy: !!COMBO[i].heavy });
   }
 
   startDodge() {
@@ -117,7 +122,7 @@ export class Player {
         if (Input.buffered('stolen', 0.15)) {
           if (this.charges > 0 && this.stolen) { useStolen(this); break; }
         }
-        if (Input.buffered('attack', 0.2)) { this.startAttack(0); break; }
+        if (Input.buffered('attack', 0.2)) { this.startAttack(Input.isHeld('run') && Math.hypot(this.vx, this.vy) > 165 ? 3 : 0); break; }
         let sp = WALK;
         const running = Input.isHeld('run') && mag > 0.2 && !this.blocking && this.st > 1;
         if (running) { sp = RUN; this.st -= 16 * dt; this.stDelay = 0.35; }
@@ -153,7 +158,9 @@ export class Player {
           if (!this.lunged) {
             this.lunged = true;
             this.vx += Math.cos(this.face) * A.lunge * wMul; this.vy += Math.sin(this.face) * A.lunge * wMul;
-            FX.slash(this.x, this.y, this.face, A.arc, A.range + 6, this.swingDir, this.riposte > 0 ? 'gold' : 'white', 0.18, A.heavy ? 1.4 : 1);
+            if (!A.kick) FX.slash(this.x, this.y, this.face, A.arc, A.range + 6, this.swingDir, this.riposte > 0 || this.finisher ? 'gold' : 'white', 0.18, A.heavy ? 1.4 : 1);
+            else FX.ring(this.x + Math.cos(this.face) * 30, this.y + Math.sin(this.face) * 30, 6, 40, 0.25, 'pale', 3);
+            if (!A.kick) tryBranch(this, A.range);
           }
           let hits = 0;
           for (const e of G.enemies) {
@@ -163,7 +170,12 @@ export class Player {
             const ad = Math.abs(angDiff(this.face, angTo(this, e)));
             if (ad > A.arc / 2 && d > this.r + 4) continue;
             this.hitSet.add(e);
-            hitEnemy(e, A.dmg * this.dmgMul, angTo(this, e), A.kb, { heavy: A.heavy, stop: A.stop });
+            if (e === this.finisher) { doFinisher(this, e); this.finisher = null; }
+            else {
+              hitEnemy(e, A.dmg * this.dmgMul, angTo(this, e), A.kb, { heavy: A.heavy, stop: A.stop });
+              if (A.kick) { e.flungT = 0.7; Audio.at('kick', e); }
+              else if (A.heavy) e.flungT = 0.35;
+            }
             hits++;
           }
           friction = 9;
@@ -203,7 +215,7 @@ export class Player {
         break;
       }
       case 'stolen': {
-        // animaciÃ³n de un movimiento robado (lo maneja combat.js)
+        // animación de un movimiento robado (lo maneja combat.js)
         const S = STOLEN[this.stolenUse];
         this.t += dt;
         S.update && S.update(this, dt);
@@ -252,7 +264,7 @@ export class Player {
     c.fillStyle = fl ? '#fff' : '#1b130d';
     c.beginPath(); c.ellipse(st, -5, 4.5, 3, 0, 0, TAU); c.ellipse(-st, 5, 4.5, 3, 0, 0, TAU); c.fill();
     // brazo con machete (lado derecho = +y local)
-    let ma = 0.9; // Ã¡ngulo del machete relativo al frente
+    let ma = 0.9; // ángulo del machete relativo al frente
     if (this.state === 'attack') {
       const A = COMBO[this.combo];
       const t = this.t, sd = this.swingDir;
