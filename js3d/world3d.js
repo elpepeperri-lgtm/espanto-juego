@@ -36,12 +36,60 @@ function rockGeo(R) {
   for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); const d = 0.7 + fbm(x * 2.5 + seed, z * 2.5 + y * 2, 64, 3, 9) * 0.6; p.setXYZ(k, x * d * sx, Math.max(-0.2, y * d * sy), z * d * sz); }
   g.computeVertexNormals(); return g;
 }
+// copa hecha de muchas tarjetas de hojas (en vez de una bola lisa); normales hacia afuera para que se ilumine redondita
+function leafCluster(R, radius, n, flat = 0.75, size = 1.1) {
+  const pos = [], nor = [], uv = [], idx = [];
+  for (let i = 0; i < n; i++) {
+    // punto dentro de un elipsoide, más denso hacia afuera
+    let x, y, z; do { x = R() * 2 - 1; y = R() * 2 - 1; z = R() * 2 - 1; } while (x * x + y * y + z * z > 1);
+    const L = Math.hypot(x, y, z) || 1, k = 0.55 + 0.45 * Math.cbrt(R());
+    x = x / L * k * radius; y = y / L * k * radius * flat; z = z / L * k * radius;
+    const s = size * (0.7 + R() * 0.6);
+    const a = R() * Math.PI, b = R() * Math.PI;
+    const ux = Math.cos(a), uz = Math.sin(a), uy = 0; const vx = -Math.sin(a) * Math.cos(b), vy = Math.sin(b), vz = Math.cos(a) * Math.cos(b);
+    const base = pos.length / 3;
+    for (const [i0, j0] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(x + (ux * i0 + vx * j0) * s * 0.5, y + (uy * i0 + vy * j0) * s * 0.5, z + (uz * i0 + vz * j0) * s * 0.5);
+      const nl = Math.hypot(x, y / flat, z) || 1; nor.push(x / nl, (y / flat) / nl * 0.8 + 0.2, z / nl);
+      uv.push((i0 + 1) / 2, (j0 + 1) / 2);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return g;
+}
+function leafAtlas() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  const R = rngf(5);
+  for (let i = 0; i < 90; i++) {
+    const px = 20 + R() * 216, py = 20 + R() * 216, a = R() * 6.28, l = 16 + R() * 18, w = l * 0.42;
+    const g = 70 + R() * 70;
+    x.save(); x.translate(px, py); x.rotate(a);
+    x.fillStyle = `rgb(${g * 0.55 | 0},${g + 40 | 0},${g * 0.4 | 0})`;
+    x.beginPath(); x.moveTo(-l / 2, 0); x.quadraticCurveTo(0, -w, l / 2, 0); x.quadraticCurveTo(0, w, -l / 2, 0); x.fill();
+    x.strokeStyle = 'rgba(20,40,10,0.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-l / 2, 0); x.lineTo(l / 2, 0); x.stroke();
+    x.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+// viento: las puntas se mecen según su posición en el mundo
+function addWind(sh, amp, rigid) {
+  sh.uniforms.uTime = R3.uTime;
+  sh.vertexShader = 'uniform float uTime;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      float h = ${rigid ? 'clamp(position.y * 0.35, 0.0, 1.0)' : 'clamp(position.y * 2.2, 0.0, 1.0)'};
+      float w = sin(uTime * 1.6 + ip.x * 0.31 + ip.z * 0.23) + 0.5 * sin(uTime * 3.1 + ip.x * 0.7 + position.x * 2.0);
+      transformed.x += w * ${amp.toFixed(3)} * h; transformed.z += cos(uTime * 1.3 + ip.z * 0.4) * ${amp.toFixed(3)} * 0.6 * h; }`);
+}
 function buildGeos() {
   const R = rngf(99);
   const trunk = new THREE.CylinderGeometry(0.22, 0.38, 1, 9); trunk.translate(0, 0.5, 0);
-  const canopies = [0, 1, 2].map(() => blobGeo(R, 2.4, 6, 0.7, 1));
-  const bush = blobGeo(R, 0.9, 4, 0.8, 1);
-  const cafe = blobGeo(R, 0.65, 4, 1.1, 1);
+  const canopies = [0, 1, 2].map((i) => leafCluster(R, 2.3 + i * 0.25, 70, 0.68, 1.25));
+  const bush = leafCluster(R, 0.9, 22, 0.8, 0.75);
+  const cafe = leafCluster(R, 0.7, 20, 1.1, 0.6);
   // palma: tronco curvo + hojas
   const pt = new THREE.CylinderGeometry(0.12, 0.18, 6, 7); pt.translate(0, 3, 0);
   const fronds = [];
@@ -63,8 +111,9 @@ function buildGeos() {
   geos = { trunk, canopies, bush, cafe, pt, frondG, guadua, ft, roseta, rocks, grass, flower };
 }
 // las copas se disuelven con un patrón cuando tapan al jugador (funciona con instancias)
-function addCanopyFade(m) {
+function addCanopyFade(m, amp = 0.12) {
   m.onBeforeCompile = (sh) => {
+    addWind(sh, amp, true);
     sh.uniforms.uP = R3.uP;
     sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;');
     sh.fragmentShader = 'uniform vec3 uP; varying vec3 vWp;\n' + sh.fragmentShader.replace('void main() {', `void main() {
@@ -73,33 +122,36 @@ function addCanopyFade(m) {
       if (vWp.y > uP.y + 1.4 && k < 4.2) { float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (dither > (k - 2.2) / 2.0) discard; }`);
   };
 }
+function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return m; }
 function buildMats() {
   const dt = detailTextures(), bark = barkTextures(), leaf = leafTexture();
   dt.map.repeat.set(1 / 4, 1 / 4); dt.normal.repeat.set(1 / 4, 1 / 4);
   R3.uP = { value: new THREE.Vector3() };
+  R3.uTime = R3.uTime || { value: 0 };
+  const atlas = leafAtlas();
   // la luz atraviesa un poco las hojas (si no, las copas se ven negras desde abajo)
-  const canopy = new THREE.MeshStandardMaterial({ map: leaf, roughness: 0.9, vertexColors: false, emissive: 0x1a2e10, emissiveIntensity: 1 });
+  const canopy = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, emissive: 0x1a2e10, emissiveIntensity: 1 });
   addCanopyFade(canopy);
   const frond = new THREE.MeshStandardMaterial({ map: leaf, color: 0x5d8a4a, roughness: 0.85, side: THREE.DoubleSide });
   addCanopyFade(frond);
   const guadua = new THREE.MeshStandardMaterial({ color: 0x6f8a3c, roughness: 0.6 });
   addCanopyFade(guadua);
   const grassM = new THREE.MeshStandardMaterial({ map: grassBlade(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, color: 0x7d9a62 });
-  grassM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
+  grassM.onBeforeCompile = (sh) => { addWind(sh, 0.09, false); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
   const flowerTex = (col) => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d');
     x.strokeStyle = '#3a5a2a'; x.lineWidth = 2;
     for (let i = 0; i < 4; i++) { const px = 10 + i * 14 + (i % 2) * 3, py = 18 + (i % 3) * 8; x.beginPath(); x.moveTo(px, 64); x.lineTo(px + 2, py); x.stroke(); x.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k * 1.256; x.beginPath(); x.arc(px + 2 + Math.cos(a) * 3.5, py + Math.sin(a) * 3.5, 3, 0, 6.28); x.fill(); } x.fillStyle = '#ffd84a'; x.beginPath(); x.arc(px + 2, py, 2, 0, 6.28); x.fill(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   };
-  const fm = (col) => { const m = new THREE.MeshStandardMaterial({ map: flowerTex(col), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }); m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + String.fromCharCode(10) + 'normal = normalize(vNormal);'); }; return m; };
+  const fm = (col) => { const m = new THREE.MeshStandardMaterial({ map: flowerTex(col), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }); m.onBeforeCompile = (sh) => { addWind(sh, 0.07, false); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + String.fromCharCode(10) + 'normal = normalize(vNormal);'); }; return m; };
   mats = {
     flowers: [fm('#f4f0e8'), fm('#ffd23a'), fm('#c070e0')],
     ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(0.4, 0.4), vertexColors: true, roughness: 0.95 }),
-    trunk: new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, roughness: 0.95 }),
+    trunk: new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95, emissive: 0x120d08 }),
     canopy, frond, guadua, grass: grassM,
-    bush: new THREE.MeshStandardMaterial({ map: leaf, color: 0x7aa067, roughness: 0.9 }),
-    cafe: new THREE.MeshStandardMaterial({ map: leaf, color: 0x4f7a3a, roughness: 0.7 }),
+    bush: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0xb0d090, roughness: 0.9, emissive: 0x10200a })),
+    cafe: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0x80b060, roughness: 0.7, emissive: 0x0c1a08 })),
     frail: new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1, side: THREE.DoubleSide }),
     frailT: new THREE.MeshStandardMaterial({ color: 0x4a3c2c, roughness: 1 }),
     rock: new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xffffff }),
@@ -525,6 +577,7 @@ export function updateWorld3d(dt) {
   if (sh) { sh.uniforms.uT.value = env.t; sh.uniforms.uC.value.set(G.cam.x / M, W.height(G.cam.x, G.cam.y), G.cam.y / M); }
   env.rain.visible = W.rainAmt > 0.05 && !G.inCave; env.rain.material.opacity = Math.min(0.26, 0.06 + W.rainAmt * 0.12);
   mats.canopy.emissiveIntensity = dayK ? 1 : 0.06;
+  R3.uTime.value += dt;
   const ek = G.isNight ? 'night' : c > 0.52 || c < 0.04 ? 'dusk' : 'day';
   if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; } }
   for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }

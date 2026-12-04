@@ -184,7 +184,7 @@ function farol() {
   const top = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.05, 8), metal); top.position.y = 0.085;
   const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.015, 8), metal); bot.position.y = -0.066;
   grp.add(body, top, bot);
-  const light = new THREE.PointLight(0xffa452, 45, 16, 1.3);
+  const light = new THREE.PointLight(0xffc48a, 34, 16, 1.3);
   light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.006; light.shadow.normalBias = 0.02; light.shadow.camera.near = 0.12; light.shadow.camera.far = 9;
   grp.add(light);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
@@ -337,7 +337,7 @@ export class Campesino extends Char {
     // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
     const on = TL ? !TL.out : p.lanternOn !== false;
     // de día el farol casi no se nota
-    const target = on ? 45 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) : 0;
+    const target = on ? 34 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) : 0;
     this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
     this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0;

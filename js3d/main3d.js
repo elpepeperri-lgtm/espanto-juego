@@ -9,6 +9,7 @@ import { clamp } from '../js/util.js';
 import { R3, initRenderer, resize3d, updateCamera, buildEnv, updateEnv } from './scene3d.js';
 import { loadCharAssets, Campesino, Patasola, Placeholder, Anima, Espanto, Perro } from './chars3d.js';
 import { GroundOverlay, FlashLights } from './overlay3d.js';
+import { Post } from './post3d.js';
 import { CAM, updateCamera3p, toggleLock, toScreen, saveCamCfg } from './camera3d.js';
 import { Icons } from '../js/icons.js';
 import { toggleLantern, dark } from '../js/stealth.js';
@@ -37,6 +38,8 @@ G.Game = GameX;
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
 
 initRenderer(glc);
+Post.init(R3.renderer);
+if (params.has('nopost')) Post.on = false;
 // cámara libre en tercera persona (?top = vista vieja desde arriba)
 R3.thirdPerson = !params.has('top');
 if (R3.thirdPerson) G.camCfg = { get sens() { return CAM.sens; }, cycle() { CAM.sens = CAM.sens % 5 + 1; saveCamCfg(); } };
@@ -47,6 +50,7 @@ function resize() {
   hud.width = Math.round(G.W * G.dpr); hud.height = Math.round(G.H * G.dpr);
   G.zoom = Math.min(G.H / 375, G.W / 700);
   resize3d(G.W, G.H, dprCap);
+  Post.setSize(Math.round(G.W * dprCap), Math.round(G.H * dprCap));
   computeLayout();
   if (R3.thirdPerson) {
     const L = G.layout, u = L.u, A = L.btn.attack;
@@ -117,6 +121,7 @@ function frame(now) {
         slow = 0;
         // primero se bajan sombras y resolución, nunca los personajes
         if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
+        else if (Post.on && dprCap <= 1.25) { Post.on = false; }
         else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
       }
     } else slow = 0;
@@ -183,7 +188,12 @@ function render(simDt, rdt) {
     Sparks.burst(x, y, h, 70, { col: cols[(Math.random() * cols.length) | 0], speed: 8, up: 0, grav: 3, life: 1.8, len: 0.06 });
     Audio.play('boom', { delay: 0.3 }); Audio.play('crackle', { delay: 0.5 });
   }
-  R3.renderer.render(R3.scene, R3.camera);
+  // color de cine según la hora: cálido de día y al atardecer, frío de noche
+  const cu = Post.mComp.uniforms, ck = G.clock ?? 0.8, dusk = (ck > 0.5 && ck < 0.64) || ck < 0.05;
+  cu.uWarm.value += ((G.isNight ? 0.15 : dusk ? 1 : 0.6) - cu.uWarm.value) * Math.min(1, rdt * 2);
+  cu.uExp.value += ((G.isNight ? 1.45 : 1.0) - cu.uExp.value) * Math.min(1, rdt * 2);
+  cu.uBloom.value = G.isNight || G.inCave ? 0.65 : 0.5;
+  Post.render(R3.scene, R3.camera, rdt);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   hx.clearRect(0, 0, G.W, G.H);
@@ -193,7 +203,7 @@ function render(simDt, rdt) {
   }
   // viñeta de cine (se dibuja una vez por tamaño de pantalla)
   if (!vig || vig.w !== G.W || vig.h !== G.H) vig = makeVignette(G.W, G.H);
-  hx.globalAlpha = G.state === 'title' ? 1 : 0.55 + (R3.darkK || 0) * 0.35; hx.drawImage(vig.c, 0, 0, G.W, G.H); hx.globalAlpha = 1;
+  if (!Post.on) { hx.globalAlpha = G.state === 'title' ? 1 : 0.55 + (R3.darkK || 0) * 0.35; hx.drawImage(vig.c, 0, 0, G.W, G.H); hx.globalAlpha = 1; }
   FX.drawScreen(hx, G.W, G.H);
   if (G.run && G.run.phase === 'bossIntro' && G.state === 'play') {
     const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);

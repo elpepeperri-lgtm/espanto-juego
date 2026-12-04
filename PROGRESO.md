@@ -91,6 +91,16 @@
   - **La cueva por dentro:** bóveda de roca con entrada, oscura, con cristales que brillan, estalagmitas, murciélagos (enemigo nuevo) y el farol de cristal (más luz y menos gasto).
   - **Final:** todo el pueblo baila en la plaza alrededor del fogón, con voladores de colores en el cielo, la cámara girando y la interfaz oculta.
   - Capturas 23–27.
+- 2026-12-04 · **Acabado de imagen** (`js3d/post3d.js`, propio, sin descargas):
+  - antialias (MSAA);
+  - brillo de luces (bloom) en el fuego, ojos, farol, cristales y estrellas;
+  - color de cine que cambia con la hora: cálido de día y al atardecer, frío de noche, con más contraste sin aplastar las sombras;
+  - viñeta y grano fino.
+  - Si el teléfono va lento, se apaga solo después de las sombras.
+  - **Árboles con hojas de verdad:** copas hechas de muchas tarjetas de hojas con textura propia, en vez de bolas lisas. Matas y café igual.
+  - **Viento:** mueve copas, matas, pasto y flores.
+  - Luz del farol más natural (menos naranja) y troncos más claros.
+  - Capturas 28–29.
 - 2026-12-04 · **.ipa para iPhone:** `.github/workflows/ipa.yml` arma la app en un Mac de GitHub, con Capacitor 6, horizontal, pantalla completa y vibración nativa. Comprueba que el juego va adentro y lo publica en Releases (`ipa-3`, 4 MB). Para instalarla, ver `INSTALAR-IPHONE.md`. Aún no se ha probado en un iPhone de verdad.
 
 ## Pendiente (en este orden)
