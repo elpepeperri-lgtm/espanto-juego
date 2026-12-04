@@ -251,6 +251,14 @@ async function start() {
   resize();
   await loadCharAssets();
   GameX.init();
+  // vibración de verdad en la app del iPhone (Capacitor); en la web no hace nada
+  const Hap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+  if (Hap) {
+    let lastH = 0;
+    const buzz = (style) => { const t = performance.now(); if (t - lastH < 70) return; lastH = t; try { Hap.impact({ style }); } catch (e) { /* */ } };
+    const sh = FX.shake.bind(FX);
+    FX.shake = (a) => { sh(a); if (a >= 0.4) buzz('HEAVY'); else if (a >= 0.2) buzz('MEDIUM'); else if (a >= 0.12) buzz('LIGHT'); };
+  }
   if (VEREDA) { initItems3d(); G.drawGroundExtra = drawFootprints; G.onRescue = () => { houseLit = true; setHouseLit(0, true); }; }
   initRadar();
   Sparks.init();

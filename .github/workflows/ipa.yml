@@ -1,0 +1,87 @@
+# Arma el .ipa de ESPANTO en un Mac de GitHub (gratis en repos públicos) y lo deja en una Release.
+# Se instala en el iPhone con Sideloadly y un Apple ID gratis (la app dura 7 días y luego se vuelve a firmar).
+name: ipa
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Preparar los archivos del juego
+        run: |
+          mkdir -p app/www
+          cp index.html app/www/index.html
+          cp -R js js3d lib assets icons manifest.webmanifest app/www/
+          du -sh app/www
+
+      - name: Capacitor (envoltorio nativo)
+        working-directory: app
+        run: |
+          npm init -y > /dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/haptics@6
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "co.espanto.juego",
+            "appName": "Espanto",
+            "webDir": "www",
+            "ios": { "contentInset": "never", "backgroundColor": "#05070d", "scrollEnabled": false }
+          }
+          EOF
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Ajustes de iOS (horizontal, pantalla completa, ícono)
+        working-directory: app/ios/App/App
+        run: |
+          P=Info.plist
+          PB=/usr/libexec/PlistBuddy
+          for K in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            $PB -c "Delete :$K" $P || true
+            $PB -c "Add :$K array" $P
+            $PB -c "Add :$K:0 string UIInterfaceOrientationLandscapeRight" $P
+            $PB -c "Add :$K:1 string UIInterfaceOrientationLandscapeLeft" $P
+          done
+          setb() { $PB -c "Set :$1 $2" $P 2>/dev/null || $PB -c "Add :$1 bool $2" $P; }
+          setb UIRequiresFullScreen true
+          setb UIStatusBarHidden true
+          setb UIViewControllerBasedStatusBarAppearance false
+          ICON=Assets.xcassets/AppIcon.appiconset
+          ls $ICON
+          sips -s format png -z 1024 1024 "$GITHUB_WORKSPACE/icons/icon-512.png" --out "$ICON/AppIcon-512@2x.png"
+
+      - name: Compilar sin firma y empaquetar el .ipa
+        working-directory: app/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Espanto.ipa" Payload
+          ls -la "$GITHUB_WORKSPACE/Espanto.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Espanto-ipa
+          path: Espanto.ipa
+
+      - name: Publicar en una Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ipa-${{ github.run_number }}"
+          gh release create "$TAG" Espanto.ipa --title "Espanto para iPhone ($TAG)" \
+            --notes "Archivo .ipa sin firmar. Instálalo con Sideloadly y tu Apple ID: la app dura 7 días y luego se vuelve a instalar igual."
