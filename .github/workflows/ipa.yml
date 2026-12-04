@@ -70,6 +70,11 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          # comprobar que el juego va adentro de la app
+          test -f Payload/App.app/public/index.html
+          test -f Payload/App.app/public/js3d/main3d.js
+          test -f Payload/App.app/public/assets/hombre.glb
+          du -sh Payload/App.app Payload/App.app/public
           zip -qry "$GITHUB_WORKSPACE/Espanto.ipa" Payload
           ls -la "$GITHUB_WORKSPACE/Espanto.ipa"
 
