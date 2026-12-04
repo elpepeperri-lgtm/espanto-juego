@@ -456,7 +456,7 @@ const VILLAGER_PALS = [
 const matCache = {};
 function cloth(key, base, thread, stripes) { return matCache[key] || (matCache[key] = new THREE.MeshStandardMaterial({ map: clothTex(key, base, thread, stripes), roughness: 0.92 })); }
 function plain(col, r = 0.85) { const k = 'p' + col; return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({ color: col, roughness: r })); }
-const DRESS = {
+export const DRESS = {
   // señora con delantal (ya mayor: canas)
   senora: { female: true, skin: 0xb88a68, hairC: 0x9a948a, shirt: ['blusa1', '#c86a5a', '#7a3a30'], skirt: ['falda1', '#3a4a6a', '#20283a'], hem: 0.2, apron: true },
   cabrera: { female: true, skin: 0xd2a482, hairC: 0x0e0a08, shirt: ['blusa2', '#e8d8a8', '#9a8a60'], skirt: ['falda2', '#6a3a2a', '#3a2016'], hem: 0.25, hat: 'aguadeño' },

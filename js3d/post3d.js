@@ -102,6 +102,15 @@ export const Post = {
     this.ao1.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.mask.setSize(w >> 1, h >> 1);
     this.mComp.uniforms.uRes.value.set(w, h);
   },
+  // compila en paralelo (sin trabar) los programas de todo lo que hay en la escena, con el mismo estado con que se
+  // dibuja de verdad (hacia la textura del posproceso: sin tone mapping y en espacio lineal)
+  compileAsync(scene, camera) {
+    const r = this.r, prev = r.getRenderTarget();
+    r.setRenderTarget(this.on ? this.rt : null);
+    const p = r.compileAsync(scene, camera);
+    r.setRenderTarget(prev);
+    return p;
+  },
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); },
   blur(src, tmp, dst, w, h) {
     this.mBlur.uniforms.tSrc.value = src.texture; this.mBlur.uniforms.uDir.value.set(1 / w, 0); this.pass(this.mBlur, tmp);

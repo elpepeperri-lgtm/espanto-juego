@@ -219,7 +219,7 @@ function screenBtn(c, id, x, y, r, iconName, col = 'rgba(255,255,255,0.9)', arg)
   return p;
 }
 // logo del título: ESPANTO en letras de hueso, con brasas rojas detrás y un temblor leve
-function drawLogo(c, x, y, u) {
+export function drawLogo(c, x, y, u) {
   const t = G.realTime, fs = Math.round(58 * u);
   c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `900 ${fs}px Georgia, 'Times New Roman', serif`;
@@ -360,6 +360,8 @@ export function drawScreens(c) {
 export function handleTaps() {
   const taps = Input.taps.splice(0);
   for (const t of taps) {
+    // cargando: nada responde (salvo los 5 toques del diagnóstico)
+    if (G.warm) { if (G.state === 'title' && t.x !== undefined && G.diagTap) G.diagTap(t); continue; }
     if (G.state === 'album') { Album.tap(t); continue; }
     if (G.state === 'title' && t.x !== undefined && G.diagTap && G.diagTap(t)) continue;
     if (t.key === 'pause' || t.pause) {

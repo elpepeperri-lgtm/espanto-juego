@@ -19,7 +19,8 @@ export function initRenderer(canvas) {
   renderer.toneMappingExposure = 1.15;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCF directo: three cambia PCFSoft por PCF al dibujar la primera sombra, y eso recompilaba todos los materiales
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05080e);
   scene.fog = new THREE.FogExp2(0x070b13, 0.034);

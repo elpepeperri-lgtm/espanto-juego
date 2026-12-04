@@ -66,6 +66,11 @@ export const Diag = {
   chunk(ms) { cur.chunk.push(Math.round(ms)); },
   quality(L) { cur.q.push(L); ev('calidad -> nivel ' + L); },
   note(s) { cur.note.push(s); },
+  warmDone(kind, ms) {
+    const n = R.info.programs ? R.info.programs.length : 0;
+    if (kind === 'titulo') { B.precompT = ms; B.prog0 = n; } else { B.precompP = ms; B.prog1 = n; }
+    ev('precompilado ' + kind + ' ' + ms + 'ms, programas ' + n);
+  },
   boot(k) { if (B[k] === undefined) B[k] = Math.round(performance.now()); },
   begin(now) {
     const iv = lastNow ? now - lastNow : 0; lastNow = now; t0 = performance.now();
@@ -97,10 +102,10 @@ export const Diag = {
     }
     if (G.state !== lastState) {
       if (lastState === 'title' && G.state === 'play') { if (B.play === undefined) B.play = Math.round(lastDown || now); ev('play (toque en ' + stamp(lastDown || now) + ')'); }
-      if (G.state === 'title') this.boot('titulo');
       lastState = G.state;
     }
-    if (G.intro && G.state === 'play' && B.play !== undefined) this.boot('trailer');
+    if (G.state === 'title' && !G.warm) this.boot('titulo');
+    if (G.state === 'play' && !G.warm && B.play !== undefined) this.boot(G.intro ? 'trailer' : 'juego');
     cur = fresh(); seg = {};
   },
   end() {
@@ -182,7 +187,10 @@ export const Diag = {
     L.push('');
     L.push('ARRANQUE (ms desde que abre la pagina)');
     L.push('  html ' + (B.html ?? '?') + '  modulos ' + (B.mod ?? '?') + '  modelos ' + (B.assets ?? '?') + '  init ' + (B.init ?? '?') + '  titulo listo ' + (B.titulo ?? '?'));
-    L.push('  play ' + (B.play ?? '?') + '  primer cuadro trailer ' + (B.trailer ?? '?') + (B.play !== undefined && B.trailer !== undefined ? '  (play->trailer ' + (B.trailer - B.play) + ' ms)' : ''));
+    L.push('  precompilado titulo ' + (B.precompT ?? '?') + 'ms (' + (B.prog0 ?? '?') + ' programas)  precompilado play ' + (B.precompP ?? '?') + 'ms (' + (B.prog1 ?? '?') + ')');
+    const fst = B.trailer ?? B.juego;
+    L.push('  play ' + (B.play ?? '?') + '  primer cuadro ' + (B.trailer !== undefined ? 'trailer ' : 'juego ') + (fst ?? '?') + (B.play !== undefined && fst !== undefined ? '  (play->primer cuadro ' + (fst - B.play) + ' ms)' : ''));
+    L.push('PROGRAMAS COMPILADOS DESPUES DEL PRECOMPILADO: ' + (B.prog1 !== undefined ? (i.programs.length - B.prog1) + ' (desde el play)' : B.prog0 !== undefined ? (i.programs.length - B.prog0) + ' (desde el titulo)' : '?'));
     L.push('');
     L.push('CUADROS ' + frames + '  promedio ' + (frames ? (sum / frames).toFixed(1) : 0) + 'ms  >33ms ' + over33 + ' (' + (frames ? (100 * over33 / frames).toFixed(2) : 0) + '%)  >50ms ' + over50 + '  >100ms ' + over100);
     L.push('  peor ' + worst.toFixed(0) + 'ms en ' + worstAt);

@@ -5,7 +5,7 @@ import { Input, initInput } from '../js/input.js';
 import { Audio } from '../js/audio.js';
 import { FX } from '../js/fx.js';
 import { Game } from '../js/game.js';
-import { computeLayout, drawHUD, drawScreens, handleTaps } from '../js/ui.js';
+import { computeLayout, drawHUD, drawScreens, handleTaps, drawLogo } from '../js/ui.js';
 import { clamp } from '../js/util.js';
 import { R3, initRenderer, resize3d, updateCamera, buildEnv, updateEnv } from './scene3d.js';
 import { loadCharAssets, Campesino, Patasola, Placeholder, Anima, Espanto, Perro } from './chars3d.js';
@@ -22,8 +22,8 @@ import { initStorm, updateStorm, strike } from './storm3d.js';
 import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
-import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP } from './chars3d.js';
+import { initWorld3d, updateWorld3d, setHouseLit, worldPending } from './world3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP, DRESS } from './chars3d.js';
 import { updateCuento3d, updateTejo3d, drawTejoHUD, updateSustos3d, updateFiesta3d, updateMir3d, updateFog3d } from './explore3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
 import { Viaje } from '../js/viaje.js';
@@ -163,6 +163,8 @@ function charFor(e) {
   else c = new Placeholder(e);
   // capa 2 = personajes (para la máscara de oclusión)
   if (c.root) c.root.traverse((o) => o.layers.enable(2));
+  // el material final (con luz de borde) desde el primer cuadro: si no, se compilaban dos versiones de cada personaje
+  if (c.fixMats) { c._fx = 1; c.fixMats(0); }
   chars.set(e, c);
   return c;
 }
@@ -228,7 +230,10 @@ function frame(now) {
   // mapa abierto: cualquier toque lo cierra
   // D10: tocar una fogata prendida viaja allá; tocar en otro lado cierra
   if (G.state === 'map' && Input.taps.length) { const ts = Input.taps.splice(0); if (!ts.some((t) => t.x !== undefined && Viaje.mapTap(t))) { G.state = 'play'; Input.clearAll(); Audio.play('ui'); } else Input.clearAll(); }
+  const st0 = G.state;
   handleTaps();
+  // al dar play: antes de mostrar nada se compila en paralelo lo que traiga la partida (pantalla de carga)
+  if (st0 === 'title' && G.state === 'play') G.warm = { step: 0, t: 0, p: 0, kind: 'play' };
   Input.update();
   for (const t of Input.toggles.splice(0)) {
     if (G.state !== 'play') continue;
@@ -239,7 +244,8 @@ function frame(now) {
   }
   if (G.fade > 0) G.fade = Math.max(0, G.fade - rdt * 1.6);
   let simDt = 0;
-  if (G.state === 'play') {
+  if (G.warm) { /* precompilando: el juego espera */ }
+  else if (G.state === 'play') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     if (G.hitstop > 0) { G.hitstop -= rdt; FX.update(dt * 0.25); }
     else {
@@ -255,6 +261,76 @@ function frame(now) {
   } else { simDt = 0; }
   render(simDt, rdt);
   Diag.end();
+}
+
+// ---------- precompilado: ningún shader se compila en pleno juego ----------
+// En el iPhone cada programa nuevo se traduce a Metal y traba el juego de 0,1 a 2,7 s. Mientras se ve la pantalla de
+// carga del título se crea un ejemplar de cada personaje, mito y animal, y se compila todo en paralelo
+// (KHR_parallel_shader_compile, sin trabar) en sus dos versiones: opaco y transparente (al aparecer y morir se
+// desvanecen). Después un cuadro de verdad, tapado, compila sombras y lo que faltara. Al dar play se repite con lo que
+// trae la partida (casi todo ya está compilado).
+const protos = [];
+function protoList() {
+  const L = [];
+  for (const k of Object.keys(DRESS)) L.push(() => new Villager({ dress: k, x: 0, y: 0, face: 0 }));
+  L.push(() => new Villager({ priest: true }), () => new Villager({ kid: true }), () => new Villager({ female: true }), () => new Villager({}));
+  L.push(() => new Patasola(), () => new Mohan(), () => new Tunda(), () => new Madremonte(), () => new Caiman(), () => new Sombreron(), () => new Silbon());
+  L.push(() => new Anima({ female: true }), () => new Anima({ female: false }), () => new Espanto(), () => new Perro(), () => new Bat());
+  L.push(() => new Quad('mula'), () => new Quad('vaca'), () => new Quad('perro'), () => new Cabra());
+  L.push(() => new Flame3D({}, false), () => new Flame3D({}, true));
+  return L;
+}
+function placeProto(c, i) {
+  const P = G.player, W = R3.world;
+  const bx = P ? P.x : 180 * 40, by = P ? P.y : 186 * 40, a = i * 0.9, r = (2.2 + (i % 4) * 0.9) * 40;
+  const x = bx + Math.cos(a) * r, y = by + Math.sin(a) * r, h = W && W.height ? W.height(x, y) : 0;
+  if (c.root) { c.root.position.set(x / 40, h, y / 40); c.root.traverse((o) => o.layers.enable(2)); }
+  if (c.fixMats) { c._fx = 1; c.fixMats(0); }
+}
+function warmStep(rdt) {
+  const Wm = G.warm; Wm.t += rdt; Wm.st = (Wm.st || 0) + rdt; Wm.t0 = Wm.t0 || performance.now();
+  const next = (s) => { Wm.step = s; Wm.st = 0; Diag.note('precompilado paso ' + s); if (Diag.on) console.log('warm', Wm.kind, s, Math.round(performance.now() - Wm.t0)); };
+  if (Wm.step === 0) {
+    // que el mundo alrededor de la cámara ya esté construido
+    Wm.p = 0.15 * Math.min(1, Wm.t / 1.5);
+    if ((R3.world && worldPending() === 0 && Wm.t > 0.15) || Wm.t > 10) { Wm.list = Wm.kind === 'titulo' ? protoList() : []; Wm.n = Wm.list.length; next(1); }
+    return;
+  }
+  if (Wm.step === 1) {
+    for (let k = 0; k < 2 && Wm.list.length; k++) { const c = Wm.list.shift()(); placeProto(c, protos.length); protos.push(c); }
+    Wm.p = 0.15 + 0.35 * (1 - Wm.list.length / Math.max(1, Wm.n));
+    if (!Wm.list.length) { next(2); Post.compileAsync(R3.scene, R3.camera).then(() => { if (G.warm === Wm) next(protos.length ? 3 : 5); }); }
+    return;
+  }
+  if (Wm.step === 2 || Wm.step === 4) {
+    Wm.p = Math.min(Wm.step === 2 ? 0.8 : 0.92, Wm.p + rdt * 0.06);
+    if (Wm.st > 25) next(Wm.step + 1);   // por si el navegador nunca avisa
+    return;
+  }
+  if (Wm.step === 3) {
+    for (const c of protos) if (c.setOpacity) c.setOpacity(0.5);
+    next(4); Post.compileAsync(R3.scene, R3.camera).then(() => { if (G.warm === Wm) next(5); });
+    return;
+  }
+  if (Wm.step === 5) {
+    for (const c of protos) if (c.setOpacity) c.setOpacity(1);
+    R3.moon.shadow.needsUpdate = true;
+    Post.render(R3.scene, R3.camera, rdt);
+    for (const c of protos) c.dispose();
+    protos.length = 0;
+    Diag.warmDone(Wm.kind, Math.round(performance.now() - Wm.t0));
+    if (Wm.kind === 'play') G.fade = 1;
+    G.warm = null;
+  }
+}
+function drawWarm(c) {
+  const W = G.W, H = G.H, u = G.layout ? G.layout.u : 1, Wm = G.warm;
+  c.fillStyle = '#05070d'; c.fillRect(0, 0, W, H);
+  if (Wm.kind === 'titulo') drawLogo(c, W / 2, H * 0.2, u);
+  const bw = Math.min(W * 0.36, 240 * u), x = W / 2 - bw / 2, y = H * 0.78, bh = Math.max(3, 4 * u);
+  c.fillStyle = 'rgba(255,226,168,0.14)'; c.fillRect(x, y, bw, bh);
+  c.fillStyle = '#ffe2a8'; c.fillRect(x, y, bw * Math.min(1, Wm.p), bh);
+  if (H > W * 1.05) { c.fillStyle = '#05070d'; c.fillRect(0, 0, W, H); }
 }
 
 let lastP = null, houseLit = false, vig = null, titleBolt = 3.5;
@@ -318,11 +394,12 @@ function render(simDt, rdt) {
   // las 6 luces reales toman las fuentes de luz más cercanas a la cámara (número fijo: no se recompila nada)
   _lf.copy(R3.camera.position).lerp(CAM.cl || R3.camera.position, 0.6); updateLightPool(R3.scene, _lf, rdt);
   Diag.t('efectos', performance.now() - tq); tq = performance.now();
-  Post.render(R3.scene, R3.camera, rdt);
+  if (G.warm) warmStep(rdt); else Post.render(R3.scene, R3.camera, rdt);
   Diag.t('dibujo', performance.now() - tq); tq = performance.now();
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   hx.clearRect(0, 0, G.W, G.H);
+  if (G.warm) { drawWarm(hx); return; }
   if (G.run && G.player && G.player.hp / G.player.maxHp < 0.3 && !G.player.dead) {
     const p = 0.5 + 0.5 * Math.sin(G.realTime * 6);
     hx.globalAlpha = 0.25 + 0.2 * p; hx.strokeStyle = '#a00010'; hx.lineWidth = 40; hx.strokeRect(0, 0, G.W, G.H); hx.globalAlpha = 1;
@@ -491,6 +568,7 @@ async function start() {
   flashes = new FlashLights();
   window.__G = G; window.__Game = GameX; window.__Input = Input; window.__R3 = R3; window.__chars = chars; window.__CAM = CAM;
   document.getElementById('loading').remove();
+  G.warm = { step: 0, t: 0, p: 0, kind: 'titulo' };
   requestAnimationFrame(frame);
 }
 start();

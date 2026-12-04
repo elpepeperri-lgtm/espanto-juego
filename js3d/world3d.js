@@ -16,6 +16,9 @@ const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower', 'pudd
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), MT = new THREE.Matrix4(), CO = new THREE.Color();
 let W = null, root = null, mats = null, geos = null;
 const chunks = new Map();
+let pending = 0;
+// trozos que faltan por construir alrededor de la cámara (el precompilado espera a que estén todos)
+export function worldPending() { return pending; }
 const env = { flies: null, fog: [], rain: null, water: [], lights: [], houseLights: [], t: 0 };
 
 // ---------- geometrías base (se crean una vez y se reutilizan) ----------
@@ -1031,8 +1034,9 @@ export function updateWorld3d(dt) {
     const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x * CH >= 360 || y * CH >= 260) continue;
     const k = x + ',' + y; need.add(k);
   }
-  let built = 0;
-  for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const t0 = performance.now(); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; G.onChunk && G.onChunk(performance.now() - t0); }
+  let built = 0; pending = 0;
+  for (const k of need) if (!chunks.has(k)) pending++;
+  for (const k of need) if (!chunks.has(k) && built < (G.warm ? 6 : 2)) { const [x, y] = k.split(',').map(Number); const t0 = performance.now(); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; G.onChunk && G.onChunk(performance.now() - t0); }
   for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number), dd = Math.max(Math.abs(x - cx), Math.abs(y - cy)); c.userData.detail.visible = dd <= 1; c.userData.mid.visible = dd <= (R3.midR ?? 2); }
   for (const [k, c] of chunks) if (!need.has(k)) { root.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== geos.grass && o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); chunks.delete(k); }
   if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y) + 1.3, P.y / M);
