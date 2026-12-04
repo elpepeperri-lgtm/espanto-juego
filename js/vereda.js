@@ -87,6 +87,8 @@ export class Vereda {
   }
 
   // ---------- consultas en metros ----------
+  // densidad del monte (0..1): grupos densos (>0.6), bosque normal y claros (<0.36). La usan los árboles y el sotobosque.
+  forestAt(xm, ym) { return fbm2(xm / 26, ym / 26, 3, this.seed + 41) * 0.75 + fbm2(xm / 7, ym / 7, 2, this.seed + 43) * 0.25; }
   water(xm, ym) {
     const [dq, atq] = polyDist(QUEBRADA, xm, ym);
     const hq = qHalf(atq);
@@ -169,6 +171,13 @@ export class Vereda {
     const cx = (x / (8 * M)) | 0, cy = (y / (8 * M)) | 0;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = this.grid.get((cx + i) + ',' + (cy + j)); if (a) for (const o of a) cb(o); }
   }
+  _mark(x, y) { (this._grid || (this._grid = new Map())).set(((x / 2) | 0) + ',' + ((y / 2) | 0), (this._grid.get(((x / 2) | 0) + ',' + ((y / 2) | 0)) || []).concat([[x, y]])); }
+  _near(x, y, d) {
+    if (!this._grid) return false;
+    const r = Math.ceil(d / 2), cx = (x / 2) | 0, cy = (y / 2) | 0;
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const L = this._grid.get((cx + i) + ',' + (cy + j)); if (L) for (const p of L) if (Math.hypot(p[0] - x, p[1] - y) < d) return true; }
+    return false;
+  }
   populate() {
     const R = mulberry32(this.seed * 131 + 5);
     const P = ZONES.pueblo;
@@ -195,6 +204,36 @@ export class Vereda {
       const onPath = pathDist(xm, ym) < 3;
       if (onPath) continue;
       let type = null, r = 0;
+      // monte y niebla: grupos densos, claros y árboles emergentes (no en fila); troncos caídos
+      if ((z === 'monte' || z === 'niebla') && !(w.dq < w.hq + 3) && Math.hypot(xm - P.x, ym - P.y) >= 60) {
+        const fd = this.forestAt(xm, ym);
+        if (fd < 0.36) { if (R() < 0.15) this.add({ type: 'arbusto', x: xm * M, y: ym * M, r: 0, s: 0.7 + R() * 0.6, rot: R() * 6.28, v: R() }); continue; }
+        const n = fd > 0.6 ? 3 : fd > 0.48 ? 2 : 1;
+        for (let t = 0; t < n; t++) {
+          const tx = gx + R() * 4, ty = gy + R() * 4;
+          if (this.walk[(ty | 0) * W_M + (tx | 0)] !== 0 || pathDist(tx, ty) < 3) continue;
+          const q = R(); let tp = 'arbol';
+          if (q < 0.035) tp = 'ceiba'; else if (q < 0.1) tp = 'yarumo'; else if (z === 'niebla' && q < 0.19) tp = 'palmacera'; else if (q < 0.25) tp = 'palma';
+          const minD = tp === 'ceiba' ? 4 : 1.8;
+          if (this._near(tx, ty, minD)) continue;
+          let sc = 0.75 + R() * 0.6;
+          if (tp === 'arbol' && fd > 0.52 && R() < 0.14) sc = 1.5 + R() * 0.45; // emergente que sobresale del dosel
+          const rr = tp === 'arbol' ? 0.45 * sc : tp === 'ceiba' ? 1.4 * sc : 0.3;
+          this.add({ type: tp, x: tx * M, y: ty * M, r: rr * M, s: sc, rot: R() * 6.28, v: R() });
+          this._mark(tx, ty);
+        }
+        // tronco caído entre los árboles (con choque a lo largo para no atravesarlo)
+        if (fd > 0.45 && R() < 0.06) {
+          const lx = gx + 2, ly = gy + 2, a = R() * 6.28, len = 2.4 + R() * 1.6;
+          let ok = pathDist(lx, ly) > 4 && !this._near(lx, ly, 1.6);
+          for (let k = -1; k <= 1 && ok; k++) { const cx = lx + Math.cos(a) * k * len * 0.4, cy = ly + Math.sin(a) * k * len * 0.4; if (this.walk[(cy | 0) * W_M + (cx | 0)] !== 0 || this._near(cx, cy, 1.2)) ok = false; }
+          if (ok) {
+            this.add({ type: 'tronco', x: lx * M, y: ly * M, r: 0, rot: a, len, s: 0.8 + R() * 0.5, v: R() });
+            for (let k = -1; k <= 1; k++) this.add({ type: 'col', x: (lx + Math.cos(a) * k * len * 0.36) * M, y: (ly + Math.sin(a) * k * len * 0.36) * M, r: 0.32 * M });
+          }
+        }
+        continue;
+      }
       if (z === 'monte' || z === 'niebla') { const q = R(); if (q < 0.035) type = 'ceiba'; else if (q < 0.1) type = 'yarumo'; else if (z === 'niebla' && q < 0.2) type = 'palmacera'; else if (R() < 0.55 + dens * 0.4) { type = R() < 0.25 ? 'palma' : 'arbol'; } else if (R() < 0.4) type = 'arbusto'; }
       if (Math.hypot(xm - P.x, ym - P.y) < 60 && R() < 0.12 && type !== 'ceiba') type = 'platano';
       else if (z === 'cafetal') { type = R() < 0.75 ? 'cafe' : R() < 0.5 ? 'arbol' : null; }

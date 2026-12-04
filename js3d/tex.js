@@ -105,9 +105,13 @@ export function barkTextures() {
   if (cache.bark) return cache.bark;
   const S = 256, c = mk(S, S), x = c.getContext('2d'), img = x.createImageData(S, S);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const n = fbm(i / 8, j / 64, 32, 4, 11), v = 0.5 + n * 0.8;
+    // corteza gris-café con grietas verticales y manchas de liquen (antes casi negra)
+    const n = fbm(i / 8, j / 64, 32, 4, 11), v = 0.55 + n * 0.7;
+    const li = fbm(i / 16 + 3, j / 16, 16, 3, 23);
+    let r = 96 * v, g = 84 * v, b = 70 * v;
+    if (li > 0.58) { const q = Math.min(1, (li - 0.58) * 4) * 0.7; r += (150 - r) * q; g += (158 - g) * q; b += (126 - b) * q; }
     const k = (j * S + i) * 4;
-    img.data[k] = 46 * v; img.data[k + 1] = 36 * v; img.data[k + 2] = 26 * v; img.data[k + 3] = 255;
+    img.data[k] = r; img.data[k + 1] = g; img.data[k + 2] = b; img.data[k + 3] = 255;
   }
   x.putImageData(img, 0, 0);
   const nrm = normalFrom(128, (i, j) => fbm(i / 4, j / 32, 32, 4, 11), 4);

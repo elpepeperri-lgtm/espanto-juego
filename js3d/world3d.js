@@ -10,7 +10,7 @@ import { S, R3 } from './scene3d.js';
 import { detailTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm, woolTexture } from './tex.js';
 
 const CH = 32; // metros por trozo
-const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower0', 'flower1', 'flower2', 'puddle']);
+const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower0', 'flower1', 'flower2', 'puddle', 'roots', 'fern', 'heliL', 'heliF', 'litter', 'mist']);
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), MT = new THREE.Matrix4(), CO = new THREE.Color();
 let W = null, root = null, mats = null, geos = null;
 const chunks = new Map();
@@ -84,10 +84,84 @@ function addWind(sh, amp, rigid) {
       float w = sin(uTime * 1.6 + ip.x * 0.31 + ip.z * 0.23) + 0.5 * sin(uTime * 3.1 + ip.x * 0.7 + position.x * 2.0);
       transformed.x += w * ${amp.toFixed(3)} * h; transformed.z += cos(uTime * 1.3 + ip.z * 0.4) * ${amp.toFixed(3)} * 0.6 * h; }`);
 }
+// tronco con forma: base ensanchada, curvo, sección irregular; kind 2 con horqueta
+function trunkGeo(R, kind) {
+  const SEG = 10, RAD = 10, pos = [], uv = [], idx = [];
+  const bx = (R() - 0.5) * 0.55, bz = (R() - 0.5) * 0.55, ph = R() * 6.28;
+  for (let j = 0; j <= SEG; j++) {
+    const y = j / SEG, cx = bx * y * y, cz = bz * y * y;
+    const r0 = 0.19 + 0.15 * (1 - y) * (1 - y) + 0.24 * Math.exp(-y * 14);
+    for (let i = 0; i <= RAD; i++) {
+      const a = i / RAD * Math.PI * 2, rr = r0 * (1 + 0.11 * Math.sin(a * 3 + ph + y * 5) + 0.06 * Math.sin(a * 7 + y * 11));
+      pos.push(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr); uv.push(i / RAD, y * 3);
+    }
+  }
+  for (let j = 0; j < SEG; j++) for (let i = 0; i < RAD; i++) { const a = j * (RAD + 1) + i, b = a + RAD + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  // la costura (primera y última columna) con la misma normal: sin raya clara
+  const nr = g.attributes.normal; for (let j = 0; j <= SEG; j++) { const a = j * (RAD + 1), b = a + RAD; const x = (nr.getX(a) + nr.getX(b)) / 2, y = (nr.getY(a) + nr.getY(b)) / 2, z = (nr.getZ(a) + nr.getZ(b)) / 2; nr.setXYZ(a, x, y, z); nr.setXYZ(b, x, y, z); }
+  if (kind === 2) {
+    const br = [];
+    for (const sd of [-1, 1]) { const c = new THREE.CylinderGeometry(0.05, 0.1, 0.4, 7); c.translate(0, 0.2, 0); c.rotateZ(sd * 0.75); c.rotateY(ph); c.translate(bx * 0.5, 0.62, bz * 0.5); br.push(c); }
+    g = mergeGeometries([g, ...br]);
+  }
+  return g;
+}
+// raíces que salen del tronco y se meten en la tierra (sin estirar con la altura del árbol)
+function rootsGeo(R) {
+  const parts = [];
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.BoxGeometry(0.13, 0.42, 1.15, 1, 1, 3); b.translate(0, 0.21, 0.57);
+    const sh = b.attributes.position;
+    for (let k = 0; k < sh.count; k++) { const y = sh.getY(k), z = sh.getZ(k), t = Math.min(1, z / 1.15); sh.setY(k, y * Math.pow(1 - t, 1.4) - t * 0.08); sh.setX(k, sh.getX(k) * (1 - t * 0.6)); }
+    b.rotateY(i / n * Math.PI * 2 + R() * 0.6);
+    parts.push(b.toNonIndexed());
+  }
+  const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
+}
+// bejucos que cuelgan del borde de la copa (planos cruzados)
+function vineGeo(R) {
+  const parts = [];
+  for (let k = 0; k < 6; k++) {
+    const a = R() * 6.28, r = 1.1 + R() * 0.9, L = 2 + R() * 1.6;
+    for (const ry of [0, Math.PI / 2]) { const p = new THREE.PlaneGeometry(0.24, L, 1, 4); p.translate(0, -L / 2, 0); p.rotateY(ry + a); p.translate(Math.cos(a) * r, 0, Math.sin(a) * r); parts.push(p); }
+  }
+  return mergeGeometries(parts);
+}
+// hojas arqueadas alrededor de un centro (helecho, heliconia)
+function leafFan(R, n, w, l, arch, tilt, y0 = 0) {
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const lf = new THREE.PlaneGeometry(w, l, 1, 6), lp = lf.attributes.position;
+    for (let k = 0; k < lp.count; k++) { const yy = lp.getY(k) + l / 2; lp.setY(k, yy); lp.setZ(k, -yy * yy * arch); }
+    lf.rotateX(-tilt - R() * 0.35); lf.rotateY(i / n * Math.PI * 2 + R() * 0.4); lf.translate(0, y0, 0); parts.push(lf);
+  }
+  return mergeGeometries(parts);
+}
 function buildGeos() {
   const R = rngf(99);
   const trunk = new THREE.CylinderGeometry(0.22, 0.38, 1, 9); trunk.translate(0, 0.5, 0);
-  const canopies = [0, 1, 2].map((i) => leafCluster(R, 2.3 + i * 0.25, 70, 0.68, 1.25));
+  // copas de varios lóbulos (no bolas iguales)
+  const lobe = (rad, n, fl, sz, ox, oy, oz) => { const g = leafCluster(R, rad, n, fl, sz); g.translate(ox, oy, oz); return g; };
+  const canopies = [0, 1, 2].map((i) => mergeGeometries([lobe(1.9 + i * 0.2, 42, 0.62, 1.25, 0.7, 0, 0.2), lobe(1.6 + i * 0.15, 32, 0.7, 1.2, -0.8, 0.45, 0.55), lobe(1.45, 28, 0.6, 1.2, 0.05, 0.8 + i * 0.2, -0.9)]));
+  const trunks = [0, 1, 2].map((k) => trunkGeo(R, k));
+  const roots = rootsGeo(R), vines = vineGeo(R);
+  const fern = leafFan(R, 10, 0.3, 1.05, 0.45, 0.75);
+  const heliL = leafFan(R, 5, 0.34, 1.5, 0.09, 0.22);
+  // flor de heliconia: brácteas rojas en zigzag sobre un tallo
+  const hf = []; const stalk = new THREE.CylinderGeometry(0.015, 0.02, 0.9, 5); stalk.translate(0, 1.05, 0); hf.push(stalk);
+  for (let k = 0; k < 6; k++) { const c = new THREE.ConeGeometry(0.045, 0.24, 5); c.rotateZ((k % 2 ? 1 : -1) * 1.2); c.translate((k % 2 ? -1 : 1) * 0.09, 0.7 + k * 0.12, 0); hf.push(c); }
+  const heliF = mergeGeometries(hf.map((g) => g.toNonIndexed())); heliF.computeVertexNormals();
+  // tronco caído con dos muñones de rama (eje X, largo 1)
+  const lg = new THREE.CylinderGeometry(0.27, 0.32, 1, 10); lg.rotateZ(Math.PI / 2); lg.translate(0, 0.2, 0);
+  const st1 = new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6); st1.rotateX(-0.6); st1.translate(0.15, 0.35, 0.15);
+  const st2 = new THREE.CylinderGeometry(0.04, 0.07, 0.4, 6); st2.rotateZ(0.9); st2.translate(-0.3, 0.38, -0.05);
+  const log = mergeGeometries([lg.toNonIndexed(), st1.toNonIndexed(), st2.toNonIndexed()]);
+  const litter = new THREE.PlaneGeometry(1.4, 1.4); litter.rotateX(-Math.PI / 2);
+  const sh1 = new THREE.PlaneGeometry(1.5, 11); sh1.translate(0, 5.5, 0); const sh2 = sh1.clone(); sh2.rotateY(Math.PI / 2);
+  const shaft = mergeGeometries([sh1, sh2]); shaft.rotateZ(0.32); shaft.rotateY(0.6);
+  const mist = new THREE.PlaneGeometry(9, 9); mist.rotateX(-Math.PI / 2);
   const bush = leafCluster(R, 0.9, 22, 0.8, 0.75);
   const cafe = leafCluster(R, 0.7, 20, 1.1, 0.6);
   // palma: tronco curvo + hojas
@@ -123,7 +197,7 @@ function buildGeos() {
   const yarC = leafCluster(R, 2.6, 60, 0.35, 1.5);
   // palma de cera: altísima y delgada, con anillos, y un penacho arriba
   const pcT = new THREE.CylinderGeometry(0.14, 0.2, 16, 8, 8); pcT.translate(0, 8, 0);
-  geos = { trunk, canopies, bush, cafe, pt, frondG, guadua, ft, roseta, rocks, grass, flower, puddle, ceibaT, ceibaC, pS, platL, yT, yarC, pcT };
+  geos = { trunks, roots, vines, fern, heliL, heliF, log, litter, shaft, mist, trunk, canopies, bush, cafe, pt, frondG, guadua, ft, roseta, rocks, grass, flower, puddle, ceibaT, ceibaC, pS, platL, yT, yarC, pcT };
 }
 // las copas se disuelven con un patrón cuando tapan al jugador (funciona con instancias)
 function addCanopyFade(m, amp = 0.12) {
@@ -155,8 +229,31 @@ function occFade(sh, r = 1.1) {
     #endif`);
   sh.fragmentShader = 'uniform vec3 uP, uCam; varying vec3 vFw;' + String.fromCharCode(10) + '#define FADE_R ' + r.toFixed(2) + String.fromCharCode(10) + sh.fragmentShader.replace('void main() {', 'void main() {' + FADE_FS);
 }
-export function fadeMat(m, r) { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, rd) => { if (prev) prev(sh, rd); occFade(sh, r); }; m.customProgramCacheKey = () => 'fade' + r + (prev ? 'p' : ''); return m; }
-function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return fadeMat(m, 1.0); }
+// (la clave del programa incluye la del material anterior: si no, dos materiales con distinto viento compartían shader)
+export function fadeMat(m, r) { const prev = m.onBeforeCompile, pk = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null; m.onBeforeCompile = (sh, rd) => { if (prev) prev(sh, rd); occFade(sh, r); }; m.customProgramCacheKey = () => 'fade' + r + (prev ? 'p' : '') + (pk ? pk.call(m) : ''); return m; }
+function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); m.customProgramCacheKey = () => 'wind' + amp; return fadeMat(m, 1.0); }
+// musgo en las caras de arriba (piedras y troncos caídos)
+const NL = String.fromCharCode(10);
+function mossify(m, amt = 0.8) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.vertexShader = 'varying vec3 vMossN;' + NL + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>' + NL + '#ifdef USE_INSTANCING' + NL + 'vMossN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);' + NL + '#else' + NL + 'vMossN = normalize(mat3(modelMatrix) * objectNormal);' + NL + '#endif');
+    sh.fragmentShader = 'varying vec3 vMossN;' + NL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + NL + '{ float mk = smoothstep(0.3, 0.85, vMossN.y) * ' + amt.toFixed(2) + '; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.14, 0.035), mk); }');
+  };
+  m.customProgramCacheKey = () => 'moss' + amt;
+  return m;
+}
+// bejucos: se mecen más abajo (cuelgan)
+function vineMat(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = R3.uTime;
+    sh.vertexShader = 'uniform float uTime;' + NL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + NL + '{ vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); float h = clamp(-position.y * 0.3, 0.0, 1.0); transformed.x += sin(uTime * 1.3 + ip.x * 0.4 + position.x) * 0.12 * h; transformed.z += cos(uTime * 1.1 + ip.z * 0.3) * 0.08 * h; }');
+  };
+  m.customProgramCacheKey = () => 'vine';
+  return fadeMat(m, 1.0);
+}
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function buildMats() {
   const dt = detailTextures(), bark = barkTextures(), leaf = leafTexture();
   dt.map.repeat.set(1 / 3, 1 / 3); dt.normal.repeat.set(1 / 3, 1 / 3); dt.map.anisotropy = dt.normal.anisotropy = 8;
@@ -192,13 +289,38 @@ function buildMats() {
     barkLight: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xe8e0d0, roughness: 0.9 }), 1.0),
     puddle: new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 0.92 }),
-    trunk: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xf0e0c8, roughness: 0.95, emissive: 0x1e160e }), 1.0),
+    trunk: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xffffff, roughness: 0.95, emissive: 0x0e0a06 }), 1.0),
     canopy, frond, guadua, grass: grassM,
     bush: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0xb0d090, roughness: 0.9, emissive: 0x10200a })),
     cafe: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0x80b060, roughness: 0.7, emissive: 0x0c1a08 })),
     frail: new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1, side: THREE.DoubleSide }),
     frailT: new THREE.MeshStandardMaterial({ color: 0x4a3c2c, roughness: 1 }),
-    rock: fadeMat(new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xffffff }), 1.3),
+    rock: fadeMat(mossify(new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xffffff }), 0.85), 1.3),
+    log: fadeMat(mossify(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95 }), 0.75), 1.0),
+    heliF: new THREE.MeshStandardMaterial({ color: 0xd8381c, roughness: 0.55, emissive: 0x3a0a04 }),
+    // helecho: raquis con foliolos que se achican hacia la punta
+    fern: windMat(new THREE.MeshStandardMaterial({ map: canvasTex(64, 256, (x) => {
+      x.strokeStyle = '#4a6a2a'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 256); x.lineTo(32, 0); x.stroke();
+      for (let i = 8; i < 252; i += 7) { const t = 1 - i / 256, L = 4 + 24 * Math.sin(Math.PI * Math.min(1, t * 1.05)); for (const sd of [-1, 1]) { x.fillStyle = `hsl(${92 + (i % 3) * 5},48%,${26 + (i % 4) * 3}%)`; x.beginPath(); x.ellipse(32 + sd * L / 2, i, L / 2, 2.6, sd * 0.25, 0, 6.28); x.fill(); } }
+    }), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, emissive: 0x0c1a06 }), 0.06),
+    vine: vineMat(new THREE.MeshStandardMaterial({ map: canvasTex(32, 256, (x) => {
+      x.strokeStyle = '#4a4a26'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 256; i += 8) x.lineTo(16 + Math.sin(i * 0.08) * 3, i); x.stroke();
+      for (let i = 10; i < 250; i += 13) { const sd = (i / 13) % 2 < 1 ? -1 : 1; x.fillStyle = `hsl(${95 + (i % 4) * 6},42%,${24 + (i % 3) * 5}%)`; x.beginPath(); x.ellipse(16 + sd * 7, i, 6, 3.4, sd * 0.6, 0, 6.28); x.fill(); }
+    }), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, emissive: 0x0a1406 })),
+    // hojarasca: hojas secas y ramitas sobre el suelo
+    litter: new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (x) => {
+      const Rr = rngf(17);
+      for (let i = 0; i < 80; i++) { const px = 10 + Rr() * 108, py = 10 + Rr() * 108; if (Math.hypot(px - 64, py - 64) > 58) continue; x.save(); x.translate(px, py); x.rotate(Rr() * 6.28); const l = 5 + Rr() * 7; x.fillStyle = ['#6a4a26', '#8a5a2a', '#a0782e', '#5a3e22', '#7a6a32'][(Rr() * 5) | 0]; x.beginPath(); x.ellipse(0, 0, l, l * 0.42, 0, 0, 6.28); x.fill(); x.restore(); }
+      x.strokeStyle = '#4a3420'; x.lineWidth = 1.5; for (let i = 0; i < 6; i++) { const px = 25 + Rr() * 78, py = 25 + Rr() * 78, a = Rr() * 6.28; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 18, py + Math.sin(a) * 18); x.stroke(); }
+    }), alphaTest: 0.5, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    // rayos de luz entre las hojas (de día) y niebla baja (de noche)
+    shaft: new THREE.MeshBasicMaterial({ map: canvasTex(32, 128, (x) => {
+      for (let j = 0; j < 128; j++) { const t = j / 127, a = Math.min(1, Math.pow(Math.sin(Math.PI * t), 1.2) * (0.5 + 0.9 * t)); const g = x.createLinearGradient(0, 0, 32, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, j, 32, 1); }
+    }), color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    mist: new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x) => {
+      const Rr = rngf(23);
+      for (let i = 0; i < 26; i++) { const px = 30 + Rr() * 68, py = 30 + Rr() * 68, r = 18 + Rr() * 26; const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    }), color: 0xa8b8d0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
   };
 }
 
@@ -275,7 +397,12 @@ function buildChunk(cx, cy) {
     const h = W.height(o.x, o.y);
     const s = o.s || 1;
     const mk = (sx, sy, sz, ry = o.rot || 0, yo = 0) => { V.set(xm, h + yo, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), ry); SC.set(sx, sy, sz); return new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()); };
-    if (o.type === 'arbol') { const th = 3 + o.v * 2; push('trunk', mk(s, th, s)); push('canopy' + ((o.v * 3) | 0), mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th + 0.3)); }
+    if (o.type === 'arbol') {
+      const th = (3 + o.v * 2.2) * (0.75 + 0.3 * s), kv = (o.v * 3) | 0;
+      push('trunk' + kv, mk(s, th, s)); push('roots', mk(s, s, s, o.rot, -0.05)); push('canopy' + kv, mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th + 0.3));
+      if (R() < 0.35) push('vines', mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th - 0.2));
+    }
+    else if (o.type === 'tronco') push('log', mk(o.len, o.s, o.s, -o.rot, 0));
     else if (o.type === 'ceiba') { const th = 8 + o.v * 3; push('ceibaT', mk(s * 1.2, th, s * 1.2)); push('ceibaC', mk(s, s, s, o.rot, th)); }
     else if (o.type === 'platano') push('platS', mk(1, 0.8 + o.v * 0.5, 1)), push('platL', mk(1, 0.8 + o.v * 0.5, 1));
     else if (o.type === 'yarumo') { push('yarT', mk(1, 0.8 + o.v * 0.4, 1)); push('yarC', mk(1, 1, 1, o.rot, 7 * (0.8 + o.v * 0.4))); }
@@ -332,6 +459,44 @@ function buildChunk(cx, cy) {
     V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s, s);
     push('flower' + ((R() * 3) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
   }
+  // sotobosque del monte: helechos, heliconias, platanillo y hojarasca según la densidad del bosque
+  const UP = new THREE.Vector3(0, 1, 0), NV = new THREE.Vector3(), QT = new THREE.Quaternion();
+  const forestZ = (xm, ym) => { const z = W.zoneAt(xm * M, ym * M); return z === 'monte' || z === 'niebla' || z === 'orilla'; };
+  for (let i = 0; i < 220; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 360 || ym >= 260 || W.walk[(ym | 0) * 360 + (xm | 0)] !== 0 || !forestZ(xm, ym) || pathDist(xm, ym) < 2.2) continue;
+    if (Math.hypot(xm - ZONES.pueblo.x, ym - ZONES.pueblo.y) < 40) continue;
+    const fd = W.forestAt ? W.forestAt(xm, ym) : 0.5, q = R(), hg = W.height(xm * M, ym * M), s2 = 0.7 + R() * 0.6;
+    const at = (yo = 0, sx = s2, sy = s2) => { V.set(xm, hg + yo, ym); Q.setFromAxisAngle(UP, R() * 6.28); SC.set(sx, sy, sx); return new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()); };
+    if (fd < 0.36) { if (q < 0.3) push('fern', at()); continue; }
+    if (q < 0.34) push('fern', at());
+    else if (q < 0.34 + fd * 0.22) { const m2 = at(0, s2, s2 * (0.9 + R() * 0.4)); push('heliL', m2); if (R() < 0.7) push('heliF', m2); }
+    else if (q < 0.62) { const k = 0.38 + R() * 0.15; push('platS', at(-0.1, k, k)); push('platL', at(-0.1, k * 1.1, k)); }
+  }
+  for (let i = 0; i < 110; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 359 || ym >= 259 || W.walk[(ym | 0) * 360 + (xm | 0)] !== 0 || !forestZ(xm, ym) || pathDist(xm, ym) < 1.6) continue;
+    if ((W.forestAt ? W.forestAt(xm, ym) : 0.5) < 0.4) continue;
+    const hg = W.height(xm * M, ym * M), hx = W.height((xm + 0.5) * M, ym * M), hz = W.height(xm * M, (ym + 0.5) * M);
+    NV.set(-(hx - hg) * 2, 1, -(hz - hg) * 2).normalize(); QT.setFromUnitVectors(UP, NV); Q.setFromAxisAngle(UP, R() * 6.28).premultiply(QT);
+    const s3 = 0.8 + R() * 0.8; V.set(xm, hg + 0.03, ym); SC.set(s3, 1, s3);
+    push('litter', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+  }
+  for (let i = 0; i < 7; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 360 || ym >= 260 || !forestZ(xm, ym)) continue;
+    const fd = W.forestAt ? W.forestAt(xm, ym) : 0.5; if (fd < 0.33 || fd > 0.55 || R() < 0.4) continue;
+    V.set(xm, W.height(xm * M, ym * M) - 0.5, ym); Q.identity(); const s4 = 0.8 + R() * 0.7; SC.set(s4, 1, s4);
+    push('shaft', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+  }
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const xm = x0 + i * 8 + 4 + (R() - 0.5) * 4, ym = y0 + j * 8 + 4 + (R() - 0.5) * 4;
+    if (xm >= 356 || ym >= 256 || xm < 4 || ym < 4 || !forestZ(xm, ym) || R() < 0.35) continue;
+    // la niebla flota por encima del punto más alto debajo de ella: nunca corta el suelo
+    let hm = -1e9; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) hm = Math.max(hm, W.height((xm + a * 2.2) * M, (ym + b * 2.2) * M));
+    V.set(xm, hm + 0.3 + R() * 0.45, ym); Q.setFromAxisAngle(UP, R() * 6.28); const s5 = 0.9 + R() * 0.5; SC.set(s5, 1, s5);
+    push('mist', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+  }
   // manchas de pasto seco (se queman)
   if (Fire.dry) for (let i = 0; i < 120; i++) {
     const xm = x0 + R() * CH, ym = y0 + R() * CH;
@@ -341,7 +506,10 @@ function buildChunk(cx, cy) {
     push('grass', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); lists.grassDry.push(true);
   }
   const defs = {
-    trunk: [geos.trunk, mats.trunk, true], canopy0: [geos.canopies[0], mats.canopy, false], canopy1: [geos.canopies[1], mats.canopy, false], canopy2: [geos.canopies[2], mats.canopy, false],
+    trunk: [geos.trunk, mats.trunk, true], trunk0: [geos.trunks[0], mats.trunk, true], trunk1: [geos.trunks[1], mats.trunk, true], trunk2: [geos.trunks[2], mats.trunk, true],
+    roots: [geos.roots, mats.trunk, false], vines: [geos.vines, mats.vine, false], fern: [geos.fern, mats.fern, false], heliL: [geos.heliL, mats.platano, false], heliF: [geos.heliF, mats.heliF, false],
+    log: [geos.log, mats.log, true], litter: [geos.litter, mats.litter, false], shaft: [geos.shaft, mats.shaft, false], mist: [geos.mist, mats.mist, false],
+    canopy0: [geos.canopies[0], mats.canopy, false], canopy1: [geos.canopies[1], mats.canopy, false], canopy2: [geos.canopies[2], mats.canopy, false],
     pt: [geos.pt, mats.trunk, true], frond: [geos.frondG, mats.frond, false], bush: [geos.bush, mats.bush, false], cafe: [geos.cafe, mats.cafe, false],
     puddle: [geos.puddle, mats.puddle, false],
     ceibaT: [geos.ceibaT, mats.trunk, true], ceibaC: [geos.ceibaC, mats.canopy, false], platS: [geos.pS, mats.stemG, true], platL: [geos.platL, mats.platano, false],
@@ -724,6 +892,7 @@ export function updateWorld3d(dt) {
   if (G.animasNight && G.isNight) R3.scene.fog.color.lerp(CB.set(0x0c2a30), 0.6);
   // de noche las ventanas del pueblo se prenden (la casa del niño, solo cuando vuelve)
   const winOn = c > 0.6 || c < 0.03;
+  if (mats.shaft) { mats.shaft.opacity = dayK && !G.inCave ? 0.42 * (1 - Math.min(1, W.rainAmt)) : 0; mats.mist.opacity += ((G.isNight ? 0.3 : c > 0.55 && c < 0.66 ? 0.12 : 0) - mats.mist.opacity) * Math.min(1, dt); mats.mist.map.offset.x += dt * 0.004; mats.mist.map.wrapS = THREE.RepeatWrapping; }
   if (env.spillMat) env.spillMat.opacity += ((winOn ? 0.42 : 0) - env.spillMat.opacity) * Math.min(1, dt * 2);
   for (const id in houseMats) { const h = houseMats[id]; if (h.light) continue; const want = winOn && id !== '0'; if (h.on !== want) { h.on = want; h.mat.emissive = new THREE.Color(want ? 0xffa850 : 0); h.mat.emissiveIntensity = want ? 1.2 : 0; } }
   if (env.moonSp && false) {
