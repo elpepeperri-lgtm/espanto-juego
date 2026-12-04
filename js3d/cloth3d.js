@@ -47,87 +47,118 @@ export function shell(B, test, push, mat, uvScale = 3) {
   return m;
 }
 
-// ---------- ruana colgada en la pose de reposo ----------
-// pose: función que deja el esqueleto en reposo (brazos abajo) antes de medir
+// ---------- lana tejida para la ruana: trama uniforme y franjas limpias ----------
+export function woolWeave(key, base, band, line) {
+  if (texCache[key]) return texCache[key];
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  x.fillStyle = base; x.fillRect(0, 0, S, S);
+  // sarga: diagonales finas
+  for (let i = -S; i < S; i += 4) { x.strokeStyle = 'rgba(0,0,0,0.10)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke(); }
+  for (let i = 0; i < 2500; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.04)'; x.fillRect(Math.random() * S, Math.random() * S, 3, 1); }
+  // franjas paralelas a dos bordes (y una delgada en el centro)
+  const bandAt = (u0, w, col) => { x.fillStyle = col; x.fillRect(u0 * S, 0, w * S, S); };
+  bandAt(0.07, 0.035, band); bandAt(0.115, 0.012, line); bandAt(0.873, 0.012, line); bandAt(0.895, 0.035, band); bandAt(0.495, 0.01, line);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  texCache[key] = t; return t;
+}
+function fringeTex() {
+  if (texCache.fringe) return texCache.fringe;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32; const x = c.getContext('2d');
+  for (let i = 0; i < 128; i += 3) { const l = 20 + Math.random() * 12; x.fillStyle = '#fff'; x.fillRect(i, 0, 2, l); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; texCache.fringe = t; return t;
+}
+
+// ---------- ruana: una sola pieza continua y lisa ----------
+// En la pose de reposo: plana sobre los hombros, se redondea en el borde del cuerpo y cae derecha.
+// Se mide el cuerpo para que no atraviese hombros ni brazos; luego se pasa a la pose de enlace.
 export function ruana(B, mat, o = {}) {
   const body = B.body, skel = body.skeleton, n = body.geometry.attributes.position.count;
-  const half = o.half ?? 0.6, len = o.len ?? 0.55, G = 30, hole = 0.125;
+  const half = o.half ?? 0.84, r0 = 0.115, SEG = 72, ROW = 22, rho = 0.06, slope = 0.32;
   B.model.updateMatrixWorld(true); skel.update();
-  // superficie de apoyo (hombros, pecho, espalda y brazos) en pose de reposo
-  const cell = 0.02, W = Math.ceil(1.8 / cell), H = Math.ceil(1.0 / cell), hm = new Float32Array(W * H).fill(-9);
+  const N = B.bones.neck_01.getWorldPosition(new THREE.Vector3()); body.worldToLocal(N);
+  // medidas del torso y brazos en reposo
+  let a = 0.2, bF = 0.12, bB = 0.12, top = N.y - 0.06;
   const v = new THREE.Vector3();
-  const posed = new Float32Array(n * 3);
-  const neck0 = B.bones.neck_01.getWorldPosition(new THREE.Vector3()); body.worldToLocal(neck0);
-  const topY = neck0.y + 0.02; // nada por encima del cuello (la cabeza no sostiene la ruana)
   for (let i = 0; i < n; i++) {
-    body.getVertexPosition(i, v); posed[i * 3] = v.x; posed[i * 3 + 1] = v.y; posed[i * 3 + 2] = v.z;
-    if (v.y < 0.95 || v.y > topY) continue;
-    const cx = Math.floor((v.x + 0.9) / cell), cz = Math.floor((v.z + 0.5) / cell);
-    if (cx < 0 || cz < 0 || cx >= W || cz >= H) continue;
-    if (v.y > hm[cz * W + cx]) hm[cz * W + cx] = v.y;
+    body.getVertexPosition(i, v);
+    if (v.y < N.y - 0.32 || v.y > N.y + 0.01) continue;
+    const dx = v.x - N.x, dz = v.z - N.z;
+    a = Math.max(a, Math.abs(dx)); if (dz > 0) bF = Math.max(bF, dz); else bB = Math.max(bB, -dz);
+    if (Math.abs(dx) > 0.06 && Math.abs(dx) < 0.2) top = Math.max(top, v.y);
   }
-  const sup = (x, z) => { const cx = Math.floor((x + 0.9) / cell), cz = Math.floor((z + 0.5) / cell); let m = -9; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const a = cx + i, b = cz + j; if (a >= 0 && b >= 0 && a < W && b < H) m = Math.max(m, hm[b * W + a]); } return m; };
-  const neck = B.bones.neck_01.getWorldPosition(new THREE.Vector3()); body.worldToLocal(neck);
-  const cz0 = neck.z;
-  const pos = [], uv = [], hang = [], idx = [], keep = [];
-  for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
-    const x = -half + (i / G) * half * 2, z = cz0 - half + (j / G) * half * 2;
-    let h = sup(x, z), px = x, pz = z, py, hg = 0;
-    if (h > 0.9) py = h + 0.03;
-    else {
-      // cuelga desde el borde del cuerpo, hacia abajo
-      const dx = x, dz = z - cz0, L0 = Math.hypot(dx, dz) || 1; let t = 1, eh = -9;
-      for (; t > 0; t -= 0.01) { eh = sup(dx * t, cz0 + dz * t); if (eh > 0.9) break; }
-      const ex = dx * t, ez = cz0 + dz * t, L = L0 * (1 - t);
-      px = ex + (dx / L0) * 0.035; pz = ez + (dz / L0) * 0.035; py = eh + 0.03 - L * 1.05; hg = Math.min(1, L / len);
-    }
-    pos.push(px, py, pz); uv.push(i / G * 2, j / G * 2); hang.push(hg);
-    keep.push(Math.hypot(x, z - cz0) > hole);
-  }
-  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
-    const a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1;
-    if (keep[a] && keep[b] && keep[c] && keep[d]) idx.push(a, c, b, b, c, d);
-  }
-  // pesos: la parte de arriba sigue al pecho y los hombros, lo que cuelga sigue a la columna
+  a += 0.025; bF += 0.045; bB += 0.045;
+  const Y0 = Math.min(top, N.y) + 0.035;
+  const pos = [], uv = [], hangA = [], si = [], sw = [], idx = [];
   const bi = (nm) => Math.max(0, skel.bones.indexOf(B.bones[nm]));
-  const s3 = bi('spine_03'), s2 = bi('spine_02'), s1 = bi('spine_01'), pv = bi('pelvis'), ua = [bi('upperarm_l'), bi('upperarm_r')];
-  const si = [], sw = [], cnt = pos.length / 3;
-  for (let k = 0; k < cnt; k++) {
-    const x = pos[k * 3], y = pos[k * 3 + 1], hg = hang[k];
-    const side = Math.min(1, Math.max(0, (Math.abs(x) - 0.14) / 0.16)) * (1 - hg) * 0.5;
-    const arm = x > 0 ? ua[0] : ua[1];
-    if (hg < 0.05) { si.push(s3, arm, s2, 0); sw.push(1 - side - 0.1, side, 0.1, 0); }
-    else { const lo = Math.min(1, (1.2 - y) / 0.5); si.push(s3, s2, s1, pv); sw.push((1 - lo) * 0.6, (1 - lo) * 0.4, lo * 0.6, lo * 0.4); }
+  const s3 = bi('spine_03'), s2 = bi('spine_02'), s1 = bi('spine_01'), pv = bi('pelvis'), ual = bi('upperarm_l'), uar = bi('upperarm_r');
+  const hemRow = [];
+  for (let j = 0; j <= SEG; j++) {
+    const th = (j / SEG) * Math.PI * 2, c = Math.cos(th), sn = Math.sin(th);
+    const bb = sn > 0 ? bF : bB, e = 1 / Math.sqrt((c * c) / (a * a) + (sn * sn) / (bb * bb));
+    const R = half / Math.max(Math.abs(c), Math.abs(sn)), L = R - r0, h = Math.max(0.02, e - r0), Ye = Y0 - h * slope;
+    for (let k = 0; k <= ROW; k++) {
+      const s = L * (k / ROW) ** 1.15; let r, y;
+      if (s < h) { r = r0 + s; y = Y0 - s * slope; }
+      else { const u = s - h, cl = rho * Math.PI / 2; if (u < cl) { const ph = u / rho; r = e + rho * Math.sin(ph); y = Ye - rho * (1 - Math.cos(ph)); } else { r = e + rho - Math.min(0.045, (u - cl) * 0.09); y = Ye - rho - (u - cl); } }
+      pos.push(N.x + c * r, y, N.z + sn * r);
+      const d = r0 + s; uv.push((d * c) / (2 * half) + 0.5, (d * sn) / (2 * half) + 0.5);
+      const hg = Math.max(0, Math.min(1, (s - h) / 0.6)); hangA.push(hg);
+      // pesos: hombros siguen pecho y algo del brazo; lo que cuelga sigue la columna
+      if (s < h + 0.03) { const side = Math.min(0.45, Math.max(0, (Math.abs(c) - 0.5) * 0.9)); si.push(s3, c > 0 ? ual : uar, s2, 0); sw.push(0.9 - side, side, 0.1, 0); }
+      else {
+        // los lados cuelgan del brazo: al levantarlo (atacar) la tela se levanta y el brazo sale
+        const sideH = Math.max(0, Math.min(0.75, (Math.abs(c) - 0.55) * 2.2)), lo = Math.max(0, Math.min(1, (N.y - 0.2 - y) / 0.55)), rest = 1 - sideH;
+        si.push(c > 0 ? ual : uar, s3, s2, lo > 0.5 ? s1 : s2); sw.push(sideH, rest * (1 - lo) * 0.6, rest * (1 - lo) * 0.4 + rest * lo * 0.5, rest * lo * 0.5);
+      }
+    }
+    hemRow.push(j * (ROW + 1) + ROW);
   }
-  // pasar de la pose de reposo a la pose de enlace (invirtiendo el piel-hueso de cada vértice)
-  const bm = body.bindMatrix, bmi = body.bindMatrixInverse, M = new THREE.Matrix4(), T = new THREE.Matrix4(), out = [];
-  for (let k = 0; k < cnt; k++) {
-    M.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    for (let c = 0; c < 4; c++) { const w = sw[k * 4 + c]; if (!w) continue; T.multiplyMatrices(skel.bones[si[k * 4 + c]].matrixWorld, skel.boneInverses[si[k * 4 + c]]); for (let e = 0; e < 16; e++) M.elements[e] += T.elements[e] * w; }
-    T.multiplyMatrices(bmi, M).multiply(bm).invert();
-    v.set(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
-    // los vértices están en el espacio local del modelo; el cuerpo vive en el mismo espacio
-    v.applyMatrix4(T); out.push(v.x, v.y, v.z);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('hang', new THREE.Float32BufferAttribute(hang, 1));
-  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-  geo.setIndex(idx); geo.computeVertexNormals();
-  // vaivén del borde: viento y movimiento (lo que cuelga se queda atrás al correr)
+  for (let j = 0; j < SEG; j++) for (let k = 0; k < ROW; k++) { const A = j * (ROW + 1) + k, Bq = A + 1, C = A + ROW + 1, D = C + 1; idx.push(A, C, Bq, Bq, C, D); }
+  // flecos: una tira corta colgando del borde de abajo
+  const fpos = [], fuv = [], fsi = [], fsw = [], fidx = [], fh = [];
+  hemRow.forEach((hv, j) => {
+    for (const dy of [0, 0.07]) { fpos.push(pos[hv * 3], pos[hv * 3 + 1] - dy, pos[hv * 3 + 2]); fuv.push(j / SEG * 24, dy ? 1 : 0); for (let q = 0; q < 4; q++) { fsi.push(si[hv * 4 + q]); fsw.push(sw[hv * 4 + q]); } fh.push(1); }
+  });
+  for (let j = 0; j < SEG; j++) { const A = j * 2, Bq = A + 1, C = A + 2, D = A + 3; fidx.push(A, Bq, C, Bq, D, C); }
+  // pasar de reposo a enlace (invirtiendo el piel-hueso de cada vértice)
+  const toBind = (P, SI, SW) => {
+    const bm = body.bindMatrix, bmi = body.bindMatrixInverse, M = new THREE.Matrix4(), T = new THREE.Matrix4(), out = [];
+    for (let k = 0; k < P.length / 3; k++) {
+      M.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      for (let c = 0; c < 4; c++) { const w = SW[k * 4 + c]; if (!w) continue; T.multiplyMatrices(skel.bones[SI[k * 4 + c]].matrixWorld, skel.boneInverses[SI[k * 4 + c]]); for (let q = 0; q < 16; q++) M.elements[q] += T.elements[q] * w; }
+      T.multiplyMatrices(bmi, M).multiply(bm).invert();
+      v.set(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]).applyMatrix4(T); out.push(v.x, v.y, v.z);
+    }
+    return out;
+  };
+  // vaivén del borde: viento y movimiento
   const U = { uTime: R3.uTime || (R3.uTime = { value: 0 }), uSwing: { value: new THREE.Vector3() } };
-  mat.onBeforeCompile = (sh) => {
+  const swayMat = (m) => { m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute float hang; uniform float uTime; uniform vec3 uSwing;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float hh = hang * hang;
-      transformed.x += sin(uTime * 2.3 + position.x * 9.0) * 0.012 * hh + uSwing.x * hh;
-      transformed.z += cos(uTime * 1.9 + position.z * 7.0) * 0.012 * hh + uSwing.z * hh;
+      transformed.x += sin(uTime * 2.1 + position.y * 4.0) * 0.008 * hh + uSwing.x * hh;
+      transformed.z += uSwing.z * hh + cos(uTime * 1.7 + position.x * 5.0) * 0.008 * hh;
       transformed.y += uSwing.y * hh;`);
+  }; };
+  const build = (P, UV, H, SI, SW, I, m) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(toBind(P, SI, SW), 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+    geo.setAttribute('hang', new THREE.Float32BufferAttribute(H, 1));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4));
+    geo.setIndex(I); geo.computeVertexNormals();
+    swayMat(m);
+    const mesh = new THREE.SkinnedMesh(geo, m);
+    // sin recibir la sombra del sol: la tela doble cara se manchaba de negro
+    mesh.bind(skel, body.bindMatrix); mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false;
+    body.parent.add(mesh); B.meshes.push(mesh);
+    return mesh;
   };
-  const m = new THREE.SkinnedMesh(geo, mat);
-  m.bind(skel, bm); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
-  body.parent.add(m); B.meshes.push(m);
-  m.userData.swing = U.uSwing.value;
+  mat.side = THREE.DoubleSide;
+  const m = build(pos, uv, hangA, si, sw, idx, mat);
+  const fm = new THREE.MeshStandardMaterial({ color: mat.userData.fringe || 0x8a7050, alphaMap: fringeTex(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 });
+  const fr = build(fpos, fuv, fh, fsi, fsw, fidx, fm);
+  m.userData.swing = U.uSwing.value; m.userData.fringe = fr;
   return m;
 }
 

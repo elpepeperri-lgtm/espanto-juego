@@ -60,6 +60,9 @@ function hitDist(ax, ay, az, bx, by, bz) {
   };
   for (const o of env.blockers || []) test(o.x, o.z, o.r, o.y0, o.y1);
   if (env.near) for (const o of env.near(ax, az, bx, bz)) test(o.x, o.z, o.r, o.y0, o.y1);
+  // gente y animales: la cámara nunca se mete dentro de nadie
+  const ppl = (G.npcs || []).concat(G.mule ? [G.mule] : [], G.goat ? [G.goat] : []);
+  for (const p of ppl) { const px = p.x * S, pz = p.y * S; if (Math.abs(px - ax) > 9 || Math.abs(pz - az) > 9) continue; const gy = gh(p.x, p.y); test(px, pz, p.kid ? 0.32 : 0.48, gy - 0.5, gy + (p.kid ? 1.25 : 1.95)); }
   return best;
 }
 

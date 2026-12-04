@@ -128,6 +128,7 @@ function addCanopyFade(m, amp = 0.12) {
 const FADE_FS = `
       vec3 fseg = uP - uCam; float ftt = clamp(dot(vFw - uCam, fseg) / max(dot(fseg, fseg), 0.001), 0.0, 1.0);
       float fdd = length(vFw - (uCam + fseg * ftt));
+      float fcam = length(vFw - uCam); if (fcam < 1.0) { float fdc = fract(sin(dot(floor(gl_FragCoord.xy), vec2(39.3468, 11.135))) * 43758.5453); if (fdc > (fcam - 0.35) / 0.65) discard; }
       if (ftt < 0.93 && fdd < FADE_R) { float fdi = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (fdi > (fdd - FADE_R * 0.45) / (FADE_R * 0.55)) discard; }`;
 function occFade(sh, r = 1.1) {
   sh.uniforms.uP = R3.uP; sh.uniforms.uCam = R3.uCam;
@@ -636,7 +637,10 @@ export function updateWorld3d(dt) {
   const ek = G.isNight ? 'night' : c > 0.52 || c < 0.04 ? 'dusk' : 'day';
   if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; }
     // luz del cielo desde todas partes: rellena las caras verticales (personajes, casas, troncos)
-    R3.scene.environment = tex; }
+    R3.scene.environment = tex;
+    // los materiales de personajes compilados antes de tener esta luz se recompilan (si no, la ruana quedaba negra)
+    R3.scene.traverse((o) => { if (o.isSkinnedMesh && o.material) o.material.needsUpdate = true; }); env.recompT = 1.5; }
+  if (env.recompT > 0) { env.recompT -= dt; if (env.recompT <= 0) R3.scene.traverse((o) => { if (o.isSkinnedMesh && o.material) o.material.needsUpdate = true; }); }
   R3.scene.environmentIntensity = G.isNight ? 0.35 : 0.75;
   R3.hemi.intensity *= G.isNight ? 1 : 0.7;
   for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }

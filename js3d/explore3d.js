@@ -7,7 +7,7 @@ import { Explore, SPOTS } from '../js/explore.js';
 import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
-import { Perro } from './chars3d.js';
+import { Hen } from './animals3d.js';
 
 // ---------- objetos en el mundo (una malla instanciada por tipo) ----------
 const meshes = {};
@@ -156,20 +156,20 @@ export function updateProps3d() {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), woodB); base.position.y = 0.25; anvil.add(base);
     anvil.position.set(hS.x / M + Math.cos(hS.face) * 0.8, W.height(hS.x, hS.y), hS.y / M + Math.sin(hS.face) * 0.8); anvil.traverse((o) => { if (o.isMesh) o.castShadow = true; }); R3.scene.add(anvil);
     props.hens = [];
-    const henMat = [new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x8a4a22, roughness: 0.9 })], red = new THREE.MeshStandardMaterial({ color: 0xc8201a }), beak = new THREE.MeshStandardMaterial({ color: 0xe0a020 });
-    for (let i = 0; i < 6; i++) {
-      const g = new THREE.Group(), mt = henMat[i % 2];
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mt); b.scale.set(1, 0.85, 1.25); b.position.y = 0.2; g.add(b);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 5), mt); tail.position.set(0, 0.3, -0.15); tail.rotation.x = -0.8; g.add(tail);
-      const head = new THREE.Group(); head.position.set(0, 0.33, 0.12);
-      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mt); head.add(hd);
-      const cm = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.06), red); cm.position.y = 0.06; head.add(cm);
-      const bk = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4), beak); bk.rotation.x = Math.PI / 2; bk.position.z = 0.07; head.add(bk);
-      g.add(head); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      R3.scene.add(g); props.hens.push({ g, head, x: SPOTS.gallinas.x + (Math.random() - 0.5) * 3 * M, y: SPOTS.gallinas.y + (Math.random() - 0.5) * 3 * M, a: Math.random() * 6, t: Math.random() * 5 });
-    }
-    props.dog = { x: (ZONES.pueblo.x + 4.5) * M, y: (ZONES.pueblo.y + 0.5) * M, face: 2.4, vx: 0, vy: 0, hitFlash: 0 };
-    props.dogC = new Perro(); props.dogC.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(0x8a5a30); } if (o.isSprite) o.visible = false; });
+    for (let i = 0; i < 7; i++) props.hens.push({ c: new Hen(i % 3 === 1), x: SPOTS.gallinas.x + (Math.random() - 0.5) * 3 * M, y: SPOTS.gallinas.y + (Math.random() - 0.5) * 3 * M, a: Math.random() * 6, t: Math.random() * 3, mode: 'pica', timer: Math.random() * 2 });
+    // cerca de madera del potrero (postes y dos travesaños)
+    const PT = SPOTS.potrero, sideL = 8, potF = [];
+    for (let k = 0; k < 4; k++) for (let i = 0; i <= 8; i++) { const t = i / 8 * 2 - 1; const [fx, fz] = [[t, -1], [1, t], [-t, 1], [-1, -t]][k]; if (k === 2 && Math.abs(t) < 0.15) continue; potF.push([PT.x / M + fx * sideL, PT.y / M + fz * sideL, k]); }
+    const postG = new THREE.CylinderGeometry(0.06, 0.07, 1.2, 6); postG.translate(0, 0.6, 0);
+    const posts = new THREE.InstancedMesh(postG, woodB, potF.length), railG = new THREE.BoxGeometry(2.05, 0.07, 0.05), rails = new THREE.InstancedMesh(railG, woodB, potF.length * 2);
+    let ri = 0; const mq = new THREE.Quaternion(), mv = new THREE.Vector3(1, 1, 1);
+    potF.forEach(([x, z, k], i) => {
+      const y = W.height(x * M, z * M); m.compose(new THREE.Vector3(x, y, z), mq.identity(), mv); posts.setMatrixAt(i, m);
+      const nxt = potF[i + 1]; if (!nxt || nxt[2] !== k) return;
+      const mx = (x + nxt[0]) / 2, mz = (z + nxt[1]) / 2, ang = Math.atan2(nxt[1] - z, nxt[0] - x);
+      for (const hy of [0.45, 0.9]) { m.compose(new THREE.Vector3(mx, W.height(mx * M, mz * M) + hy, mz), mq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang), mv); rails.setMatrixAt(ri++, m); }
+    });
+    rails.count = ri; posts.castShadow = rails.castShadow = true; R3.scene.add(posts, rails);
     // la cueva: bóveda de roca con entrada, cristales que brillan y estalagmitas
     const CV = SPOTS.cueva, ch = W.height(CV.x, CV.y), gap = G.caveGap ?? 2.6;
     const rockT = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.95, side: THREE.DoubleSide, flatShading: true });
@@ -198,17 +198,22 @@ export function updateProps3d() {
     const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
     g.position.copy(l.position); g.scale.set(3, 3, 1); R3.scene.add(g); props.church = l;
   }
-  // gallinas picoteando y caminando un poco; el perro echado al lado del fogón
+  // gallinas: pican, caminan, salen corriendo si te acercas y no se meten en la gente
+  const P = G.player, dtH = 0.016;
   for (const h of props.hens) {
-    h.t += 0.016;
-    if (h.t > 2.5) { h.t = 0; h.a += (Math.random() - 0.5) * 2; }
-    const walk = h.t < 0.8;
-    if (walk) { h.x += Math.cos(h.a) * 18 * 0.016; h.y += Math.sin(h.a) * 18 * 0.016; }
-    if (Math.hypot(h.x - SPOTS.gallinas.x, h.y - SPOTS.gallinas.y) > 3 * M) h.a = Math.atan2(SPOTS.gallinas.y - h.y, SPOTS.gallinas.x - h.x);
-    h.g.position.set(h.x / M, W.height(h.x, h.y), h.y / M); h.g.rotation.y = Math.PI / 2 - h.a;
-    h.head.rotation.x = walk ? Math.sin(h.t * 20) * 0.2 : Math.max(0, Math.sin(h.t * 9)) * 1.1;
+    h.t += dtH; h.timer -= dtH;
+    const dP = P ? Math.hypot(P.x - h.x, P.y - h.y) : 1e9;
+    if (dP < 2.6 * M && h.mode !== 'corre') { h.mode = 'corre'; h.timer = 1.4; h.a = Math.atan2(h.y - P.y, h.x - P.x) + (Math.random() - 0.5) * 0.8; }
+    if (h.timer <= 0) { h.mode = Math.random() < 0.55 ? 'pica' : 'camina'; h.timer = 1 + Math.random() * 2.5; h.a += (Math.random() - 0.5) * 2; }
+    if (Math.hypot(h.x - SPOTS.gallinas.x, h.y - SPOTS.gallinas.y) > 4 * M && h.mode !== 'corre') { h.a = Math.atan2(SPOTS.gallinas.y - h.y, SPOTS.gallinas.x - h.x); h.mode = 'camina'; }
+    const sp = h.mode === 'corre' ? 150 : h.mode === 'camina' ? 22 : 0;
+    let nx = h.x + Math.cos(h.a) * sp * dtH, ny = h.y + Math.sin(h.a) * sp * dtH;
+    // se apartan de la gente y de las otras gallinas
+    for (const n of (G.npcs || [])) { const dx = nx - n.x, dy = ny - n.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0.01) { nx = n.x + dx / d * 22; ny = n.y + dy / d * 22; } }
+    for (const o of props.hens) { if (o === h) continue; const dx = nx - o.x, dy = ny - o.y, d = Math.hypot(dx, dy); if (d < 9 && d > 0.01) { nx += dx / d * 0.5; ny += dy / d * 0.5; } }
+    if (W.walkable(nx, ny)) { h.x = nx; h.y = ny; } else h.a += Math.PI;
+    h.c.sync(h);
   }
-  if (props.dogC) { props.dogC.sync(props.dog, 0.016); props.dogC.root.scale.set(1.15, 0.75, 1.15); }
   for (const p of props.gates) { const t = p.g.open ? p.y0 - 3 : p.y0; p.grp.position.y += (t - p.grp.position.y) * 0.06; p.grp.visible = p.grp.position.y > p.y0 - 2.8; }
 }
 

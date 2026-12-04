@@ -15,6 +15,7 @@ import { Icons } from '../js/icons.js';
 import { toggleLantern, dark } from '../js/stealth.js';
 import { initRadar, drawRadar } from './radar3d.js';
 import { Sparks, addBranch3d, updateBranches, Flame3D, Bat } from './fx3d.js';
+import { Quad } from './animals3d.js';
 import { finishable } from '../js/envweapons.js';
 import { initStorm, updateStorm, strike } from './storm3d.js';
 import { Fire } from '../js/fire.js';
@@ -80,7 +81,9 @@ function charFor(e) {
   else if (e.kind === 'madremonte') c = new Madremonte();
   else if (e.kind === 'sombreron') c = new Sombreron();
   else if (e.kind === 'silbon') c = new Silbon();
-  else if (e === G.mule) c = new Mula();
+  else if (e === G.mule) c = new Quad('mula');
+  else if (e.graze !== undefined) c = new Quad('vaca');
+  else if (e === G.vdog) c = new Quad('perro');
   else if (e.goat) c = new Cabra();
   else if (e.kind === 'murcielago') c = new Bat();
   else if (e.kind === 'caiman') c = new Caiman();
@@ -103,6 +106,7 @@ function syncChars(dt) {
   if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
   if (VEREDA && G.mule && G.state !== 'title') alive.add(G.mule);
   if (VEREDA && G.goat && G.state !== 'title') alive.add(G.goat);
+  if (VEREDA && G.state !== 'title') { for (const c of G.cows || []) alive.add(c); if (G.vdog) alive.add(G.vdog); }
   for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
   for (const e of alive) charFor(e).sync(e, dt);
 }

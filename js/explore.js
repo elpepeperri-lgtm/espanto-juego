@@ -103,6 +103,8 @@ export const Explore = {
       arriero: { x: SPOTS.establo.x + 2.2 * M, y: SPOTS.establo.y + 0.5 * M, face: Math.PI },
       nino: { x: (P0.x + 6) * M, y: (P0.y + 4) * M, face: Math.PI },
       gallinas: { x: D[3].x + 2 * M, y: D[3].y + 1.5 * M },
+      potrero: { x: (P0.x + 30) * M, y: (P0.y + 8) * M },
+      perroCasa: { x: (P0.x + 4.5) * M, y: (P0.y + 0.5) * M },
     });
   },
   // trapiche del cafetal: cerco de piedras con una puerta que solo abren tres pisadas a la vez
@@ -248,6 +250,9 @@ export const Explore = {
     const qq = G.run.quest;
     G.goat = { x: qq.cabra === 2 ? SPOTS.cabrera.x + 50 : qq.cabra === 1 ? P.x + 40 : SPOTS.cabra.x, y: qq.cabra === 2 ? SPOTS.cabrera.y + 20 : qq.cabra === 1 ? P.y + 40 : SPOTS.cabra.y, vx: 0, vy: 0, face: 0, r: 10, goat: true };
     G.holyWater = !!qq.cura; G.crystalLantern = !!qq.chest5;
+    // animales del pueblo: vacas en el potrero y el perro que te acompaña un rato
+    G.cows = [0, 1, 2].map((i) => ({ x: SPOTS.potrero.x + (i - 1) * 3 * M, y: SPOTS.potrero.y + (i % 2) * 2 * M, face: i * 2, vx: 0, vy: 0, graze: 1, t: i * 3, r: 34 }));
+    G.vdog = { x: SPOTS.perroCasa.x, y: SPOTS.perroCasa.y, face: 2.4, vx: 0, vy: 0, state: 'echado', t: 0, cool: 0, r: 10 };
     G.mule = { x: SPOTS.establo.x, y: SPOTS.establo.y, face: 0, vx: 0, vy: 0, state: 'idle', r: 20 };
     if (G.run.quest.sombreron) P.armorMul = 0.85;
     if (G.run.quest.silbon) P.speedMul = 1.15;
@@ -391,6 +396,12 @@ export const Explore = {
     this.updateRest(P, dt, night);
     this.updateMule(P, dt);
     this.updateQuests(P, dt);
+    this.updateAnimals(P, dt);
+    // nadie se atraviesa: el jugador se aparta de la gente y los animales
+    if (!P.leap && !P.riding) {
+      const ppl = this.npcs.concat(G.goat ? [G.goat] : [], G.mule && G.mule.state !== 'flee' ? [G.mule] : [], G.cows || []);
+      for (const n of ppl) { const dx = P.x - n.x, dy = P.y - n.y, d = Math.hypot(dx, dy), m = (n.kid ? 13 : n === G.mule || n.graze !== undefined ? 32 : 18) + P.r; if (d < m && d > 0.01) { P.x = n.x + dx / d * m; P.y = n.y + dy / d * m; } }
+    }
     // dentro de la cueva: oscuro y con murciélagos
     G.inCave = Math.hypot(P.x - SPOTS.cueva.x, P.y - SPOTS.cueva.y) < 8.6 * M;
     if (G.inCave && !G.boss) {
@@ -892,6 +903,30 @@ export const Explore = {
       q.cura = 1; G.holyWater = true; R.score += 40;
       Audio.play('steal'); Audio.play('victory'); FX.ring(cura.x, cura.y, 10, 130, 0.8, 'white', 6); FX.flash('255,240,200', 0.25); this.write();
     }
+  },
+  // vacas que pastan y caminan despacio dentro del potrero; el perro te sigue un rato y vuelve
+  updateAnimals(P, dt) {
+    const W = this.world, C = SPOTS.potrero;
+    for (const c of G.cows || []) {
+      c.t -= dt;
+      if (c.t <= 0) { c.t = 4 + Math.random() * 6; c.walk = Math.random() < 0.4; c.face += (Math.random() - 0.5) * 1.6; }
+      if (Math.hypot(c.x - C.x, c.y - C.y) > 7 * M) { c.face = Math.atan2(C.y - c.y, C.x - c.x); c.walk = true; }
+      const sp = c.walk ? 22 : 0;
+      c.vx = Math.cos(c.face) * sp; c.vy = Math.sin(c.face) * sp; c.graze = c.walk ? 0 : 1;
+      const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt; if (W.walkable(nx, ny)) { c.x = nx; c.y = ny; }
+    }
+    const d = G.vdog; if (!d) return;
+    const H = SPOTS.perroCasa, dp = Math.hypot(P.x - d.x, P.y - d.y);
+    d.cool -= dt;
+    if (d.state === 'echado' && dp < 6 * M && d.cool <= 0 && !P.dead) { d.state = 'sigue'; d.t = 25; }
+    if (d.state === 'sigue') { d.t -= dt; if (d.t <= 0 || G.isNight && G.enemies.some((e) => !e.dead && Math.hypot(e.x - d.x, e.y - d.y) < 10 * M)) { d.state = 'vuelve'; d.cool = 40; } }
+    let tx = d.x, ty = d.y, sp = 0;
+    if (d.state === 'sigue') { tx = P.x; ty = P.y; sp = dp > 2.2 * M ? (dp > 6 * M ? 260 : 170) : 0; if (dp > 30 * M) { d.x = P.x - 40; d.y = P.y - 40; } }
+    else if (d.state === 'vuelve') { tx = H.x; ty = H.y; sp = 150; if (Math.hypot(H.x - d.x, H.y - d.y) < 20) { d.state = 'echado'; sp = 0; } }
+    const a = Math.atan2(ty - d.y, tx - d.x);
+    d.vx += (Math.cos(a) * sp - d.vx) * Math.min(1, dt * 6); d.vy += (Math.sin(a) * sp - d.vy) * Math.min(1, dt * 6);
+    if (sp) d.face = a;
+    const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt; if (W.walkable(nx, ny)) { d.x = nx; d.y = ny; }
   },
   spawnBossAt(kind, x, y) {
     const R = G.run;

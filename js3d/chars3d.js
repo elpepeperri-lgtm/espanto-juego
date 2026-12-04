@@ -1,7 +1,7 @@
 // Personajes 3D con los cuerpos CC0 de Quaternius (Universal Base Characters) y la Universal Animation Library.
 // Ropa pintada sobre el cuerpo, ruana con esqueleto, sombrero, machete y farol. Todo reutiliza 2 cuerpos.
 import * as THREE from 'three';
-import { shell, ruana, clothTex, skirt } from './cloth3d.js';
+import { shell, ruana, clothTex, skirt, woolWeave } from './cloth3d.js';
 import { GLTFLoader } from '../lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../lib/three/examples/jsm/utils/SkeletonUtils.js';
 import { G } from '../js/state.js';
@@ -271,7 +271,9 @@ class Char {
     a.timeScale = o.ts ?? 1; a.time = o.offset || 0;
     this.cur = a; this.curKey = key;
   }
-  place(x, y, face, h = 0) { this.root.position.set(x * S, groundH(x, y) + h, y * S); this.root.rotation.y = Math.PI / 2 - face; }
+  // una vez, poco después de nacer: recompilar materiales (la tela compilada al inicio salía negra)
+  fixMats(dt) { if (this._fx === true) return; this._fx = (this._fx || 0) + dt; if (this._fx > 0.25) { this.root.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; }); this._fx = true; } }
+  place(x, y, face, h = 0) { this.fixMats(0.016); this.root.position.set(x * S, groundH(x, y) + h, y * S); this.root.rotation.y = Math.PI / 2 - face; }
   setOpacity(a) {
     const tr = a < 0.99;
     for (const mesh of this.meshes) { const m = mesh.material; if (!m.userData.ghost) { m.transparent = tr || !!m.userData.U?.ghost; m.opacity = a; m.depthWrite = !tr; } }
@@ -284,7 +286,7 @@ class Char {
     else if (spd > 14) this.play('Walk_Loop', { fade: 0.2, ts: spd / walkRef });
     else this.play(idle, { fade: 0.25 });
   }
-  dispose() { R3.scene.remove(this.root); if (this.hair) this.hair.dispose(); this.mixer.stopAllAction(); }
+  dispose() { R3.scene.remove(this.root); if (this.hair) this.hair.dispose(); this.mixer.stopAllAction(); if (this.cane) R3.scene.remove(this.cane); if (this.broom) R3.scene.remove(this.broom.g); }
 }
 
 // ---------- El campesino ----------
@@ -303,8 +305,9 @@ export class Campesino extends Char {
     this.hairS = shell(B, (x, y, z) => y > 1.67 && (z < 0.02 || y > 1.78), () => 0.011, hairM, 8);
     // la ruana: lana de rayas colgada en la pose de reposo
     this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true);
-    const ruM = new THREE.MeshStandardMaterial({ map: woolTexture(['#86705a', '#3a2c20', '#b8986a', '#d8c49a']), roughness: 1, side: THREE.DoubleSide });
-    this.ruana = ruana(B, ruM, { half: 0.72, len: 0.7 });
+    const ruM = new THREE.MeshStandardMaterial({ map: woolWeave('ruanaCampesino', '#7a6248', '#3a2a1c', '#a8885e'), roughness: 1, side: THREE.DoubleSide });
+    ruM.userData.fringe = 0x6a5238;
+    this.ruana = ruana(B, ruM, { half: 0.84 });
     this.extras.push(shirtM, pantsM, shoeM, hairM);
     const head = bonePosM(B, 'Head');
     this.hat = sombrero('vueltiao');
@@ -337,7 +340,7 @@ export class Campesino extends Char {
     this.mixer.update(dt);
     // la ruana se queda atrás y se levanta al correr
     const spd = Math.hypot(p.vx, p.vy) * S, swv = this.ruana.userData.swing;
-    if (swv) { swv.z += (-Math.min(0.22, spd * 0.035) - swv.z) * Math.min(1, dt * 6); swv.y += (Math.min(0.08, spd * 0.012) - swv.y) * Math.min(1, dt * 6); }
+    if (swv) { swv.z += (-Math.min(0.1, spd * 0.018) - swv.z) * Math.min(1, dt * 5); swv.y += (Math.min(0.03, spd * 0.005) - swv.y) * Math.min(1, dt * 5); }
     this.root.updateMatrixWorld(true);
     // machete de oro (cofre del trapiche)
     if (G.goldMachete && !this.gold) { this.gold = true; const st = this.machete.userData.steel; st.color.set(0xffc84a); st.emissive = new THREE.Color(0x6a4000); st.emissiveIntensity = 0.5; }
@@ -435,6 +438,7 @@ const DRESS = {
   cura: { skin: 0xc09070, robe: true },
   nino: { kid: true, skin: 0xc49070, shirt: ['camisaN', '#c84a3a', '#7a2a20'], pants: ['pantN', '#4a5a7a', '#2a3448'], short: true },
 };
+const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(), _dv = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 export class Villager extends Char {
   constructor(e) {
     const D = DRESS[e.dress] || (e.priest ? DRESS.cura : e.kid ? DRESS.nino : e.female ? DRESS.senora : DRESS.arriero);
@@ -463,10 +467,11 @@ export class Villager extends Char {
     if (female) for (const m of this.meshes) if (m.geometry && m !== B.body && m.material && m.material.color && m.name !== 'Eyes') { /* pelo: color natural */ }
     const head = bonePosM(B, 'Head');
     if (D.hat) { const h = sombrero(D.hat); attachAt(this.model, this.bones.Head, h, [head.x, B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
-    if (D.shawl) { const sh = new THREE.MeshStandardMaterial({ map: woolTexture(['#5a2a4a', '#2a1020', '#a06a8a', '#c8a0b8']), roughness: 1, side: THREE.DoubleSide }); this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true); ruana(B, sh, { half: 0.45, len: 0.35 }); }
+    if (D.shawl) { const sh = new THREE.MeshStandardMaterial({ map: woolWeave('chal', '#5a2a4a', '#2a1020', '#a06a8a'), roughness: 1, side: THREE.DoubleSide }); sh.userData.fringe = 0x4a2038; this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true); ruana(B, sh, { half: 0.52 }); }
     // objetos en la mano: a lo largo del brazo en pose T, así apuntan al suelo cuando el brazo cuelga
     const inHand = (obj, len) => { const hr = bonePosM(B, 'hand_r'), sx = Math.sign(hr.x) || -1; attachAt(this.model, this.bones.hand_r, obj, [hr.x + sx * (len / 2 + 0.03), hr.y, hr.z + 0.03], [0, 0, Math.PI / 2]); return obj; };
-    if (D.cane) inHand(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.95, 6), plain(0x5a3a20)), 0.95);
+    // bastón y escoba: van de la mano al suelo (se acomodan cada cuadro, no atraviesan el cuerpo)
+    if (D.cane) { const g = new THREE.CylinderGeometry(0.012, 0.016, 1, 6); g.translate(0, -0.5, 0); this.cane = new THREE.Mesh(g, plain(0x5a3a20)); this.cane.castShadow = true; R3.scene.add(this.cane); }
     if (D.carriel) {
       const bag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.17, 0.07), plain(0x6a3a1a, 0.5));
       const sp = bonePosM(B, 'pelvis'); attachAt(this.model, this.bones.pelvis, bag, [sp.x + 0.2, sp.y - 0.06, sp.z + 0.02]);
@@ -476,10 +481,10 @@ export class Villager extends Char {
     if (D.beard) for (const m of this.meshes) if (m.name && /beard|barba/i.test(m.name) && m.material) { m.material = m.material.clone(); m.material.color = new THREE.Color(0xd8d4cc); }
     for (const m of this.meshes) if (m.material) { m.castShadow = true; }
     if (e.broom) {
-      const g = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6), plain(0x8a6a3a)); st.position.y = -0.25; g.add(st);
-      const br = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8, 1, true), plain(0xc8a860, 1)); br.position.y = -0.9; g.add(br);
-      const hr = bonePosM(B, 'hand_r'), sx = Math.sign(hr.x) || -1; const piv = new THREE.Group(); piv.add(g); g.rotation.z = sx * Math.PI / 2;
-      attachAt(this.model, this.bones.hand_r, piv, [hr.x + sx * 0.04, hr.y, hr.z + 0.03]); this.broomG = g;
+      const g = new THREE.Group(); const sg = new THREE.CylinderGeometry(0.012, 0.012, 1, 6); sg.translate(0, -0.5, 0);
+      const st = new THREE.Mesh(sg, plain(0x8a6a3a)); g.add(st);
+      const bg = new THREE.ConeGeometry(0.11, 0.3, 10, 1, true); bg.translate(0, -0.15, 0); const br = new THREE.Mesh(bg, plain(0xc8a860, 1)); g.add(br);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); R3.scene.add(g); this.broom = { g, st, br };
     }
     this.eyesOn = false;
     this.calm = /Sitting|Fixing|Push|Kneel/.test(e.anim || '');
@@ -487,8 +492,22 @@ export class Villager extends Char {
   sync(e, dt) {
     this.place(e.x, e.y, e.face);
     if (e.anim) this.play(e.anim, { fade: 0.3 }); else this.locomotion(e, 50, 110, 200);
-    if (this.broomG) { this.bt = (this.bt || 0) + dt; this.broomG.rotation.x = Math.sin(this.bt * 3.2) * 0.45; }
+
     this.mixer.update(dt);
+    if (this.cane || this.broom) {
+      this.root.updateMatrixWorld(true);
+      const hand = this.bones.hand_r.getWorldPosition(_hv), gy = groundH(e.x, e.y);
+      if (this.cane) { this.cane.position.copy(hand); this.cane.scale.set(1, Math.max(0.3, hand.y - gy), 1); this.cane.rotation.set(0, 0, 0); }
+      if (this.broom) {
+        // la punta barre el suelo de lado a lado delante de ella
+        this.bt = (this.bt || 0) + dt;
+        const fx = Math.cos(e.face), fz = Math.sin(e.face), sw = Math.sin(this.bt * 3) * 0.32;
+        _gv.set(hand.x + fx * 0.45 - fz * sw, gy + 0.02, hand.z + fz * 0.45 + fx * sw);
+        const L = hand.distanceTo(_gv), b = this.broom;
+        b.g.position.copy(hand); b.g.quaternion.setFromUnitVectors(_up, _dv.subVectors(hand, _gv).normalize());
+        b.st.scale.set(1, L - 0.28, 1); b.br.position.y = -(L - 0.28);
+      }
+    }
     // la Tunda disfrazada no tiene sombra
     for (const m of this.meshes) m.castShadow = !e.noShadow;
   }
