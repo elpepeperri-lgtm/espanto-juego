@@ -8,7 +8,7 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 - [x] C3. Bosque natural: distribución con ruido (grupos, claros, trochas); capas (emergentes, dosel, sotobosque con heliconias, helechos, platanillo); bejucos, troncos caídos, raíces, piedras con musgo, hojarasca; troncos con forma y corteza variada; rayos de luz de día y niebla baja de noche.
 - [x] C4. Suelo y pasto: pasto denso instanciado con alturas variadas y viento; flores, piedras, charcos, barro; empedrado en la plaza y tierra en las calles.
 - [x] C5. Río: agua oscura y transparente, corriente visible, espuma solo en piedras y orillas, orillas con piedras y plantas.
-- [ ] C6. Cielo: cordillera a lo lejos, nubes con volumen, perspectiva atmosférica; luna y estrellas; con lluvia las nubes tapan la luna.
+- [x] C6. Cielo: cordillera a lo lejos, nubes con volumen, perspectiva atmosférica; luna y estrellas; con lluvia las nubes tapan la luna.
 - [ ] C7. Plaza: ceiba o fuente central, bancos, puestos, gente que se mueve por la plaza según la hora.
 - [ ] C8. Pantalla de inicio: campesino sin quemarse y relámpagos que iluminan la escena de vez en cuando.
 - [ ] C9. Rendimiento: medir; instancing, LOD, culling; calidad automática baja primero sombras y resolución, nunca personajes. Publicar bloque C (git push).

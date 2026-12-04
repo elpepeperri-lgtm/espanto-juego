@@ -780,7 +780,7 @@ function buildPueblo() {
     for (let i = 0; i < curbN; i++) {
       const a = i / curbN * Math.PI * 2, x = PZ.x + Math.cos(a) * (RR + 0.1), z = PZ.y + Math.sin(a) * (RR + 0.1);
       qq.setFromAxisAngle(up, -a + Math.PI / 2); mm.compose(new THREE.Vector3(x, W.height(x * M, z * M) + 0.04, z), qq, new THREE.Vector3(1, 0.8 + Rc() * 0.4, 1)); curb.setMatrixAt(i, mm);
-      CO.setRGB(0.42 + Rc() * 0.08, 0.4 + Rc() * 0.06, 0.36); curb.setColorAt(i, CO);
+      CO.setRGB(0.2 + Rc() * 0.06, 0.18 + Rc() * 0.04, 0.15); curb.setColorAt(i, CO);
     }
     curb.receiveShadow = true; root.add(curb);
   }

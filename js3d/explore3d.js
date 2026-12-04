@@ -226,9 +226,10 @@ export function updateProps3d() {
       add(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), ironL, 0, 0.4, 0);
       add(new THREE.CylinderGeometry(0.045, 0.065, 3.1, 8), ironL, 0, 1.9, 0);          // poste
       add(new THREE.SphereGeometry(0.07, 8, 6), ironL, 0, 3.47, 0);                     // remate
-      const arm = add(new THREE.TorusGeometry(0.32, 0.022, 5, 10, Math.PI / 2), ironL, 0.32, 3.05, 0); arm.rotation.z = 0; // brazo curvo
-      add(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 4), ironL, 0.64, 2.98, 0);    // gancho
-      const hx = 0.64, hy = 2.68;
+      // brazo curvo: sale de la punta del poste y baja hasta el gancho del farol
+      add(new THREE.TorusGeometry(0.55, 0.024, 5, 12, Math.PI / 2), ironL, 0, 2.9, 0);
+      add(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 4), ironL, 0.55, 2.86, 0);    // gancho
+      const hx = 0.55, hy = 2.47;
       add(new THREE.ConeGeometry(0.2, 0.16, 4), ironL, hx, hy + 0.27, 0).rotation.y = Math.PI / 4;   // techo
       add(new THREE.BoxGeometry(0.27, 0.025, 0.27), ironL, hx, hy + 0.19, 0);
       add(new THREE.BoxGeometry(0.22, 0.03, 0.22), ironL, hx, hy - 0.17, 0);
