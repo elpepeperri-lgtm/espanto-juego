@@ -491,6 +491,17 @@ function buildChunk(cx, cy) {
     V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s, s);
     push('flower' + ((fbm2(xm / 6, ym / 6, 1, 55) * 5) | 0) % 5, new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
   }
+  // orillas de río y quebrada: piedras redondeadas y plantas pegadas al agua
+  for (let i = 0; i < 160; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 359 || ym >= 259 || W.walk[(ym | 0) * 360 + (xm | 0)] !== 0) continue;
+    const wd3 = W.water(xm, ym), bank = Math.min(wd3.dq - wd3.hq, wd3.dr - wd3.hr);
+    if (bank < -0.4 || bank > 2.2 || Math.hypot(xm - BRIDGE.x, ym - BRIDGE.y) < 8) continue;
+    const hg = W.height(xm * M, ym * M), q = R();
+    if (q < 0.5) { const z = 0.18 + R() * 0.45 * (bank < 0.8 ? 1.3 : 1); V.set(xm, hg - z * 0.25, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(z * 1.2, z * 0.7, z); push('rock' + ((R() * 5) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
+    else if (q < 0.78) { const s6 = 0.7 + R() * 0.5; V.set(xm, hg, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(s6, s6, s6); push('fern', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
+    else if (bank > 0.6) { const k = 0.35 + R() * 0.15; V.set(xm, hg - 0.1, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(k, k * 1.1, k); push('platS', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); push('platL', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
+  }
   // sotobosque del monte: helechos, heliconias, platanillo y hojarasca según la densidad del bosque
   const UP = new THREE.Vector3(0, 1, 0), NV = new THREE.Vector3(), QT = new THREE.Quaternion();
   const forestZ = (xm, ym) => { const z = W.zoneAt(xm * M, ym * M); return z === 'monte' || z === 'niebla' || z === 'orilla'; };
@@ -810,10 +821,30 @@ function densify(P, step = 2 * M) {
 }
 function buildWater() {
   const wn = waterNormal();
-  const mk = () => new THREE.MeshStandardMaterial({ color: 0x0c1f2a, roughness: 0.12, metalness: 0.35, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+  // agua de río andino: oscura, transparente en lo bajito; sin metal (el reflejo solo aparece en ángulo rasante)
+  const mk = () => new THREE.MeshStandardMaterial({ color: 0x1d3c3a, roughness: 0.07, metalness: 0, normalMap: wn, normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false });
   const qm = mk(), rm = mk();
+  // piedras dentro del agua: se ven y además se marcan en el mapa de alturas para que el agua haga espuma alrededor
+  const hf = Float32Array.from(W.hgrid);
+  const rocksIn = [], Rw = rngf(311);
+  const stampRock = (x, z, rad, top) => { for (let j = Math.floor(z - rad - 1); j <= Math.ceil(z + rad + 1); j++) for (let i = Math.floor(x - rad - 1); i <= Math.ceil(x + rad + 1); i++) { if (i < 0 || j < 0 || i > 360 || j > 260) continue; const d = Math.hypot(i - x, j - z); if (d < rad * 1.25) hf[j * 361 + i] = Math.max(hf[j * 361 + i], top - 0.05 - Math.max(0, d - rad * 0.6) * 0.5); } };
+  for (const [pts, yOff, hwF] of [[densify(W.quebrada), 0.55, (at) => (at < 120 ? 4 : at < 230 ? 5 : 8)], [densify(W.rio), 0.9, () => 13]]) {
+    let acc = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) / M;
+      if (Rw() > 0.3) continue;
+      const cx = pts[i].x / M, cz = pts[i].y / M;
+      if (Math.hypot(cx - BRIDGE.x, cz - BRIDGE.y) < 12) continue;
+      const a = pts[i + 1], b = pts[i - 1]; let nx = -(a.y - b.y), nz = a.x - b.x; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+      const hw = hwF(acc), off = (Rw() < 0.5 ? -1 : 1) * hw * (0.45 + Rw() * 0.4);
+      const x = cx + nx * off, z = cz + nz * off, rad = 0.35 + Rw() * 0.55;
+      const surf = W.heightM(Math.max(0, Math.min(359, cx)), Math.max(0, Math.min(259, cz))) + yOff;
+      rocksIn.push({ x, z, rad, top: surf + 0.04 }); stampRock(x, z, rad, surf + 0.04);
+    }
+  }
+  for (const s of W.islands) stampRock(s.x + 0.5, s.y + 0.5, 1.6, W.heightM(s.x, s.y) + 0.9);
   // altura del terreno en una textura: el agua sabe qué tan honda es y pone espuma en la orilla
-  const hh = new Uint16Array(361 * 261); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(W.hgrid[i]);
+  const hh = new Uint16Array(361 * 261); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(hf[i]);
   const hTex = new THREE.DataTexture(hh, 361, 261, THREE.RedFormat, THREE.HalfFloatType); hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
   R3.uTime = R3.uTime || { value: 0 };
   for (const wm of [qm, rm]) wm.onBeforeCompile = (sh) => {
@@ -825,15 +856,26 @@ function buildWater() {
         float ground = texture2D(tH, (vWw.xz + 0.5) / vec2(361.0, 261.0)).r;
         float depth = vWw.y - ground;
         float n1 = wn(vWw.xz * 1.7 + vec2(0.0, -uTime * 0.6)), n2 = wn(vWw.xz * 4.0 + vec2(uTime * 0.3, -uTime * 1.1));
-        float foam = smoothstep(0.55, 0.05, depth) * smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.5);
-        float streak = smoothstep(0.78, 0.98, wn(vec2(vUw.x * 3.0, vUw.y * 0.6 - uTime * 0.9))) * 0.35;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.97), clamp(foam * 0.9 + streak, 0.0, 1.0));
-        diffuseColor.a = mix(diffuseColor.a, 1.0, foam);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + String.fromCharCode(10) + 'roughnessFactor = mix(roughnessFactor, 0.8, clamp(smoothstep(0.55, 0.05, vWw.y - texture2D(tH, (vWw.xz + 0.5) / vec2(361.0, 261.0)).r), 0.0, 1.0) * 0.7);');
+        // espuma solo donde casi no hay agua (orilla y alrededor de piedras), rota por el ruido
+        float foam = smoothstep(0.15, 0.01, depth) * smoothstep(0.5, 0.82, n1 * 0.6 + n2 * 0.5);
+        // corriente: vetas finas que bajan con el río
+        float streak = smoothstep(0.8, 0.97, wn(vec2(vUw.x * 6.0, vUw.y * 0.45 - uTime * 1.3))) * 0.16 + smoothstep(0.85, 1.0, n2) * 0.06;
+        float deep = smoothstep(0.05, 1.5, depth);
+        // bajito se ve el fondo (más claro, café verdoso); hondo, oscuro
+        diffuseColor.rgb = mix(diffuseColor.rgb * 1.5 + vec3(0.05, 0.04, 0.02), diffuseColor.rgb * 0.55, deep);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82, 0.87, 0.88), clamp(foam * 0.85 + streak, 0.0, 1.0));
+        diffuseColor.a = mix(mix(0.5, 0.94, deep), 1.0, foam * 0.9);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + String.fromCharCode(10) + 'roughnessFactor = mix(roughnessFactor, 0.8, clamp(smoothstep(0.55, 0.05, vWw.y - texture2D(tH, (vWw.xz + 0.5) / vec2(361.0, 261.0)).r), 0.0, 1.0) * 0.7);');
   };
   const q = new THREE.Mesh(ribbon(densify(W.quebrada), (at) => (at < 120 ? 4 : at < 230 ? 5 : 8), 0.55), qm);
   const r = new THREE.Mesh(ribbon(densify(W.rio), () => 13, 0.9), rm);
-  q.receiveShadow = r.receiveShadow = true;
+  q.receiveShadow = r.receiveShadow = true; q.renderOrder = r.renderOrder = 2;
   root.add(q, r);
+  // piedras del río (asoman apenas)
+  if (rocksIn.length) {
+    const rg = rockGeo(rngf(77)), im = new THREE.InstancedMesh(rg, mats.rock, rocksIn.length), mm = new THREE.Matrix4(), qq = new THREE.Quaternion();
+    rocksIn.forEach((o, i) => { qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.3); const sy = o.rad * 0.9; mm.compose(new THREE.Vector3(o.x, o.top - sy * 0.75, o.z), qq, new THREE.Vector3(o.rad * 1.1, sy, o.rad)); im.setMatrixAt(i, mm); CO.setRGB(0.26 + (i % 5) * 0.02, 0.27, 0.25); im.setColorAt(i, CO); });
+    im.castShadow = true; im.receiveShadow = true; root.add(im);
+  }
   env.water = [qm, rm];
   // islotes de salto
   const stone = new THREE.MeshStandardMaterial({ color: 0x4a4c48, roughness: 0.85 });
@@ -915,7 +957,7 @@ function skyEnv(key) {
   pm.dispose();
   return envMaps[key];
 }
-const WATER_DAY = new THREE.Color(0x2f6a84), WATER_NIGHT = new THREE.Color(0x0c1f2a);
+const WATER_DAY = new THREE.Color(0x1d3c3a), WATER_NIGHT = new THREE.Color(0x0a171c);
 function lerpSky(a, b, t, k) { CA.set(a[k]); CB.set(b[k]); return CA.lerp(CB, t); }
 export function updateWorld3d(dt) {
   if (!W) return;
@@ -999,7 +1041,7 @@ export function updateWorld3d(dt) {
   mats.canopy.emissiveIntensity = dayK ? 1 : 0.06;
   R3.uTime.value += dt;
   const ek = G.isNight ? 'night' : c > 0.52 || c < 0.04 ? 'dusk' : 'day';
-  if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; }
+  if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.55 : 0.75; m.needsUpdate = true; }
     // luz del cielo desde todas partes: rellena las caras verticales (personajes, casas, troncos)
     R3.scene.environment = tex;
     // los materiales de personajes compilados antes de tener esta luz se recompilan (si no, la ruana quedaba negra)
@@ -1007,6 +1049,6 @@ export function updateWorld3d(dt) {
   if (env.recompT > 0) { env.recompT -= dt; if (env.recompT <= 0) R3.scene.traverse((o) => { if (o.isSkinnedMesh && o.material) o.material.needsUpdate = true; }); }
   R3.scene.environmentIntensity = G.isNight ? 0.35 : 0.75;
   R3.hemi.intensity *= G.isNight ? 1 : 0.7;
-  for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }
+  for (const m of env.water) { m.normalMap.offset.y -= dt * 0.22; m.normalMap.offset.x += dt * 0.015; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }
   if (env.fire) { const f = 0.85 + Math.sin(env.t * 11) * 0.08 + Math.sin(env.t * 7.3) * 0.07; env.fire.light.intensity = 26 * f * (G.state === 'title' ? 0.55 : 1); env.fire.sprite.scale.set(1.3 * f, 1.8 * f, 1); }
 }
