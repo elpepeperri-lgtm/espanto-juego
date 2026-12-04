@@ -237,6 +237,7 @@ function render(simDt, rdt) {
   updateBranches(simDt);
   if (VEREDA) { voladores(rdt); introLight(rdt); }
   if (G.boltReq !== undefined) { strike(G.boltReq); Audio.play('thunder', { delay: 0.35 }); G.boltReq = undefined; }
+  if (G.boltAt) { strike(undefined, G.boltAt); G.boltAt = null; }
   // voladores del final: estallidos de colores sobre la plaza
   if (VEREDA && G.endT > 1 && G.endT < 16 && Math.random() < rdt * 2.2) {
     const P = G.player, cols = ['gold', 'red', 'cyan', 'purple', 'white', 'orange'];

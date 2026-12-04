@@ -63,10 +63,12 @@ export function initStorm() {
 }
 
 // rayo (puede llamarse desde fuera: tormenta forzada)
-export function strike(ang) {
+export function strike(ang, at) {
   const P = G.player; if (!P) return;
   flashT = 1.1; pulses = [0, 0.16, 0.42 + Math.random() * 0.2];
   const a = ang ?? Math.random() * Math.PI * 2;
+  // D9: rayo en un punto exacto (los que tira El Espanto)
+  if (at) { shapeBolt(at.x * S, at.y * S); return; }
   shapeBolt(P.x * S + Math.cos(a) * 30, P.y * S + Math.sin(a) * 30);
   // ¿alguna silueta cercana se vuelve real? (emboscada)
   const run = G.run;

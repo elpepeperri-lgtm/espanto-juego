@@ -105,7 +105,7 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   if (!e.armor && !crit && e.onHurt) e.onHurt(e);
   if (e.D && e.D.onDamaged) e.D.onDamaged(e);
   if (e.boss) {
-    e.poise -= dmg;
+    e.poise -= dmg * (e.D.poiseMul ? e.D.poiseMul(e) : 1);
     if (e.poise <= 0 && e.state !== 'stagger' && e.state !== 'stun') { e.poise = e.maxPoise; e.stagger && e.stagger(e); }
   }
   const hx = e.x - Math.cos(ang) * e.r * 0.6, hy = e.y - Math.sin(ang) * e.r * 0.6;

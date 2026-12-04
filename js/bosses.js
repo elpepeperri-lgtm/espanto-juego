@@ -803,39 +803,130 @@ KINDS.caiman = {
 };
 
 // ======================= EL ESPANTO (jefe final) =======================
-// usa los ataques de los cinco mitos: es el examen del Robagolpes
+// D9 · el examen del Robagolpes, en tres fases con los ataques de los cinco mitos:
+//  1) tierra: zarpazos, salto de la Patasola, embestida y coletazo del Caimán, perros y ánimas
+//  2) niebla y agua: se deshace en humo, sube la niebla y lloviznea; remolino y ola del Mohán, copias de la Tunda
+//  3) tormenta: aguacero con rayos que caen donde estás (círculo rojo: esquivar), raíces de la Madremonte y combos
+//     (salto→raíces, embestida→remolino). En esta fase los ataques robados le quiebran la guardia el doble.
+//  Al final, desesperado, encadena alarido→salto→raíces→ola una sola vez.
+const ES = {};
+ES.alarido = { ...SB_SILBIDO(), act_(e) { Audio.at('scream', e); FX.shake(0.35); for (let i = 0; i < 3; i++) FX.ring(e.x, e.y, e.r, 200, 0.4 + i * 0.1, 'gold', 4); } };
+ES.raicesOla = { ...MM.raices, next: () => MO.ola };
+ES.saltoRaices = { ...PS.salto, next: () => MM.raices };
+ES.saltoRaicesOla = { ...PS.salto, next: () => ES.raicesOla };
+ES.embRemolino = { ...CA.embestida, next: () => MO.remolino };
+ES.final = { ...ES.alarido, next: () => ES.saltoRaicesOla };
+function SB_SILBIDO() {
+  return {
+    color: 'gold', wind: 1.0, act: 0.3, rec: 0.6, dmg: 9, kb: 260, stunP: 0.6, track: 4, steal: 'alarido',
+    shape: { type: 'arc', range: 190, arc: 1.4 },
+    hits: (e, a, P) => arcHit(e, a, P, e.r + 190, 1.5),
+  };
+}
+// rayo: se marca un círculo rojo donde estás y al rato cae
+function boltHazard(x, y, delay, dmg) {
+  return {
+    x, y, t: -delay, delay, hit: false, r: 66,
+    update(dt) {
+      this.t += dt;
+      if (this.t >= 0 && !this.hit) {
+        this.hit = true; G.boltAt = { x: this.x, y: this.y };
+        Audio.play('thunder'); Audio.at('boom', this); FX.shake(0.45); FX.flash('210,220,255', 0.25);
+        FX.decal(this.x, this.y, 46, 'rgba(12,10,8,0.7)', 12);
+        FX.burst(this.x, this.y, 26, { type: 'spark', col: 'white', smin: 120, smax: 380, lmin: 0.2, lmax: 0.5, zmin: 2, zmax: 5 });
+        if (circleHit(this.x, this.y, this.r, G.player)) strikePlayer(this, { dmg, color: 'red', kb: 260, stunP: 0.7 });
+      }
+      return this.t < 0.35;
+    },
+    drawGround(c) {
+      if (this.t >= 0) return;
+      const k = clamp(1 + this.t / this.delay, 0, 1);
+      c.fillStyle = rgba('red', 0.1 + 0.22 * k); c.beginPath(); c.arc(this.x, this.y, this.r, 0, TAU); c.fill();
+      c.strokeStyle = rgba('red', 0.45 + 0.45 * k); c.lineWidth = 3; c.beginPath(); c.arc(this.x, this.y, this.r, 0, TAU); c.stroke();
+      c.beginPath(); c.arc(this.x, this.y, this.r * (1 - k * 0.85), 0, TAU); c.stroke();
+    },
+  };
+}
+const MYTH_COLS = ['red', 'gold', 'purple', 'green', 'orange'];
 KINDS.elespanto = {
-  r: 24, hp: 1700, speed: 90, mass: 7, poise: 230, cd: [0.6, 1.15], phases: [0.66, 0.33], icon: 'skull', actFriction: 2.4,
-  init(e) { e.callT = 8; },
+  r: 24, hp: 1900, speed: 90, mass: 7, poise: 230, cd: [0.6, 1.15], phases: [0.66, 0.33], icon: 'skull', actFriction: 2.4,
+  init(e) { e.callT = 8; e.boltT = 4; e.transT = 0; },
   intro(e, dt) {
     if (!e.roared && e.introT < 2.4) { e.roared = true; Audio.at('roar', e, { f: 50 }); Audio.at('scream', e); FX.shake(0.7); FX.burst(e.x, e.y, 50, { type: 'ecto', col: 'purple', smin: 60, smax: 260, lmin: 0.5, lmax: 1.2 }); }
     e.face = angTo(e, P_());
   },
   onPhase(e, ph) {
-    Audio.at('roar', e, { f: 45 }); FX.shake(0.7); FX.flash('120,40,160', 0.35);
+    // se deshace en humo de los colores de los cinco mitos y vuelve más fuerte
+    Audio.at('roar', e, { f: 45 }); Audio.play('gust'); FX.shake(0.8); FX.flash(ph === 1 ? '120,40,160' : '200,40,30', 0.4); FX.slow(0.35, 0.9);
+    MYTH_COLS.forEach((col, i) => FX.burst(e.x + Math.cos(i * 1.26) * 30, e.y + Math.sin(i * 1.26) * 30, 18, { type: 'ecto', col, smin: 60, smax: 240, lmin: 0.6, lmax: 1.3 }));
     e.windMul = e.baseWind * (ph === 1 ? 0.9 : 0.8); e.speed *= 1.12;
-    G.world.darkBoost = 0.6;
+    e.atk = null; e.state = 'chase'; e.transT = 2.2; e.untouchable = true; e.cd = 2.4;
+    for (const h of G.hazards) if (h.boss === e) h.life = 0;
+    const W = G.world;
+    if (ph === 1) { W.fogTarget = 1.9; W.rainTarget = 0.5; W.darkBoost = 0.5; }
+    else { W.fogTarget = 1.3; W.rainTarget = 1.3; W.darkBoost = 0.9; e.boltT = 2.6; G.boltAt = { x: e.x, y: e.y }; Audio.play('thunder'); }
   },
+  tick(e, dt) {
+    const P = P_();
+    if (e.transT > 0) {
+      e.transT -= dt; e.vx *= 0.85; e.vy *= 0.85;
+      if (Math.random() < dt * 20) FX.p({ type: 'ecto', col: pick(MYTH_COLS), x: e.x + rand(-30, 30), y: e.y + rand(-30, 30), vx: rand(-20, 20), vy: rand(-40, -10), life: 0.8, size: 6, grow: 10, drag: 1 });
+      if (e.transT <= 0) {
+        // reaparece de un lado del jugador
+        const an = rand(TAU); e.x = clamp(P.x + Math.cos(an) * 170, 100, G.world.w - 100); e.y = clamp(P.y + Math.sin(an) * 170, 100, G.world.h - 100);
+        e.untouchable = false; e.face = angTo(e, P); Audio.at('roar', e, { f: 55 }); FX.shake(0.5);
+        FX.burst(e.x, e.y, 40, { type: 'ecto', col: 'purple', smin: 60, smax: 260, lmin: 0.5, lmax: 1.1 });
+        if (e.phase === 1) for (let i = 0; i < 2; i++) { const a2 = rand(TAU); spawnEnemy('anima', e.x + Math.cos(a2) * 120, e.y + Math.sin(a2) * 120, { hp: 1, dmg: e.dmgMul, wind: 1 }, { spawnT: 0.8 }); }
+      }
+      return;
+    }
+    // tormenta: rayos donde estás (y a veces donde vas a estar)
+    if (e.phase >= 2 && P && !P.dead) {
+      e.boltT -= dt;
+      if (e.boltT <= 0) {
+        e.boltT = rand(3.4, 5.2);
+        const b = addHazard(boltHazard(P.x, P.y, 1.15, 20 * e.dmgMul)); b.boss = e;
+        if (Math.random() < 0.55) { const b2 = addHazard(boltHazard(P.x + P.vx * 0.9, P.y + P.vy * 0.9, 1.4, 20 * e.dmgMul)); b2.boss = e; }
+        Audio.play('teleRed');
+      }
+    }
+    // desesperado: una sola vez, el combo de los mitos
+    if (!e.desp && e.hp / e.maxHp < 0.12 && e.state === 'chase') {
+      e.desp = true; FX.slow(0.3, 0.8); FX.flash('170,30,30', 0.4); Audio.at('roar', e, { f: 40 });
+      beginAttack(e, ES.final);
+    }
+  },
+  // en la tormenta, los ataques robados le quiebran la guardia el doble
+  poiseMul(e) { return e.phase >= 2 && G.player && G.player.state === 'stolen' ? 2.4 : 1; },
   ai(e, dt) {
+    if (e.transT > 0) return;
     const P = P_();
     const d = steer(e, dt, e.cd > 0.3 ? 140 : 70, e.speed, 0.55);
     e.callT -= dt;
     if (e.callT <= 0 && G.enemies.filter((o) => !o.dead && !o.boss).length < 2 + e.phase) {
-      e.callT = 11 - e.phase * 2;
-      for (let i = 0; i < 1 + e.phase; i++) { const an = rand(TAU); spawnEnemy(pick(['anima', 'espanto', 'perro']), e.x + Math.cos(an) * 110, e.y + Math.sin(an) * 110, { hp: 1, dmg: e.dmgMul, wind: 1 }, { spawnT: 0.8 }); }
+      e.callT = 12 - e.phase * 2;
+      const kinds = e.phase === 0 ? ['perro', 'anima'] : e.phase === 1 ? ['anima', 'espanto'] : ['espanto', 'perro'];
+      for (let i = 0; i < 1 + (e.phase > 0 ? 1 : 0); i++) { const an = rand(TAU); spawnEnemy(pick(kinds), e.x + Math.cos(an) * 110, e.y + Math.sin(an) * 110, { hp: 1, dmg: e.dmgMul, wind: 1 }, { spawnT: 0.8 }); }
       Audio.at('scream', e);
     }
     if (e.cd > 0) return;
     const r = Math.random(), ph = e.phase;
-    if (d < 95) beginAttack(e, r < 0.4 ? PS.zarpazo : r < 0.7 ? TU.molinillo : CA.coletazo);
-    else if (d < 260) {
-      const opts = [PS.salto, CA.embestida, MO.remolino, TU.ilusiones];
-      if (ph >= 1) opts.push(MM.raices);
-      beginAttack(e, opts[(Math.random() * opts.length) | 0]);
-    } else beginAttack(e, ph >= 2 ? MO.ola : PS.salto);
+    if (ph === 0) {
+      if (d < 95) beginAttack(e, r < 0.55 ? PS.zarpazo : CA.coletazo);
+      else if (d < 260) beginAttack(e, r < 0.5 ? PS.salto : CA.embestida);
+      else beginAttack(e, PS.salto);
+    } else if (ph === 1) {
+      if (d < 95) beginAttack(e, r < 0.5 ? TU.molinillo : PS.zarpazo);
+      else if (d < 260) beginAttack(e, r < 0.4 ? MO.remolino : r < 0.75 ? TU.ilusiones : ES.alarido);
+      else beginAttack(e, r < 0.6 ? MO.ola : TU.ilusiones);
+    } else {
+      if (d < 95) beginAttack(e, r < 0.5 ? PS.zarpazo : TU.molinillo);
+      else if (d < 260) beginAttack(e, r < 0.35 ? ES.saltoRaices : r < 0.7 ? ES.embRemolino : MM.raices);
+      else beginAttack(e, r < 0.5 ? MO.ola : ES.saltoRaices);
+    }
   },
   draw(e, c, fl) {},
-  drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'gold', 5, 0.45, 3, a); },
+  drawAdd(e, c, a) { if (e.transT > 0.3) return; eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, e.phase >= 2 ? 'red' : 'gold', 5, 0.45, 3, a); },
 };
 
 // ======================= MITOS SECRETOS =======================

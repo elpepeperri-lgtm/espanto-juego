@@ -760,7 +760,7 @@ export class Espanto extends Char {
     else if (a) this.play(a.def.steal ? 'Spell_Simple_Shoot' : a.phase === 'wind' ? 'Sword_Idle' : 'Punch_Cross', { once: true, ts: a.phase === 'wind' ? 0.9 : 2, key: a.def.wind + a.phase });
     else this.locomotion(e, 40, 100, 200, 'Idle_Loop');
     this.mixer.update(dt);
-    const al = e.alpha ? e.alpha() : 1; this.root.visible = al > 0.02;
+    const al = e.alpha ? e.alpha() : 1; this.root.visible = al > 0.02 && !(e.transT > 0.3 && e.transT < 1.9);
   }
 }
 

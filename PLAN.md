@@ -37,7 +37,7 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 - [x] D6. Álbum de espantos: libro con dibujos que se llena con mitos, ataques robados y fusiones.
 - [x] D7. Fiestas del pueblo tras vencer cada mito: voladores, música, comida y algo nuevo desbloqueado.
 - [x] D8. Miradores secretos con vista del valle y tesoro.
-- [ ] D9. Jefe final El Espanto en varias fases usando los ataques robados.
+- [x] D9. Jefe final El Espanto en varias fases usando los ataques robados.
 - [ ] D10. Ritmo: nunca más de 2 minutos sin que pase algo; viajes rápidos (mula o fogatas) si hay caminatas vacías. Publicar bloque D.
 
 ## Al final
