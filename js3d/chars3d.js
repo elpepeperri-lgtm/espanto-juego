@@ -388,7 +388,7 @@ export class Campesino extends Char {
     const target = on ? 15 * p.lanternFlick * (G.daylight && !G.inCave ? 0 : 1) * (G.crystalLantern ? 1.35 : 1) * (G.state === 'title' ? 0.3 : 1) : 0;
     this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
-    this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0;
+    this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0 && R3.lanternShadow !== false;
     this.lantern.userData.glass.emissiveIntensity = on ? 2.2 : 0.05;
     this.lantern.userData.halo.visible = on && (!G.daylight || G.inCave);
   }

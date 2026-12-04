@@ -10,7 +10,8 @@ import { S, R3 } from './scene3d.js';
 import { detailTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm, woolTexture } from './tex.js';
 
 const CH = 32; // metros por trozo
-const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower0', 'flower1', 'flower2', 'flower3', 'flower4', 'puddle', 'roots', 'fern', 'heliL', 'heliF', 'litter', 'mist']);
+const FLOWER_COLS = [0xf4f0e8, 0xffd23a, 0xc070e0, 0xe8462e, 0x5a86e8];
+const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower', 'puddle', 'roots', 'fern', 'heliL', 'heliF', 'litter', 'mist']);
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), MT = new THREE.Matrix4(), CO = new THREE.Color();
 let W = null, root = null, mats = null, geos = null;
 const chunks = new Map();
@@ -141,7 +142,7 @@ function leafFan(R, n, w, l, arch, tilt, y0 = 0) {
 }
 function grassClump(R) {
   const pos = [], col = [], nor = [], idx = [];
-  const NB = 11, SEGS = 3;
+  const NB = 8, SEGS = 2;
   for (let b = 0; b < NB; b++) {
     const a = R() * 6.28, r = Math.sqrt(R()) * 0.22, h = 0.28 + R() * 0.45, w = 0.022 + R() * 0.018, lean = 0.1 + R() * 0.25, fa = a + (R() - 0.5) * 1.2;
     const bx = Math.cos(a) * r, bz = Math.sin(a) * r, dx = Math.cos(fa), dz = Math.sin(fa), px = -dz, pz = dx;
@@ -307,7 +308,7 @@ function buildMats() {
   clumpM.customProgramCacheKey = () => 'clump';
   mats = {
     clump: clumpM,
-    flowers: [fm('#f4f0e8'), fm('#ffd23a'), fm('#c070e0'), fm('#e8462e'), fm('#5a86e8')],
+    flowers: [fm('#ffffff')],
     platano: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#3a6a24'); gr.addColorStop(0.5, '#5a9a3a'); gr.addColorStop(1, '#3a6a24'); x.fillStyle = gr; x.beginPath(); x.moveTo(32, 0); x.quadraticCurveTo(66, 128, 34, 256); x.lineTo(30, 256); x.quadraticCurveTo(-2, 128, 32, 0); x.fill(); x.strokeStyle = '#c8d890'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 0); x.lineTo(32, 256); x.stroke(); for (let i = 10; i < 250; i += 9) { x.strokeStyle = 'rgba(30,60,20,0.5)'; x.beginPath(); x.moveTo(32, i); x.lineTo(i % 2 ? 4 : 60, i + 10); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return windMat(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }), 0.12); })(),
     stemG: fadeMat(new THREE.MeshStandardMaterial({ color: 0x6a7a3a, roughness: 0.8 }), 1.0),
     barkLight: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xe8e0d0, roughness: 0.9 }), 1.0),
@@ -427,7 +428,7 @@ function buildChunk(cx, cy) {
     const s = o.s || 1;
     const mk = (sx, sy, sz, ry = o.rot || 0, yo = 0) => { V.set(xm, h + yo, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), ry); SC.set(sx, sy, sz); return new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()); };
     if (o.type === 'arbol') {
-      const th = (3 + o.v * 2.2) * (0.75 + 0.3 * s), kv = (o.v * 3) | 0;
+      const th = (3 + o.v * 2.2) * (0.75 + 0.3 * s), kv = o.v < 0.6 ? 0 : 2;
       push('trunk' + kv, mk(s, th, s)); push('roots', mk(s, s, s, o.rot, -0.05)); push('canopy' + kv, mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th + 0.3));
       if (R() < 0.35) push('vines', mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th - 0.2));
     }
@@ -441,10 +442,10 @@ function buildChunk(cx, cy) {
     else if (o.type === 'cafe') push('cafe', mk(s, s, s, o.rot, 0.55));
     else if (o.type === 'guadua') push('guadua', mk(1, 0.9 + o.v * 0.3, 1));
     else if (o.type === 'frailejon') { push('ft', mk(s, s * (0.8 + o.v * 0.8), s)); push('roseta', mk(s, s * (0.8 + o.v * 0.8), s)); }
-    else if (o.type === 'roca') { const z = o.sz || (o.r / M) * 1.1; push('rock' + ((o.v * 5) | 0), mk(z, z, z, o.rot, -0.05)); }
+    else if (o.type === 'roca') { const z = o.sz || (o.r / M) * 1.1; push('rock' + ((o.v * 3) | 0), mk(z, z, z, o.rot, -0.05)); }
   }
   // pasto
-  const gq = (R3.quality ?? 1) > 0 ? 1500 : 700;
+  const gq = (R3.quality ?? 1) > 0 ? 1100 : 450;
   for (let i = 0; i < gq; i++) {
     const xm = x0 + R() * CH, ym = y0 + R() * CH;
     if (xm >= 360 || ym >= 260) continue;
@@ -468,7 +469,7 @@ function buildChunk(cx, cy) {
     if (!near && R() < 0.6) continue;
     const z = 0.06 + R() * 0.14;
     V.set(xm, W.height(xm * M, ym * M) - 0.02, ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(z, z * 0.7, z);
-    push('rock' + ((R() * 5) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+    push('rock' + ((R() * 3) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
   }
   for (let i = 0; i < 30; i++) {
     const xm = x0 + R() * CH, ym = y0 + R() * CH;
@@ -489,7 +490,7 @@ function buildChunk(cx, cy) {
     if (fbm2(xm / 9, ym / 9, 2, 77) < 0.5) continue;
     const s = 0.5 + R() * 0.5;
     V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s, s);
-    push('flower' + ((fbm2(xm / 6, ym / 6, 1, 55) * 5) | 0) % 5, new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+    push('flower', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); (lists.flowerC || (lists.flowerC = [])).push(((fbm2(xm / 6, ym / 6, 1, 55) * 5) | 0) % 5);
   }
   // orillas de río y quebrada: piedras redondeadas y plantas pegadas al agua
   for (let i = 0; i < 160; i++) {
@@ -498,7 +499,7 @@ function buildChunk(cx, cy) {
     const wd3 = W.water(xm, ym), bank = Math.min(wd3.dq - wd3.hq, wd3.dr - wd3.hr);
     if (bank < -0.4 || bank > 2.2 || Math.hypot(xm - BRIDGE.x, ym - BRIDGE.y) < 8) continue;
     const hg = W.height(xm * M, ym * M), q = R();
-    if (q < 0.5) { const z = 0.18 + R() * 0.45 * (bank < 0.8 ? 1.3 : 1); V.set(xm, hg - z * 0.25, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(z * 1.2, z * 0.7, z); push('rock' + ((R() * 5) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
+    if (q < 0.5) { const z = 0.18 + R() * 0.45 * (bank < 0.8 ? 1.3 : 1); V.set(xm, hg - z * 0.25, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(z * 1.2, z * 0.7, z); push('rock' + ((R() * 3) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
     else if (q < 0.78) { const s6 = 0.7 + R() * 0.5; V.set(xm, hg, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(s6, s6, s6); push('fern', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
     else if (bank > 0.6) { const k = 0.35 + R() * 0.15; V.set(xm, hg - 0.1, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), R() * 6.28); SC.set(k, k * 1.1, k); push('platS', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); push('platL', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone())); }
   }
@@ -557,12 +558,12 @@ function buildChunk(cx, cy) {
     puddle: [geos.puddle, mats.puddle, false],
     ceibaT: [geos.ceibaT, mats.trunk, true], ceibaC: [geos.ceibaC, mats.canopy, false], platS: [geos.pS, mats.stemG, true], platL: [geos.platL, mats.platano, false],
     yarT: [geos.yT, mats.barkLight, true], yarC: [geos.yarC, mats.canopy, false], pcT: [geos.pcT, mats.barkLight, true],
-    flower0: [geos.flower, mats.flowers[0], false], flower1: [geos.flower, mats.flowers[1], false], flower2: [geos.flower, mats.flowers[2], false],
-    guadua: [geos.guadua, mats.guadua, true], ft: [geos.ft, mats.frailT, true], roseta: [geos.roseta, mats.frail, false], grass: [geos.clump, mats.clump, false], flower3: [geos.flower, mats.flowers[3], false], flower4: [geos.flower, mats.flowers[4], false],
+    flower: [geos.flower, mats.flowers[0], false],
+    guadua: [geos.guadua, mats.guadua, true], ft: [geos.ft, mats.frailT, true], roseta: [geos.roseta, mats.frail, false], grass: [geos.clump, mats.clump, false],
   };
-  for (let i = 0; i < 5; i++) defs['rock' + i] = [geos.rocks[i], mats.rock, true];
+  for (let i = 0; i < 3; i++) defs['rock' + i] = [geos.rocks[i], mats.rock, true];
   for (const k in lists) {
-    if (k === 'grassDry') continue;
+    if (k === 'grassDry' || k === 'flowerC') continue;
     const [geo2, mat, cast] = defs[k];
     const im = new THREE.InstancedMesh(geo2, mat, lists[k].length);
     lists[k].forEach((m, i) => im.setMatrixAt(i, m));
@@ -572,6 +573,7 @@ function buildChunk(cx, cy) {
     }
     if (k === 'grassDry') continue;
     if (k === 'grass' && lists.grassDry) lists[k].forEach((m, i) => { if (lists.grassDry[i]) CO.setRGB(1.5, 1.15, 0.55); else { const r2 = R(); CO.setRGB(0.8 + r2 * 0.45, 0.9 + r2 * 0.3, 0.7 + R() * 0.3); } im.setColorAt(i, CO); });
+    if (k === 'flower') lists[k].forEach((m, i) => { CO.set(FLOWER_COLS[lists.flowerC[i]]); im.setColorAt(i, CO); });
     if (k === 'yarC') lists[k].forEach((m, i) => { CO.setRGB(0.75, 0.85, 0.72); im.setColorAt(i, CO); });
     if (k === 'ceibaC') lists[k].forEach((m, i) => { const r = 0.8 + R() * 0.3; CO.setRGB(0.45 * r, 0.7 * r, 0.35 * r); im.setColorAt(i, CO); });
     if (k.startsWith('canopy')) lists[k].forEach((m, i) => { const r = 0.75 + R() * 0.5; CO.setRGB(0.5 * r, 0.72 * r, 0.4 * r); im.setColorAt(i, CO); });

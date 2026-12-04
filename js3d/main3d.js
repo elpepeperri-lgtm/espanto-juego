@@ -155,14 +155,21 @@ function frame(now) {
   fpsAcc += rdt; fpsN++;
   if (fpsAcc > 0.5) {
     G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-    if (G.fps < 52 && G.state === 'play') {
+    if (G.fps < 52 && G.state === 'play' && !G.fixedQ) {
       if (++slow >= 4) {
         slow = 0;
-        // primero se bajan sombras y resolución, nunca los personajes
-        if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
-        else if (Post.aoOn) { Post.aoOn = false; }
-        else if (Post.on && dprCap <= 1.25) { Post.on = false; }
-        else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
+        // calidad automática por niveles: primero sombras y resolución, después oclusión y detalle; nunca los personajes
+        G.qLevel = (G.qLevel || 0) + 1;
+        const L = G.qLevel;
+        if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
+        else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
+        else if (L === 3) R3.renderer.shadowMap.enabled = false;               // sin sombras
+        else if (L === 4 && dprCap > 1.25) { dprCap = 1.25; resize(); }
+        else if (L === 5) Post.aoOn = false;                                   // sin oclusión
+        else if (L === 6) R3.quality = 0;                                      // menos pasto y sotobosque en lo que se construya
+        else if (L === 7 && dprCap > 1) { dprCap = 1; resize(); }
+        else if (L === 8) Post.on = false;
+        else if (L > 8) G.qLevel = 8;
       }
     } else slow = 0;
   }
