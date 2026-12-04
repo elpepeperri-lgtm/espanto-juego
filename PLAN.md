@@ -10,7 +10,7 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 - [x] C5. Río: agua oscura y transparente, corriente visible, espuma solo en piedras y orillas, orillas con piedras y plantas.
 - [x] C6. Cielo: cordillera a lo lejos, nubes con volumen, perspectiva atmosférica; luna y estrellas; con lluvia las nubes tapan la luna.
 - [x] C7. Plaza: ceiba o fuente central, bancos, puestos, gente que se mueve por la plaza según la hora.
-- [ ] C8. Pantalla de inicio: campesino sin quemarse y relámpagos que iluminan la escena de vez en cuando.
+- [x] C8. Pantalla de inicio: campesino sin quemarse y relámpagos que iluminan la escena de vez en cuando.
 - [ ] C9. Rendimiento: medir; instancing, LOD, culling; calidad automática baja primero sombras y resolución, nunca personajes. Publicar bloque C (git push).
 
 ## Bloque D: sorpresas (sin texto)

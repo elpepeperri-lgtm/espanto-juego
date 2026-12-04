@@ -191,7 +191,7 @@ function frame(now) {
   render(simDt, rdt);
 }
 
-let lastP = null, houseLit = false, vig = null;
+let lastP = null, houseLit = false, vig = null, titleBolt = 3.5;
 const CAVE_FOG = new (R3.hemi.color.constructor)(0x05060a);
 function makeVignette(w, h) {
   const c = document.createElement('canvas'); c.width = Math.max(2, w >> 1); c.height = Math.max(2, h >> 1);
@@ -206,6 +206,11 @@ function render(simDt, rdt) {
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
   titleEyes(rdt);
+  // pantalla de inicio: de vez en cuando un relámpago ilumina el pueblo (y deja ver siluetas en el monte)
+  if (G.state === 'title' && G.player) {
+    titleBolt -= rdt;
+    if (titleBolt <= 0) { titleBolt = 7 + Math.random() * 8; strike(-CAM.yaw - Math.PI / 2 + (Math.random() - 0.5) * 0.9); Audio.play('thunder', { delay: 0.5 + Math.random() * 0.6 }); }
+  } else titleBolt = 3.5;
   if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); updateWalkers(simDt); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
