@@ -106,6 +106,13 @@
   - **Luz de borde en los personajes:** azul luna de noche, dorada al atardecer y suave de día; los separa del fondo.
   - **Suelo con relieve:** textura de relieve más fuerte y fina, y huecos más oscuros y lomas más claras según la forma del terreno.
   - Captura 30.
+- 2026-12-04 · **Arreglos de lo que se veía mal** (probado en el navegador):
+  - **La quebrada** era invisible en los tramos que corren al este. El agua ya se ve desde cualquier ángulo.
+  - **Ver lejos:** la cámara llega a 250 m y el cielo es más grande. Los trozos llegan a 3 de distancia (los lejanos solo con terreno) y debajo hay un paisaje de todo el mapa en baja resolución, así que nunca se ve el vacío. De día hay menos niebla.
+  - **El personaje ya no queda tapado:** las hojas que se meten entre la cámara y el campesino se disuelven. Antes el efecto estaba pensado para la cámara de arriba.
+  - **La cámara no se mete en las casas:** su choque es más grande y revisa todo el rayo.
+  - Luz de borde más suave (las piernas se veían blancas) y la cámara un poco más baja para que se vea el cielo.
+  - Capturas 31–32.
 - 2026-12-04 · **.ipa para iPhone:** `.github/workflows/ipa.yml` arma la app en un Mac de GitHub, con Capacitor 6, horizontal, pantalla completa y vibración nativa. Comprueba que el juego va adentro y lo publica en Releases (`ipa-3`, 4 MB). Para instalarla, ver `INSTALAR-IPHONE.md`. Aún no se ha probado en un iPhone de verdad.
 
 ## Pendiente (en este orden)

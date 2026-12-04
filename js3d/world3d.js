@@ -116,10 +116,12 @@ function addCanopyFade(m, amp = 0.12) {
     addWind(sh, amp, true);
     sh.uniforms.uP = R3.uP;
     sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWp = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uP; varying vec3 vWp;\n' + sh.fragmentShader.replace('void main() {', `void main() {
-      vec2 d = vWp.xz - (uP.xz + vec2(0.0, 1.6));
-      float k = length(d * vec2(1.0, 0.75));
-      if (vWp.y > uP.y + 1.4 && k < 4.2) { float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (dither > (k - 2.2) / 2.0) discard; }`);
+    sh.uniforms.uCam = R3.uCam;
+    sh.fragmentShader = 'uniform vec3 uP, uCam; varying vec3 vWp;\n' + sh.fragmentShader.replace('void main() {', `void main() {
+      // hojas entre la cámara y el campesino: se disuelven para que siempre se le vea
+      vec3 seg = uP - uCam; float tt = clamp(dot(vWp - uCam, seg) / max(dot(seg, seg), 0.001), 0.0, 1.0);
+      float dd = length(vWp - (uCam + seg * tt));
+      if (tt < 0.97 && dd < 2.6) { float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (dither > (dd - 1.0) / 1.6) discard; }`);
   };
 }
 function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return m; }
@@ -127,6 +129,7 @@ function buildMats() {
   const dt = detailTextures(), bark = barkTextures(), leaf = leafTexture();
   dt.map.repeat.set(1 / 3, 1 / 3); dt.normal.repeat.set(1 / 3, 1 / 3); dt.map.anisotropy = dt.normal.anisotropy = 8;
   R3.uP = { value: new THREE.Vector3() };
+  R3.uCam = { value: new THREE.Vector3() };
   R3.uTime = R3.uTime || { value: 0 };
   const atlas = leafAtlas();
   // la luz atraviesa un poco las hojas (si no, las copas se ven negras desde abajo)
@@ -219,7 +222,7 @@ function buildChunk(cx, cy) {
   g.add(mesh);
   // objetos de este trozo
   const lists = {};
-  const detail = new THREE.Group();
+  const detail = new THREE.Group(), mid = new THREE.Group();
   const push = (k, m) => { (lists[k] || (lists[k] = [])).push(m); };
   const R = rngf(cx * 977 + cy * 131);
   for (const o of W.objs) {
@@ -291,10 +294,32 @@ function buildChunk(cx, cy) {
     im.castShadow = cast; im.receiveShadow = true;
     im.computeBoundingSphere();
     // detalle (pasto, matas, rocas pequeñas) solo en los trozos cercanos
-    if (DETAIL.has(k) || k.startsWith('rock')) detail.add(im); else g.add(im);
+    if (DETAIL.has(k) || k.startsWith('rock')) detail.add(im); else mid.add(im);
   }
-  g.add(detail); g.userData.detail = detail;
+  g.add(detail, mid); g.userData.detail = detail; g.userData.mid = mid;
   return g;
+}
+
+// ---------- paisaje lejano: todo el mapa en baja resolución, debajo de los trozos cercanos ----------
+function buildFar() {
+  const st = 4, nx = Math.floor(360 / st) + 1, ny = Math.floor(260 / st) + 1;
+  const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const xm = Math.min(360, i * st), ym = Math.min(260, j * st), h = W.hgrid[ym * 361 + xm];
+    const k = j * nx + i;
+    pos[k * 3] = xm; pos[k * 3 + 1] = h - 0.35; pos[k * 3 + 2] = ym;
+    const c = groundColor(Math.min(359, xm), Math.min(259, ym), h, 0, W.wdepth[Math.min(259, ym) * 360 + Math.min(359, xm)]);
+    // lejos se ve más verde oscuro (copas de árboles)
+    const z = W.zoneAt(xm * M, ym * M), forest = z === 'monte' || z === 'niebla' || z === 'cafetal' || z === 'orilla';
+    col[k * 3] = forest ? c[0] * 0.55 : c[0]; col[k * 3 + 1] = forest ? c[1] * 0.85 : c[1]; col[k * 3 + 2] = forest ? c[2] * 0.55 : c[2];
+  }
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c2 = a + nx, d = c2 + 1; idx.push(a, c2, b, b, c2, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  m.receiveShadow = false; m.renderOrder = -1;
+  root.add(m);
 }
 
 // ---------- pueblo, puente, fogón ----------
@@ -414,6 +439,8 @@ function ribbon(points, halfFn, yOff) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
+  // normales siempre hacia arriba (el trazado gira y no importa hacia dónde miren las caras)
+  const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
   return g;
 }
 function densify(P, step = 2 * M) {
@@ -423,7 +450,7 @@ function densify(P, step = 2 * M) {
 }
 function buildWater() {
   const wn = waterNormal();
-  const mk = () => new THREE.MeshStandardMaterial({ color: 0x0c1f2a, roughness: 0.12, metalness: 0.35, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9 });
+  const mk = () => new THREE.MeshStandardMaterial({ color: 0x0c1f2a, roughness: 0.12, metalness: 0.35, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9, side: THREE.DoubleSide });
   const qm = mk(), rm = mk();
   const q = new THREE.Mesh(ribbon(densify(W.quebrada), (at) => (at < 120 ? 4 : at < 230 ? 5 : 8), 0.55), qm);
   const r = new THREE.Mesh(ribbon(densify(W.rio), () => 13, 0.9), rm);
@@ -471,6 +498,7 @@ export function initWorld3d(world) {
   if (!geos) buildGeos();
   if (!mats) buildMats();
   buildPueblo(); buildWater(); buildAmbient();
+  buildFar();
   Sky.init(root);
   R3.world = world;
   // obstáculos para la cámara (troncos, casas, rocas grandes)
@@ -478,15 +506,18 @@ export function initWorld3d(world) {
   const near = [];
   R3.env = { blockers: [], trees: [], near(ax, az, bx, bz) {
     near.length = 0;
-    W.near(((ax + bx) / 2) * M, ((az + bz) / 2) * M, (o) => { if (o.r) { const h = W.height(o.x, o.y); near.push({ x: o.x / M, z: o.y / M, r: o.r / M + 0.1, y0: h - 1, y1: h + (tall[o.type] || 2) }); } });
+    const seen = new Set();
+    const add = (o) => { if (seen.has(o)) return; seen.add(o); if (o.r) { const h = W.height(o.x, o.y); near.push({ x: o.x / M, z: o.y / M, r: o.type === 'casa' ? 3.9 : o.type === 'iglesia' ? 6.8 : o.r / M + 0.1, y0: h - 1, y1: h + (tall[o.type] || 2) }); } };
+    // a lo largo del rayo (cámara lejos del jugador) y no solo en el medio
+    W.near(ax * M, az * M, add); W.near(bx * M, bz * M, add);
     return near;
   } };
 }
 
 // ---------- cielo de día y noche ----------
 const SKY = {
-  day: { bg: 0x6f8fae, top: 0x2f62a8, fog: 0xa9c2d6, low: 0x6a7a6a, cloud: 0xf4f6fa, hemiS: 0xcfe2ff, hemiG: 0x5a4a32, hemi: 1.15, sun: 3.2, sunC: 0xfff0d8, dens: 0.011 },
-  dusk: { bg: 0x3a2a3a, top: 0x232a58, fog: 0xd8865a, low: 0x3a2a2a, cloud: 0xe8a07a, hemiS: 0xa07890, hemiG: 0x2a2018, hemi: 0.9, sun: 1.6, sunC: 0xffa060, dens: 0.016 },
+  day: { bg: 0x6f8fae, top: 0x2f62a8, fog: 0xa9c2d6, low: 0x6a7a6a, cloud: 0xf4f6fa, hemiS: 0xcfe2ff, hemiG: 0x5a4a32, hemi: 1.15, sun: 3.2, sunC: 0xfff0d8, dens: 0.0065 },
+  dusk: { bg: 0x3a2a3a, top: 0x232a58, fog: 0xd8865a, low: 0x3a2a2a, cloud: 0xe8a07a, hemiS: 0xa07890, hemiG: 0x2a2018, hemi: 0.9, sun: 1.6, sunC: 0xffa060, dens: 0.011 },
   night: { bg: 0x05080e, top: 0x01030a, fog: 0x0a1222, low: 0x05070c, cloud: 0x1a2236, hemiS: 0x2a3a60, hemiG: 0x0b0a08, hemi: 1.5, sun: 0.9, sunC: 0x8aa0ff, dens: 0.03 },
 };
 const CA = new THREE.Color(), CB = new THREE.Color();
@@ -515,15 +546,16 @@ export function updateWorld3d(dt) {
   // trozos activos alrededor de la cámara
   const cx = Math.floor(G.cam.x / M / CH), cy = Math.floor(G.cam.y / M / CH);
   const need = new Set();
-  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
     const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x * CH >= 360 || y * CH >= 260) continue;
     const k = x + ',' + y; need.add(k);
   }
   let built = 0;
   for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; }
-  for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number); c.userData.detail.visible = Math.abs(x - cx) <= 1 && Math.abs(y - cy) <= 1; }
+  for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number), dd = Math.max(Math.abs(x - cx), Math.abs(y - cy)); c.userData.detail.visible = dd <= 1; c.userData.mid.visible = dd <= 2; }
   for (const [k, c] of chunks) if (!need.has(k)) { root.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== geos.grass && o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); chunks.delete(k); }
-  if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y), P.y / M);
+  if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y) + 1.3, P.y / M);
+  R3.uCam.value.copy(R3.camera.position);
   // cielo según la hora (G.clock: 0 amanecer, 0.57 anochecer)
   const c = G.clock ?? 0.8;
   let a, b, t;

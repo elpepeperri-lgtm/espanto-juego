@@ -21,7 +21,7 @@ export function initRenderer(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05080e);
   scene.fog = new THREE.FogExp2(0x070b13, 0.034);
-  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.2, 90);
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.2, 260);
   const hemi = new THREE.HemisphereLight(0x2a3a60, 0x0b0a08, 1.5);
   scene.add(hemi); R3.hemi = hemi;
   const moon = new THREE.DirectionalLight(0x8aa0ff, 0.9);

@@ -195,7 +195,7 @@ function render(simDt, rdt) {
   cu.uExp.value += ((G.isNight ? 1.45 : 1.0) - cu.uExp.value) * Math.min(1, rdt * 2);
   cu.uBloom.value = G.isNight || G.inCave ? 0.65 : 0.5;
   // borde: azul luna de noche, dorado al atardecer, suave de día
-  if (G.isNight || G.inCave) RIM.value.set(0.45, 0.6, 1.0, 0.55); else if (dusk) RIM.value.set(1.0, 0.65, 0.35, 0.5); else RIM.value.set(1.0, 0.95, 0.85, 0.22);
+  if (G.isNight || G.inCave) RIM.value.set(0.45, 0.6, 1.0, 0.35); else if (dusk) RIM.value.set(1.0, 0.65, 0.35, 0.25); else RIM.value.set(1.0, 0.95, 0.85, 0.12);
   Post.render(R3.scene, R3.camera, rdt);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);

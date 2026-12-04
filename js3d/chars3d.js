@@ -67,7 +67,7 @@ function clothedMaterial(src, pal) {
           diffuseColor.rgb = mix(diffuseColor.rgb, uShirt * (0.5 + n*0.6), bp.y < uY[3] ? 1.0 : 0.6);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);\n{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition) * -1.0), 0.0, 1.0), 3.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a; }');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);\n{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition) * -1.0), 0.0, 1.0), 5.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a; }');
   };
   return m;
 }

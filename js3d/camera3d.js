@@ -8,7 +8,7 @@ import { S, R3 } from './scene3d.js';
 
 const PITCH_MIN = 0.06, PITCH_MAX = 1.2;
 export const CAM = {
-  yaw: 0, pitch: 0.36, tyaw: 0, tpitch: 0.36,
+  yaw: 0, pitch: 0.26, tyaw: 0, tpitch: 0.26,
   dist: 5.4, cur: 5.4, kick: 0, idle: 9, lock: null, lockT: 0,
   pv: new THREE.Vector3(), look: new THREE.Vector3(), ready: false,
   sens: 3, // 1..5 (ajustes)
@@ -50,7 +50,7 @@ function hitDist(ax, ay, az, bx, by, bz) {
     // segmento contra cilindro vertical (en planta), luego se mira la altura
     const fx = ax - cx, fz = az - cz;
     const b = fx * dx + fz * dz, c = fx * fx + fz * fz - r * r;
-    if (c < 0) { best = Math.min(best, 0.05); return; }
+    if (c < 0) return; // si el jugador está dentro del círculo (junto a una casa) no cuenta
     const disc = b * b - L2 * c; if (disc < 0) return;
     const t = (-b - Math.sqrt(disc)) / L2;
     if (t < 0 || t > best) return;
@@ -83,7 +83,7 @@ export function updateCamera3p(dt) {
   const L = CAM.lock;
   if (L && (L.dead || !G.enemies.includes(L) || Math.hypot(L.x - P.x, L.y - P.y) * S > 26)) CAM.lock = null;
   // al empezar, la cámara arranca detrás del campesino
-  if (G.state === 'play' && CAM.lastState === 'title') { CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.36; }
+  if (G.state === 'play' && CAM.lastState === 'title') { CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.26; }
   CAM.lastState = G.state;
   // final: la cámara gira alrededor de la fiesta
   if (G.endT > 0.8 && G.endT < 15) { CAM.tyaw += dt * 0.22; CAM.tpitch = 0.28; CAM.idle = 0; }

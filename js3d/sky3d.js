@@ -60,7 +60,7 @@ export const Sky = {
       uNight: { value: 0 }, uT: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 }, uFull: { value: 0 }, uMoonA: { value: 1 },
     };
     const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS, side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false });
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), mat);
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 16), mat);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
     parent.add(this.mesh);
     this.u = u; R3.sky = this;
