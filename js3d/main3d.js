@@ -24,6 +24,7 @@ import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
 import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP } from './chars3d.js';
+import { updateCuento3d } from './explore3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
@@ -135,7 +136,7 @@ function syncChars(dt) {
   if (G.player && G.state !== 'title') alive.add(G.player);
   else if (G.player) alive.add(G.player);
   for (const e of G.enemies) alive.add(e);
-  if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
+  if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) if (!n.hidden) alive.add(n);
   if (VEREDA && G.walkers && G.state !== 'title') for (const n of G.walkers) if (!n.hidden) alive.add(n);
   if (VEREDA && G.mule && G.state !== 'title') alive.add(G.mule);
   if (VEREDA && G.goat && G.state !== 'title') alive.add(G.goat);
@@ -269,10 +270,11 @@ function render(simDt, rdt) {
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
   // inicio: franjas de cine y botón para saltarlo
-  const IN = G.intro;
+  const IN = G.intro || G.cuento;
   if (IN && IN.bars > 0.01) { const bh = G.H * 0.11 * IN.bars; hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, bh); hx.fillRect(0, G.H - bh, G.W, bh); }
-  const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo || !!(IN && IN.shot);
+  const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo || !!(G.intro && G.intro.shot) || !!G.cuento;
   if (IN && IN.phase !== 'guarida' && G.state === 'play') drawSkip(hx, IN);
+  if (VEREDA) updateCuento3d();
   if (!cine && G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
   if (!cine && R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);

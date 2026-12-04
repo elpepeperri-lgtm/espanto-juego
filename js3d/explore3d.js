@@ -8,6 +8,7 @@ import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
 import { Hen } from './animals3d.js';
+import { CUENTO_POS, Cuento } from '../js/cuento.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -601,4 +602,32 @@ function introWalkers(dt, I, P0, D) {
       const sp = 190; w.anim = null; w.vx = dx / d * sp; w.vy = dy / d * sp; w.x += w.vx * dt; w.y += w.vy * dt; w.face = Math.atan2(dy, dx);
     }
   });
+}
+
+// sábana de la abuela: dos cañas, la tela iluminada por la candela y el banquito donde se sienta (solo de noche)
+let cuento3d = null;
+export function updateCuento3d() {
+  const W = G.world; if (!W || !G.run) { if (cuento3d) cuento3d.g.visible = false; return; }
+  const on = G.isNight && !G.intro && G.state !== 'title';
+  if (!cuento3d) {
+    if (!on) return;
+    const Sc = CUENTO_POS.screen, A = CUENTO_POS.abuela, h = W.height(Sc.x, Sc.y), g = new THREE.Group();
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 358;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.4, 8, 4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    // la tela se comba un poquito
+    const p = cloth.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / 2 + 0.5) * Math.PI) * 0.04);
+    cloth.position.set(Sc.x / M, h + 1.08, Sc.y / M); g.add(cloth);
+    const cane = new THREE.MeshStandardMaterial({ color: 0x8a7a4a, roughness: 0.8 });
+    for (const dx of [-1.05, 1.05]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 2.0, 6), cane); c.position.set(Sc.x / M + dx, h + 1.0, Sc.y / M); c.castShadow = true; g.add(c); }
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.2, 5), cane); top.rotation.z = Math.PI / 2; top.position.set(Sc.x / M, h + 1.8, Sc.y / M); g.add(top);
+    const ha = W.height(A.x, A.y), stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.36), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 }));
+    stool.position.set(A.x / M - Math.cos(2.0) * 0.12, ha + 0.2, A.y / M - Math.sin(2.0) * 0.12); stool.rotation.y = Math.PI / 2 - 2.0; stool.castShadow = stool.receiveShadow = true; g.add(stool);
+    R3.scene.add(g);
+    cuento3d = { g, cv, x: cv.getContext('2d'), tex, n: 0 };
+  }
+  cuento3d.g.visible = on; if (!on) return;
+  // se redibuja seguido solo durante el cuento; si no, de vez en cuando (la candela titila)
+  const P = G.player, near = P && Math.hypot(P.x - CUENTO_POS.screen.x, P.y - CUENTO_POS.screen.y) < 30 * M;
+  if (G.cuento || (near && (cuento3d.n++ % 6 === 0))) { Cuento.draw(cuento3d.x, 512, 358, G.cuento); cuento3d.tex.needsUpdate = true; }
 }

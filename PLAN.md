@@ -30,7 +30,7 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 ## Bloque D: sorpresas (sin texto)
 - [x] D0. En REPORTE_MAÑANA.md: estado de las sorpresas pedidas antes (apagar el farol, ondas de sonido, tormenta con rayos, lanzar el farol, fusión de ataques, entorno como arma, mitos que se pelean, persecución al amanecer, noches especiales, mula, mitos secretos, clima).
 - [x] D1. Inicio inolvidable: fiesta al atardecer (música, voladores, gente bailando) → cae la noche, se apagan los faroles, grito, la Patasola se lleva a un niño → persecución por el bosque con cámara de cine. Enganchado en 3 minutos.
-- [ ] D2. Abuela junto al fogón: sombras chinescas animadas en la pared con la pista del siguiente mito.
+- [x] D2. Abuela junto al fogón: sombras chinescas animadas en la pared con la pista del siguiente mito.
 - [ ] D3. Tejo en la tienda: minijuego con mechas que explotan; recompensas.
 - [ ] D4. Sustos bien medidos: farol que parpadea, sombras entre árboles, huellas que aparecen, silbido que se acerca (raros, no constantes).
 - [ ] D5. Música que reacciona: tiple tranquilo de día (bambuco/pasillo sintetizado), tambores tensos con un mito cerca.

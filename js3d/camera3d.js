@@ -5,6 +5,7 @@ import { Input } from '../js/input.js';
 import { FX } from '../js/fx.js';
 import { angDiff, clamp } from '../js/util.js';
 import { S, R3 } from './scene3d.js';
+import { CUENTO_POS } from '../js/cuento.js';
 
 const PITCH_MIN = 0.06, PITCH_MAX = 1.2;
 export const CAM = {
@@ -76,6 +77,8 @@ export function updateCamera3p(dt) {
   // inicio de cine: tomas fijas mientras el jugador no se mueve
   const IN = G.intro;
   if (IN && IN.shot) { cineShot(c, IN, dt); G.camYaw = CAM.yaw; return; }
+  if (G.cuento) { cuentoShot(c, dt); G.camYaw = CAM.yaw; return; }
+  if (CAM.lastShot === 'cuento') { CAM.lastShot = null; CAM.ready = false; }
   if (CAM.lastShot) { CAM.lastShot = null; const pt = IN && IN.pat; if (pt) CAM.tyaw = CAM.yaw = yawFor(pt.x - P.x, pt.y - P.y); else CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.26; CAM.ready = false; }
   // giro con el dedo (multitouch: no frena el joystick ni los botones)
   const k = 0.0016 + CAM.sens * 0.0011;
@@ -204,5 +207,14 @@ function cineShot(c, I, dt) {
   }
   if (CAM.lastShot !== I.shot) { CAM.lastShot = I.shot; c.position.copy(_cp); CAM.cl = _cl.clone(); }
   else { const k = 1 - Math.exp(-dt * 2.5); c.position.lerp(_cp, k); CAM.cl.lerp(_cl, k); }
+  c.lookAt(CAM.cl);
+}
+
+// la abuela cuenta: la cámara mira la sábana desde donde está la gente (el campesino a la izquierda, la abuela a la derecha)
+function cuentoShot(c, dt) {
+  const S2 = 1 / 40, A = CUENTO_POS.cam, B = CUENTO_POS.screen, h = gh(B.x, B.y);
+  _cp.set(A.x * S2, h + 1.3, A.y * S2); _cl.set(B.x * S2 + 0.15, h + 1.0, B.y * S2);
+  if (CAM.lastShot !== 'cuento') { CAM.lastShot = 'cuento'; c.position.copy(_cp); CAM.cl = _cl.clone(); }
+  else { const k = 1 - Math.exp(-dt * 2); c.position.lerp(_cp, k); CAM.cl.lerp(_cl, k); }
   c.lookAt(CAM.cl);
 }

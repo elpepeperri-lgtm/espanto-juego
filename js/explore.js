@@ -11,6 +11,7 @@ import { Vereda, M, ZONES, BRIDGE } from './vereda.js';
 import { Fire } from './fire.js';
 import { Nights } from './nights.js';
 import { Intro, introDone } from './intro.js';
+import { Cuento, CUENTO_POS } from './cuento.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -283,6 +284,8 @@ export const Explore = {
       mk({ id: 'abuelo', dress: 'abuelo', x: SPOTS.banco.x, y: SPOTS.banco.y, face: SPOTS.banco.face, anim: 'Sitting_Idle_Loop', calm: true }),
       mk({ id: 'barrendera', dress: 'senora', female: true, x: SPOTS.barrendera.x, y: SPOTS.barrendera.y, face: SPOTS.barrendera.face + 1.2, anim: 'Idle_Loop', calm: true, broom: true }),
       mk({ id: 'arriero', dress: 'arriero', x: SPOTS.arriero.x, y: SPOTS.arriero.y, face: SPOTS.arriero.face, anim: 'Idle_Talking_Loop' }),
+      // la abuela: de noche se sienta junto al fogón a contar con sombras en la sábana
+      mk({ id: 'abuela', dress: 'abuela', female: true, x: CUENTO_POS.abuela.x, y: CUENTO_POS.abuela.y, face: 2.0, anim: 'Sitting_Idle_Loop', calm: true, hidden: true }),
       mk({ id: 'ninoplaza', dress: 'nino', kid: true, x: SPOTS.nino.x, y: SPOTS.nino.y, face: SPOTS.nino.face, anim: 'Dance_Loop' }),
     ];
     // el niño: perdido en la guarida, siguiéndote, o ya en casa
@@ -355,7 +358,10 @@ export const Explore = {
     if (!night && R.wasNight) { Nights.end(R); R.nights++; R.day++; Audio.play('victory'); for (const e of G.enemies) if (!e.dead && !e.boss) { e.dead = true; e.deathT = 0; } }
     R.wasNight = night; G.isNight = night; G.daylight = G.clock > 0.03 && G.clock < 0.58;
     // el inicio de cine manda sobre el reloj y a ratos sobre el jugador
-    const locked = G.intro ? Intro.update(dt, P, R) : false;
+    let locked = G.intro ? Intro.update(dt, P, R) : false;
+    // cuento de la abuela: al terminar se descansa como siempre
+    const ab = this.npc('abuela'); if (ab) ab.hidden = !night || !!G.intro;
+    if (G.cuento) { locked = true; if (Cuento.update(dt)) this.doRest(P, night); }
 
     // clima: llovizna, aguacero con rayos o despejado
     R.weatherT -= dt;
@@ -407,7 +413,7 @@ export const Explore = {
     // nadie se atraviesa: el jugador se aparta de la gente y los animales
     if (!P.leap && !P.riding) {
       const ppl = this.npcs.concat(G.goat ? [G.goat] : [], G.mule && G.mule.state !== 'flee' ? [G.mule] : [], G.cows || []);
-      for (const n of ppl) { const dx = P.x - n.x, dy = P.y - n.y, d = Math.hypot(dx, dy), m = (n.kid ? 13 : n === G.mule || n.graze !== undefined ? 32 : 18) + P.r; if (d < m && d > 0.01) { P.x = n.x + dx / d * m; P.y = n.y + dy / d * m; } }
+      for (const n of ppl) { if (n.hidden) continue; const dx = P.x - n.x, dy = P.y - n.y, d = Math.hypot(dx, dy), m = (n.kid ? 13 : n === G.mule || n.graze !== undefined ? 32 : 18) + P.r; if (d < m && d > 0.01) { P.x = n.x + dx / d * m; P.y = n.y + dy / d * m; } }
     }
     // dentro de la cueva: oscuro y con murciélagos
     G.inCave = Math.hypot(P.x - SPOTS.cueva.x, P.y - SPOTS.cueva.y) < 8.6 * M;
@@ -999,12 +1005,21 @@ export const Explore = {
     R.restT = near ? R.restT + dt : 0;
     if (R.restT > 1.6) {
       R.restT = -9; // una vez por visita
-      P.hp = P.maxHp; P.oil = 100;
-      if (night) { G.clock = 0.02; R.nights++; R.day++; G.fade = 1.2; for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 9; } }
-      Audio.play('select'); FX.ring(F.x, F.y, 10, 90, 0.7, 'orange', 4);
-      this.write();
+      // de noche, la primera vez antes de cada mito, la abuela cuenta la historia en la sábana
+      const myth = night && !G.intro && Cuento.wants(R);
+      if (myth) { Cuento.start(R, myth); if (G.vdog) { G.vdog.x = CUENTO_POS.dog.x; G.vdog.y = CUENTO_POS.dog.y; G.vdog.vx = G.vdog.vy = 0; G.vdog.state = 'echado'; G.vdog.cool = 30; G.vdog.face = -1.3; } P.x = CUENTO_POS.viewer.x; P.y = CUENTO_POS.viewer.y; P.face = Math.atan2(CUENTO_POS.screen.y - P.y, CUENTO_POS.screen.x - P.x); P.vx = P.vy = 0; return; }
+      this.doRest(P, night);
     }
     if (!near && R.restT < 0) R.restT = 0;
+    // la sábana no se atraviesa (solo está de noche)
+    if (night && !G.intro) { const S = CUENTO_POS.screen, dx = P.x - S.x; if (Math.abs(dx) < 1.15 * M && Math.abs(P.y - S.y) < 14) P.y = S.y + (P.y >= S.y ? 14 : -14); }
+  },
+  doRest(P, night) {
+    const R = G.run, F = SPOTS.fogon;
+    P.hp = P.maxHp; P.oil = 100;
+    if (night) { G.clock = 0.02; R.nights++; R.day++; G.fade = 1.2; for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 9; } }
+    Audio.play('select'); FX.ring(F.x, F.y, 10, 90, 0.7, 'orange', 4);
+    this.write();
   },
 
   // mapa con niebla: celdas de 4 m que se descubren alrededor

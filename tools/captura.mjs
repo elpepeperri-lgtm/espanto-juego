@@ -46,7 +46,8 @@ const send = (method, params = {}) => new Promise((res, rej) => { const i = ++id
 const HELP = `
 window.espera = (ms) => new Promise(r => setTimeout(r, ms));
 window.G_ = async () => (await import('/js/state.js')).G;
-if (!window.__INTRO) { try { localStorage.setItem('esp_intro', '1'); } catch (e) { /* */ } }
+// cada prueba empieza sin partida guardada y con el inicio ya visto (los scripts pueden cambiarlo)
+try { localStorage.setItem('esp_intro', '1'); localStorage.removeItem('espanto-vereda-v1'); } catch (e) { /* */ }
 window.jugar = async () => { const G = await G_(); for (let i = 0; i < 40 && G.state === 'title'; i++) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true })); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true })); await espera(300); window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true })); await espera(200); } await espera(1500); return G.state; };
 window.hora = async (c) => { const G = await G_(); G.clock = c; };
 window.foto = async (at, x, y, z, ly) => { const G = await G_(); G.photo = { at, x, y, z, ly }; };
