@@ -29,7 +29,7 @@ import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, up
 import { Viaje } from '../js/viaje.js';
 import { VLight, initLightPool, updateLightPool } from './lights3d.js';
 import { Diag } from './diag.js';
-window.__ver = 'v24';
+window.__ver = 'v25';
 Diag.boot('mod');
 const _lf = new THREE.Vector3(), _cm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere();
 
