@@ -3,7 +3,7 @@
 Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (mapa, mitos, progresión) está en DISENO.md. Capturas antes/después en capturas/noche/.
 
 ## Bloque C: mejoras visuales
-- [ ] C1. Campesino: color real de noche y en el título (sin silueta negra ni amarillo quemado); el farol no lo quema; luz de borde de luna; ruana de lana con franjas día y noche. Primeros planos frente/lado/espalda/corriendo/atacando, día y noche.
+- [x] C1. Campesino: color real de noche y en el título (sin silueta negra ni amarillo quemado); el farol no lo quema; luz de borde de luna; ruana de lana con franjas día y noche. Primeros planos frente/lado/espalda/corriendo/atacando, día y noche.
 - [ ] C2. Faroles de hierro y vidrio con brillo moderado y círculo de luz cálida en el suelo; luz de luna azul suave; luz de ventanas y puertas hacia la calle; siluetas de casas legibles. Noche misteriosa, no negra.
 - [ ] C3. Bosque natural: distribución con ruido (grupos, claros, trochas); capas (emergentes, dosel, sotobosque con heliconias, helechos, platanillo); bejucos, troncos caídos, raíces, piedras con musgo, hojarasca; troncos con forma y corteza variada; rayos de luz de día y niebla baja de noche.
 - [ ] C4. Suelo y pasto: pasto denso instanciado con alturas variadas y viento; flores, piedras, charcos, barro; empedrado en la plaza y tierra en las calles.

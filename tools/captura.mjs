@@ -4,6 +4,7 @@
 // Uso:
 //   node tools/captura.mjs --out capturas/noche/pueblo-noche.png [--url URL] [--w 874] [--h 402]
 //        [--wait 6000] [--js "codigo async"] [--jsfile archivo.js] [--fps]
+// Dentro de --js, captura('capturas/noche/x.jpg') toma una foto intermedia (varias por corrida).
 // Ejemplo (entra al juego, pone la noche y encuadra la plaza):
 //   node tools/captura.mjs --out capturas/noche/plaza.png --js "await jugar(); hora(0.8); foto({x:180*40,y:186*40},10,6,12,1); await espera(3000)"
 import { spawn } from 'node:child_process';
@@ -49,6 +50,7 @@ window.jugar = async () => { const G = await G_(); for (let i = 0; i < 40 && G.s
 window.hora = async (c) => { const G = await G_(); G.clock = c; };
 window.foto = async (at, x, y, z, ly) => { const G = await G_(); G.photo = { at, x, y, z, ly }; };
 window.sinFoto = async () => { const G = await G_(); G.photo = null; };
+window.captura = async (nombre) => { window.__cap(nombre); await espera(900); };
 window.medirFps = (ms = 3000) => new Promise(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else r(Math.round(n * 1000 / (performance.now() - t0))); }; requestAnimationFrame(f); });
 `;
 
@@ -59,10 +61,13 @@ try {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); d.error ? p.rej(new Error(d.error.message)) : p.res(d.result); }
+    if (d.method === 'Runtime.bindingCalled' && d.params.name === '__cap') {
+      const f = d.params.payload; send('Page.captureScreenshot', { format: f.endsWith('.jpg') ? 'jpeg' : 'png', quality: 85 }).then((sh) => { mkdirSync(dirname(resolve(f)), { recursive: true }); writeFileSync(f, Buffer.from(sh.data, 'base64')); });
+    }
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
     if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
   };
-  await send('Runtime.enable'); await send('Page.enable');
+  await send('Runtime.enable'); await send('Page.enable'); await send('Runtime.addBinding', { name: '__cap' });
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url });
   await sleep(wait);

@@ -48,7 +48,7 @@ export function shell(B, test, push, mat, uvScale = 3) {
 }
 
 // ---------- lana tejida para la ruana: trama uniforme y franjas limpias ----------
-export function woolWeave(key, base, band, line) {
+export function woolWeave(key, base, band, line, accent) {
   if (texCache[key]) return texCache[key];
   const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
   x.fillStyle = base; x.fillRect(0, 0, S, S);
@@ -57,7 +57,18 @@ export function woolWeave(key, base, band, line) {
   for (let i = 0; i < 2500; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.04)'; x.fillRect(Math.random() * S, Math.random() * S, 3, 1); }
   // franjas paralelas a dos bordes (y una delgada en el centro)
   const bandAt = (u0, w, col) => { x.fillStyle = col; x.fillRect(u0 * S, 0, w * S, S); };
-  bandAt(0.07, 0.035, band); bandAt(0.115, 0.012, line); bandAt(0.873, 0.012, line); bandAt(0.895, 0.035, band); bandAt(0.495, 0.01, line);
+  if (accent) {
+    // ruana del campesino: grupos de franjas tejidas cerca de los bordes (oscura, crema, terracota) y una fina al centro
+    for (const m of [1, -1]) {
+      const at = (u, w, col) => bandAt(m > 0 ? u : 1 - u - w, w, col);
+      at(0.05, 0.05, band); at(0.105, 0.012, line); at(0.122, 0.028, accent); at(0.155, 0.012, line); at(0.172, 0.018, band);
+      at(0.24, 0.006, line);
+    }
+    bandAt(0.485, 0.03, band); bandAt(0.495, 0.01, line);
+    // hilos de la trama encima de las franjas (que se vea lana, no pintura)
+    for (let i = 0; i < S; i += 3) { x.fillStyle = 'rgba(0,0,0,0.07)'; x.fillRect(0, i, S, 1); }
+    for (let i = 0; i < 4000; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,240,210,0.05)'; x.fillRect(Math.random() * S, Math.random() * S, 1, 4); }
+  } else { bandAt(0.07, 0.035, band); bandAt(0.115, 0.012, line); bandAt(0.873, 0.012, line); bandAt(0.895, 0.035, band); bandAt(0.495, 0.01, line); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   texCache[key] = t; return t;
 }

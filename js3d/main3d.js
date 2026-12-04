@@ -23,7 +23,7 @@ import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM } from './chars3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP } from './chars3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
@@ -235,6 +235,8 @@ function render(simDt, rdt) {
   cu.uBloom.value = G.isNight || G.inCave ? 0.65 : 0.5;
   // borde: azul luna de noche, dorado al atardecer, suave de día
   if (G.isNight || G.inCave) RIM.value.set(0.45, 0.6, 1.0, 0.35); else if (dusk) RIM.value.set(1.0, 0.65, 0.35, 0.25); else RIM.value.set(1.0, 0.95, 0.85, 0.12);
+  // personajes: relleno del cielo (de día la cara a contraluz no queda negra) y tope de brillo de noche (el farol no quema)
+  if (G.isNight || G.inCave) { FILL.value.set(0.55, 0.65, 1.0, 0.05); CAP.value.set(0.13, 0.13); } else if (dusk) { FILL.value.set(1.0, 0.8, 0.65, 0.12); CAP.value.set(0.8, 0.8); } else { FILL.value.set(0.75, 0.85, 1.0, 0.22); CAP.value.set(1.6, 1.5); }
   Post.render(R3.scene, R3.camera, rdt);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);

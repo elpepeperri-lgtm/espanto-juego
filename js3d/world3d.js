@@ -473,7 +473,7 @@ function buildPueblo() {
       const stoneM = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 0.9 });
       for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), stoneM); const a = (i / 9) * 6.28; s.position.set(Math.cos(a) * 0.55, 0.1, Math.sin(a) * 0.55); c.add(s); }
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.9, 6), wood); l.rotation.z = Math.PI / 2; l.rotation.y = i * 0.8; l.position.y = 0.12; c.add(l); }
-      const fire = new THREE.PointLight(0xff8a3a, 30, 14, 1.4); fire.position.y = 0.6; c.add(fire);
+      const fire = new THREE.PointLight(0xff8a3a, 26, 14, 2); fire.position.y = 0.6; c.add(fire);
       const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       fl.scale.set(1.4, 1.8, 1); fl.position.y = 0.6; c.add(fl);
       c.position.set(x, h, z); g.add(c);
@@ -721,5 +721,5 @@ export function updateWorld3d(dt) {
   R3.scene.environmentIntensity = G.isNight ? 0.35 : 0.75;
   R3.hemi.intensity *= G.isNight ? 1 : 0.7;
   for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }
-  if (env.fire) { const f = 0.85 + Math.sin(env.t * 11) * 0.08 + Math.sin(env.t * 7.3) * 0.07; env.fire.light.intensity = 30 * f; env.fire.sprite.scale.set(1.3 * f, 1.8 * f, 1); }
+  if (env.fire) { const f = 0.85 + Math.sin(env.t * 11) * 0.08 + Math.sin(env.t * 7.3) * 0.07; env.fire.light.intensity = 26 * f * (G.state === 'title' ? 0.55 : 1); env.fire.sprite.scale.set(1.3 * f, 1.8 * f, 1); }
 }

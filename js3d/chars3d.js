@@ -28,6 +28,29 @@ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(
 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 // luz de borde compartida (la cambia la hora del día): separa a los personajes del fondo
 export const RIM = { value: new THREE.Vector4(0.5, 0.6, 0.9, 0.35) };
+// relleno suave (que la cara a contraluz no quede negra) y tope de brillo (que el farol o la fogata no quemen la ropa)
+export const FILL = { value: new THREE.Vector4(0.6, 0.7, 0.9, 0.1) };
+export const CAP = { value: new THREE.Vector2(0.55, 0.5) };
+const LOOK = 'outgoingLight += diffuseColor.rgb * FILLu.rgb * FILLu.a;' + String.fromCharCode(10) +
+  '{ float l = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)); if (l > CAPu.x) { float e = l - CAPu.x; float l2 = CAPu.x + e / (1.0 + e / CAPu.y); outgoingLight = mix(vec3(l2), outgoingLight * (l2 / l), 0.8); } }' + String.fromCharCode(10) + '#include <opaque_fragment>';
+function addLook(sh) {
+  sh.uniforms.FILLu = FILL; sh.uniforms.CAPu = CAP;
+  sh.fragmentShader = 'uniform vec4 FILLu; uniform vec2 CAPu;' + String.fromCharCode(10) + sh.fragmentShader.replace('#include <opaque_fragment>', LOOK);
+}
+// agrega la misma luz de borde a ropa, ruana y sombrero (antes solo la tenía la piel)
+export function rimify(m) {
+  if (!m || m.userData.rim || !m.isMeshStandardMaterial) return m;
+  m.userData.rim = true;
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uRim = RIM; addLook(sh);
+    sh.fragmentShader = 'uniform vec4 uRim;' + String.fromCharCode(10) + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + String.fromCharCode(10) + '{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a * diffuseColor.a; }');
+  };
+  m.customProgramCacheKey = () => (pk ? pk.call(m) : '') + 'rim';
+  m.needsUpdate = true;
+  return m;
+}
 function clothedMaterial(src, pal) {
   const m = src.clone();
   m.roughness = 0.78; m.metalness = 0;
@@ -36,17 +59,19 @@ function clothedMaterial(src, pal) {
     uShirt: { value: new THREE.Color(pal.shirt ?? 0xcfc6b0) }, uPants: { value: new THREE.Color(pal.pants ?? 0x4a3e2e) },
     uBelt: { value: new THREE.Color(pal.belt ?? 0x22170e) }, uShoes: { value: new THREE.Color(pal.shoes ?? 0x1a130d) },
     uSleeve: { value: pal.sleeve ?? 0.5 }, uMode: { value: pal.mode ?? 0 }, uTint: { value: new THREE.Color(pal.tint ?? 0xffffff) },
-    uFlash: { value: 0 }, uY: { value: pal.Y || [0.1, 0.93, 0.99, 1.47] },
+    uFlash: { value: 0 }, uTintN: { value: pal.tint != null ? 1 : 0 }, uY: { value: pal.Y || [0.1, 0.93, 0.99, 1.47] },
   };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U); sh.uniforms.uRim = RIM;
+    Object.assign(sh.uniforms, U); sh.uniforms.uRim = RIM; addLook(sh);
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    sh.fragmentShader = 'varying vec3 vBind;\nuniform vec4 uRim;\nuniform vec3 uShirt,uPants,uBelt,uShoes,uTint; uniform float uSleeve,uMode,uFlash; uniform float uY[4];\n' + NOISE + '\n' +
+    sh.fragmentShader = 'varying vec3 vBind;\nuniform vec4 uRim;\nuniform vec3 uShirt,uPants,uBelt,uShoes,uTint; uniform float uSleeve,uMode,uFlash,uTintN; uniform float uY[4];\n' + NOISE + '\n' +
       sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         vec3 bp = vBind; float ax = abs(bp.x);
         float n = n3(bp*26.0)*0.6 + n3(bp*80.0)*0.4;
-        diffuseColor.rgb *= uTint;
+        // la textura ya trae color de piel: se usa solo su luz y sombra para no duplicar el tono (caras rojas)
+        if (uTintN > 0.5) { float Lt = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = uTint * clamp(Lt / 0.2, 0.0, 1.5); }
+        else diffuseColor.rgb *= uTint;
         if (uMode > 0.5 && uMode < 1.5) {
           // camisa, correa, pantalón, alpargatas
           vec3 cc = vec3(0.0); float k = 0.0;
@@ -68,7 +93,7 @@ function clothedMaterial(src, pal) {
           diffuseColor.rgb = mix(diffuseColor.rgb, uShirt * (0.5 + n*0.6), bp.y < uY[3] ? 1.0 : 0.6);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);\n{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition) * -1.0), 0.0, 1.0), 5.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a; }');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);\n{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a; }');
   };
   return m;
 }
@@ -187,7 +212,7 @@ function farol() {
   const top = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.05, 8), metal); top.position.y = 0.085;
   const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.015, 8), metal); bot.position.y = -0.066;
   grp.add(body, top, bot);
-  const light = new THREE.PointLight(0xffc48a, 34, 16, 1.3);
+  const light = new THREE.PointLight(0xffc48a, 15, 16, 1.0);
   light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.006; light.shadow.normalBias = 0.02; light.shadow.camera.near = 0.12; light.shadow.camera.far = 9;
   grp.add(light);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
@@ -272,7 +297,7 @@ class Char {
     this.cur = a; this.curKey = key;
   }
   // una vez, poco después de nacer: recompilar materiales (la tela compilada al inicio salía negra)
-  fixMats(dt) { if (this._fx === true) return; this._fx = (this._fx || 0) + dt; if (this._fx > 0.25) { this.root.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; }); this._fx = true; } }
+  fixMats(dt) { if (this._fx === true) return; this._fx = (this._fx || 0) + dt; if (this._fx > 0.25) { this.root.traverse((o) => { if (o.isMesh && o.material && o.material !== this.mat) rimify(o.material); if (o.isMesh && o.material) o.material.needsUpdate = true; }); this._fx = true; } }
   place(x, y, face, h = 0) { this.fixMats(0.016); this.root.position.set(x * S, groundH(x, y) + h, y * S); this.root.rotation.y = Math.PI / 2 - face; }
   setOpacity(a) {
     const tr = a < 0.99;
@@ -296,7 +321,7 @@ export class Campesino extends Char {
     const B = this.B;
     // ropa con volumen: camisa blanca, pantalón de dril, alpargatas y pelo corto
     const shirtM = new THREE.MeshStandardMaterial({ map: clothTex('camisa', '#e8e2d2', '#9a9080', [[0.3, 1, 'rgba(90,110,150,0.25)'], [0.7, 1, 'rgba(90,110,150,0.25)']]), roughness: 0.9 });
-    const pantsM = new THREE.MeshStandardMaterial({ map: clothTex('dril', '#8c7a5c', '#4a3e2e'), roughness: 0.95 });
+    const pantsM = new THREE.MeshStandardMaterial({ map: clothTex('dril2', '#6e604a', '#3a3024'), roughness: 0.95 });
     const shoeM = new THREE.MeshStandardMaterial({ map: clothTex('fique', '#d8c8a0', '#6a5030', [[0.85, 30, '#3a2a1a']]), roughness: 1 });
     const hairM = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.8 });
     this.shirt = shell(B, (x, y) => (y > 0.9 && y < 1.53 && Math.abs(x) < 0.21) || (y > 1.34 && y < 1.6 && Math.abs(x) >= 0.15 && Math.abs(x) < 0.56), (x, y) => 0.016 + (y < 1.1 && Math.abs(x) < 0.2 ? 0.01 : 0), shirtM, 4);
@@ -305,7 +330,7 @@ export class Campesino extends Char {
     this.hairS = shell(B, (x, y, z) => y > 1.67 && (z < 0.02 || y > 1.78), () => 0.011, hairM, 8);
     // la ruana: lana de rayas colgada en la pose de reposo
     this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true);
-    const ruM = new THREE.MeshStandardMaterial({ map: woolWeave('ruanaCampesino', '#7a6248', '#3a2a1c', '#a8885e'), roughness: 1, side: THREE.DoubleSide });
+    const ruM = new THREE.MeshStandardMaterial({ map: woolWeave('ruanaCampesino3', '#6a5038', '#33251a', '#c9b08a', '#8a4a2c'), roughness: 1, side: THREE.DoubleSide });
     ruM.userData.fringe = 0x6a5238;
     this.ruana = ruana(B, ruM, { half: 0.84 });
     this.extras.push(shirtM, pantsM, shoeM, hairM);
@@ -354,12 +379,13 @@ export class Campesino extends Char {
       this.bones.hand_l.getWorldPosition(v3);
       this.lantern.position.set(v3.x, v3.y - 0.13, v3.z);
       this.lantern.rotation.set(Math.sin(G.realTime * 3.1) * 0.12, 0, Math.cos(G.realTime * 2.3) * 0.1);
-      this.light.position.set(Math.cos(p.face) * 0.22, 0.05, Math.sin(p.face) * 0.22);
+      // la luz sale adelante y arriba del farol: alumbra el camino sin quemar la ropa de cerca
+      this.light.position.set(Math.cos(p.face) * 0.75, 0.35, Math.sin(p.face) * 0.75);
     }
     // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
     const on = TL ? !TL.out : p.lanternOn !== false;
     // de día el farol casi no se nota
-    const target = on ? 34 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) * (G.state === 'title' ? 0.35 : 1) : 0;
+    const target = on ? 15 * p.lanternFlick * (G.daylight && !G.inCave ? 0 : 1) * (G.crystalLantern ? 1.35 : 1) * (G.state === 'title' ? 0.3 : 1) : 0;
     this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
     this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0;
