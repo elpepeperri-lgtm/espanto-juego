@@ -47,6 +47,16 @@
   - Los fuegos fatuos ahora son llamas de verdad con luz (antes eran una cápsula de prueba).
   - Con la cámara muy pegada entre árboles, el campesino se vuelve transparente para no tapar la vista.
   - Capturas 19–20.
+- 2026-12-04 · **Fase B (primera parte):**
+  - **El Mohán:** sale de noche en su recodo del río, al oeste de la orilla. Es un viejo barbudo y grande, con sombrero negro y ojos dorados, que se hunde al zambullirse y nada en el agua. Al vencerlo se aprende el **Remolino**.
+  - **Remolino de exploración:** junto al río, el botón robado sin cargas levanta un camino de piedras del fondo durante 14 s y permite cruzar al otro lado (también salva los barrancos de la orilla). Si no hay río, el mismo botón hace el Salto.
+  - **Segundo cofre** al otro lado del río: +1 carga de ataque robado.
+  - **Herrero:** llega al pueblo cuando rescatas al niño. Quedarse a su lado mejora el machete (+20 % de daño) o la ruana (+20 de vida) por 30, 50 y 80 monedas.
+  - **El mapa** marca el recodo del Mohán y el segundo cofre.
+  - **Arreglos:**
+    - Al darle a jugar desde el título se perdía la gente del pueblo; corregido.
+    - Con árboles detrás, la cámara sube en vez de pegarse a la cara.
+    - El agua se ve azul de día.
 
 ## Pendiente (en este orden)
 1. Pulir la fase A en el teléfono (rendimiento con el mundo grande).

@@ -60,6 +60,7 @@ export class Vereda {
     this.objs = []; // árboles, rocas, casas...
     this.grid = new Map(); // celda de 8 m -> objetos sólidos
     this.gates = []; // caminos cerrados (para el mapa)
+    this.lift = new Map(); // celdas elevadas por el remolino (piedras sobre el río)
     this.buildWalk();
     this.populate();
     // compatibilidad con la lógica de combate (spawnPos revisa troncos)
@@ -100,7 +101,9 @@ export class Vereda {
     const ix = Math.floor(gx), iy = Math.floor(gy), fx = gx - ix, fy = gy - iy, Wd = W_M + 1;
     const H = this.hgrid;
     const a = H[iy * Wd + ix], b = H[iy * Wd + ix + 1], c = H[(iy + 1) * Wd + ix], d = H[(iy + 1) * Wd + ix + 1];
-    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    const h = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    if (this.lift.size) { const l = this.lift.get(Math.floor(gy) * W_M + Math.floor(gx)); if (l !== undefined) return Math.max(h, l); }
+    return h;
   }
   isBridge(xm, ym) { return Math.abs(ym - BRIDGE.y) < 1.6 && Math.abs(xm - BRIDGE.x) < BRIDGE.len / 2; }
   buildWalk() {

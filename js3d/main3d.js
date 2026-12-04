@@ -20,8 +20,8 @@ import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager } from './chars3d.js';
-import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap } from './explore3d.js';
+import { Villager, Mohan } from './chars3d.js';
+import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d } from './explore3d.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -71,6 +71,7 @@ function charFor(e) {
   if (e === G.player) c = new Campesino();
   else if (e.npc) c = new Villager(e);
   else if (e.kind === 'patasola') c = new Patasola();
+  else if (e.kind === 'mohan') c = new Mohan();
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
   else if (e.kind === 'espanto') c = new Espanto();
   else if (e.kind === 'perro') c = new Perro();
@@ -141,7 +142,7 @@ function render(simDt, rdt) {
   if (VEREDA && G.run && G.run.quest.kid >= 3 && !houseLit) { houseLit = true; setHouseLit(0, true); }
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
-  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
+  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
   R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);
@@ -149,11 +150,6 @@ function render(simDt, rdt) {
   R3.moon.intensity *= 1 - R3.darkK * 0.6;
   updateStorm(rdt);
   syncChars(simDt);
-  // cámara muy pegada (árboles detrás): el campesino se vuelve transparente para no tapar
-  if (R3.thirdPerson && G.player) {
-    const pc = chars.get(G.player), al = Math.max(0.12, Math.min(1, (CAM.cur - 0.7) / 0.9));
-    if (pc && Math.abs((pc.alpha ?? 1) - al) > 0.04) { pc.alpha = al; pc.setOpacity(al); }
-  }
   overlay.update();
   flashes.update();
   Sparks.update(rdt * (G.timeScale || 1));

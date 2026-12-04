@@ -49,6 +49,31 @@ export function updateItems3d() {
   if (ch) { meshes.halo.position.set(ch.x / M, W.height(ch.x, ch.y) + 1.2, ch.y / M); meshes.halo.material.opacity = 0.5 + 0.3 * Math.sin(t * 3); }
 }
 
+// ---------- piedras del remolino: suben del fondo del río ----------
+let stones = null, lastFord = null, fordK = 0;
+export function updateFord3d(dt) {
+  if (!stones) {
+    const g = new THREE.CylinderGeometry(0.55, 0.7, 0.5, 9);
+    stones = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x5a5c58, roughness: 0.8 }), 100);
+    stones.count = 0; stones.frustumCulled = false; stones.receiveShadow = true; R3.scene.add(stones);
+  }
+  const F = G.ford;
+  if (F) lastFord = F;
+  fordK = Math.max(0, Math.min(1, fordK + (F ? dt * 2 : -dt * 1.5)));
+  const L = lastFord;
+  if (!L || fordK <= 0) { stones.count = 0; return; }
+  const W = G.world, n = Math.min(100, L.pts.length);
+  for (let i = 0; i < n; i++) {
+    const p = L.pts[i], j = Math.sin(i * 12.9) * 0.25;
+    const wy = L.lift - 0.85;
+    const k = Math.max(0, Math.min(1, fordK * 1.6 - (i / n) * 0.6));
+    v.set(p.x / M + j, wy + 0.55 * k + 0.3 + Math.sin(G.realTime * 3 + i) * 0.03 - (1 - k) * 0.8, p.y / M - j);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i);
+    sc.set(1, 1, 1); m4.compose(v, q, sc); stones.setMatrixAt(i, m4);
+  }
+  stones.count = n; stones.instanceMatrix.needsUpdate = true;
+}
+
 // ---------- huellas de una pata (en la capa del suelo, solo con el farol) ----------
 export function drawFootprints(c) {
   const P = G.player, F = G.footprints;
@@ -113,6 +138,7 @@ export function drawExploreHUD(c) {
     if (n.id === 'madre' && q.kid < 3) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'kid', x, y, 8 * u, '#ffe2a8'); });
     if (n.id === 'madre' && q.kid >= 3) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'heart', x, y, 7 * u, '#ff6070'); });
     if (n.id === 'kid' && q.kid < 2 && Math.hypot(n.x - P.x, n.y - P.y) < 14 * M) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'skull', x, y, 7 * u, '#ff8070'); });
+    if (n.id === 'herrero' && n.offer) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, n.offer.which === 'filo' ? 'machete' : 'heart', x - 5 * u, y, 6 * u, n.offer.which === 'filo' ? '#e8eef8' : '#ff6070'); ic(c, 'coin', x + 6 * u, y, 5 * u, R.score >= n.offer.cost ? '#ffd060' : 'rgba(255,208,96,0.35)'); });
     if (n.id === 'tendero') bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'drop', x - 5 * u, y, 6 * u, '#ffa848'); ic(c, 'coin', x + 6 * u, y, 5 * u, '#ffd060'); });
   }
   // compra y descanso: anillo de progreso
@@ -122,6 +148,7 @@ export function drawExploreHUD(c) {
   };
   const pp = toScreen(P.x, P.y, 2.4);
   if (pp && R.restT > 0.15) prog(R.restT, 1.6, '#ffb060', 'home', pp.x, pp.y);
+  if (pp && R.smithT > 0.15) prog(R.smithT, 1.5, '#e8eef8', 'machete', pp.x, pp.y);
   if (pp && R.shopT > 0.15) prog(R.shopT, 1.2, '#ffd060', 'coin', pp.x, pp.y);
   // pista del salto: si ya lo tiene, el botón robado muestra el salto en gris
   const B = L.btn.stolen;
@@ -181,8 +208,11 @@ export function drawMap(c) {
     c.fillStyle = has ? 'rgba(255,215,110,0.35)' : 'rgba(0,0,0,0.6)'; c.beginPath(); c.arc(x, y, 9 * u, 0, Math.PI * 2); c.fill();
     ic(c, { salto: 'leap', remolino: 'spiral', embestida: 'charge', raices: 'roots', doble: 'twins' }[g.need] || 'star', x, y, 6 * u, has ? '#ffd76a' : 'rgba(255,255,255,0.5)');
   }
-  // cofre secreto ya visto
+  // cofres secretos ya vistos
   if (!q.chest && seen(SPOTS.chest.x, SPOTS.chest.y)) { [x, y] = at(SPOTS.chest.x, SPOTS.chest.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
+  if (!q.chest2 && seen(SPOTS.chest2.x, SPOTS.chest2.y)) { [x, y] = at(SPOTS.chest2.x, SPOTS.chest2.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
+  // recodo del Mohán
+  if (!q.mohan && seen(SPOTS.mohan.x, SPOTS.mohan.y)) { [x, y] = at(SPOTS.mohan.x, SPOTS.mohan.y); ic(c, 'wave', x, y, 7 * u, '#7fc8ff'); }
   // tú (flecha hacia donde mira la cámara)
   [x, y] = at(P.x, P.y);
   c.save(); c.translate(x, y); c.rotate(-(G.camYaw || 0));

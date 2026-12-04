@@ -362,6 +362,7 @@ const SKY = {
   night: { bg: 0x05080e, fog: 0x070b13, hemiS: 0x2a3a60, hemiG: 0x0b0a08, hemi: 1.5, sun: 0.9, sunC: 0x8aa0ff, dens: 0.03 },
 };
 const CA = new THREE.Color(), CB = new THREE.Color();
+const WATER_DAY = new THREE.Color(0x2f6a84), WATER_NIGHT = new THREE.Color(0x0c1f2a);
 function lerpSky(a, b, t, k) { CA.set(a[k]); CB.set(b[k]); return CA.lerp(CB, t); }
 export function updateWorld3d(dt) {
   if (!W) return;
@@ -415,6 +416,6 @@ export function updateWorld3d(dt) {
   const sh = env.rain.material.userData.sh;
   if (sh) { sh.uniforms.uT.value = env.t; sh.uniforms.uC.value.set(G.cam.x / M, W.height(G.cam.x, G.cam.y), G.cam.y / M); }
   env.rain.visible = W.rainAmt > 0.05; env.rain.material.opacity = Math.min(0.26, 0.06 + W.rainAmt * 0.12);
-  for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; }
+  for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }
   if (env.fire) { const f = 0.85 + Math.sin(env.t * 11) * 0.08 + Math.sin(env.t * 7.3) * 0.07; env.fire.light.intensity = 30 * f; env.fire.sprite.scale.set(1.3 * f, 1.8 * f, 1); }
 }

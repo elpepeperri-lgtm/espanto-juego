@@ -8,7 +8,7 @@ import { drawGlow, rgba } from './fx.js';
 import { clamp, TAU, lerp } from './util.js';
 import { Game as Game2D, UPGRADES } from './game.js';
 // el modo de juego activo (arena 2D/3D o mundo abierto)
-const Game = new Proxy({}, { get: (_, k) => (G.Game || Game2D)[k] });
+const Game = new Proxy({}, { get: (_, k) => { const t = G.Game || Game2D, v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
 
 export function computeLayout() {
   const s = getComputedStyle(document.getElementById('safe'));

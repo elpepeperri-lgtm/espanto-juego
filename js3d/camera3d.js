@@ -123,6 +123,8 @@ export function updateCamera3p(dt) {
   const d = Math.max(0.6, want * t - 0.3);
   CAM.cur += (d - CAM.cur) * (d < CAM.cur ? 1 - Math.exp(-dt * 30) : 1 - Math.exp(-dt * 3));
   bx = ax + sy * cp * CAM.cur; by = ay + sp * CAM.cur; bz = az + cy * cp * CAM.cur;
+  // muy pegada (árboles o rocas detrás): sube para mirar por encima del hombro
+  by += Math.max(0, 1.7 - CAM.cur) * 0.9;
   // nunca debajo del suelo
   const fl = gh(bx / S, bz / S) + 0.35;
   if (by < fl) by = fl;

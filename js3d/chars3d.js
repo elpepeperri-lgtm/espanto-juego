@@ -409,6 +409,35 @@ export class Villager extends Char {
   }
 }
 
+// ---------- El Mohán: viejo barbudo y grande del río ----------
+export class Mohan extends Char {
+  constructor() {
+    super('hombre', { mode: 1, shirt: 0x3a4a2a, pants: 0x2a2418, shoes: 0x1a130d, sleeve: 0.3, tint: 0x6a4a34 }, ['barba', 'cejas'], 1.35);
+    const head = bonePosM(this.B, 'Head');
+    const h = sombrero('negro'); h.scale.multiplyScalar(1.3);
+    attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.05, head.z], [-0.08, 0, 0]);
+    this.extras.push(h.material);
+    this.eyes = glowEyes(this.B, 0xffd040, 0.12);
+    this.sink = 0;
+  }
+  sync(e, dt) {
+    const W = R3.world, inW = W && W.inWater && W.inWater(e.x, e.y, 0);
+    // se hunde al zambullirse y asoma en el agua
+    const target = e.hidden ? -2.6 : inW ? -0.55 : 0;
+    this.sink += (target - this.sink) * Math.min(1, dt * 6);
+    this.place(e.x, e.y, e.face, this.sink);
+    this.mat.userData.U.uFlash.value = e.hitFlash > 0 ? 0.6 : 0;
+    const a = e.atk;
+    if (e.dead) this.play('Death01', { once: true, fade: 0.2 });
+    else if (e.state === 'stun') this.play('Hit_Head', { once: true, ts: 0.6, key: 'st' + e.stunT });
+    else if (a) this.play(a.phase === 'wind' ? 'Spell_Simple_Shoot' : 'Punch_Cross', { once: true, ts: a.phase === 'wind' ? 0.8 : 1.8, key: a.def.wind + a.phase });
+    else if (inW) this.play('Swim_Fwd_Loop', { fade: 0.3 });
+    else this.locomotion(e, 40, 100, 200, 'Idle_Loop');
+    this.mixer.update(dt);
+    this.root.visible = this.sink > -2.4 && (!e.dead || e.deathT < 2);
+  }
+}
+
 // ---------- Ánima: el mismo cuerpo, translúcido ----------
 export class Anima extends Char {
   constructor(e) {
