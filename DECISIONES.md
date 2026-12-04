@@ -18,3 +18,5 @@
 - 2026-12-04 · C3 luz: rayos de sol en los bordes de los claros (de día, sin lluvia) y niebla baja de noche hecha con láminas que flotan por encima del punto más alto del suelo debajo de ellas (nunca cortan el piso). El sotobosque solo se dibuja en los trozos cercanos.
 - 2026-12-04 · Bug arreglado: dos materiales con distinto viento compartían el mismo shader (la clave de programa no incluía el viento).
 - 2026-12-04 · Rendimiento: en el bosque bajó de 43 a 29 fps en la PC (render por software). Se recupera en C9 con calidad automática y menos sotobosque en calidad baja.
+- 2026-12-04 · C4 pasto: matas de 11 hojas curvas hechas con geometría (sin transparencia: más baratas y sin bordes recortados), raíz oscura y punta clara, algunas hojas secas; 1500 por trozo cercano (700 en calidad baja), en manchas según ruido y con alturas que siguen esa densidad. Se mecen con el viento.
+- 2026-12-04 · C4 suelo: 5 colores de flores agrupados por manchas, más charcos, barro oscuro en manchas de los caminos y surcos de rueda. Plaza empedrada con piedras de río de tamaños distintos (con relieve) y bordillo de piedra alrededor; el resto del pueblo sigue en tierra.
