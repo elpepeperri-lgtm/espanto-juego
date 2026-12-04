@@ -13,6 +13,7 @@ import { Nights } from './nights.js';
 import { Intro, introDone } from './intro.js';
 import { Cuento, CUENTO_POS } from './cuento.js';
 import { Tejo } from './tejo.js';
+import { Sustos } from './sustos.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -406,6 +407,7 @@ export const Explore = {
     this.updateSpawns(P, dt, night, inPueblo);
     this.updateBoss(P, dt);
     Nights.update(dt, R, P, W, inPueblo, night, this.lv());
+    Sustos.update(dt, P, R, W, inPueblo, night);
     if (!R.quest.madre) {
       const burned = Fire.ashCount - (R.ashSeen ?? Fire.ashCount); R.ashSeen = Fire.ashCount;
       R.anger = Math.max(0, (R.anger || 0) + burned * 0.08 - dt * 0.01);

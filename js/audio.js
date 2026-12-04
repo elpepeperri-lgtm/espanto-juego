@@ -183,6 +183,9 @@ const SFX = {
     nz(t, 1.2, { f: 2400, f2: 1300, q: 3, g: 0.08, pan: p, a: 0.05 });
   },
   murmullo(t, p) { const n = 3 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) { const f = 190 + Math.random() * 60; tn(t + i * 0.17, 0.15, { f, f2: f * (0.85 + Math.random() * 0.3), type: 'triangle', lp: 900, g: 0.05, pan: p, a: 0.03 }); } },
+  latido(t, p) { for (let i = 0; i < 2; i++) { tn(t + i * 0.9, 0.16, { f: 62, f2: 40, g: 0.7, pan: p }); tn(t + i * 0.9 + 0.22, 0.14, { f: 55, f2: 38, g: 0.5, pan: p }); } },
+  rustle(t, p) { for (let i = 0; i < 4; i++) nz(t + i * 0.12 + Math.random() * 0.05, 0.14, { f: 2200 + Math.random() * 1500, q: 0.8, g: 0.09, pan: p }); },
+  silbo(t, p, o) { const g = (o.g ?? 0.5) * 0.14; tn(t, 0.42, { f: 1480, f2: 1420, g, pan: p, a: 0.05 }); tn(t + 0.5, 0.75, { f: 1180, f2: 980, g, pan: p, a: 0.05 }); },
   llanto(t, p) { for (let i = 0; i < 3; i++) tn(t + i * 0.42, 0.34, { f: 640 - i * 20, f2: 470, type: 'triangle', lp: 2500, g: 0.05, pan: p, a: 0.04 }); },
   victory(t) { [440, 523, 659, 880, 1047].forEach((f, i) => tn(t + i * 0.13, 1.4, { f, type: 'triangle', g: 0.12, a: 0.02 })); },
   gameover(t) { [330, 262, 220, 165].forEach((f, i) => tn(t + i * 0.28, 1.1, { f, type: 'triangle', g: 0.13, a: 0.02 })); },

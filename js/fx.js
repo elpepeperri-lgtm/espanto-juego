@@ -81,8 +81,8 @@ export const FX = {
   slash(x, y, ang, arc, range, dir, col = 'white', dur = 0.17, width = 1) {
     this.slashes.push({ x, y, ang, arc, range, dir, col, t: 0, dur, width });
   },
-  decal(x, y, r, col, dur = 10) {
-    this.decals.push({ x, y, r, col, t: 0, dur, rot: rand(TAU) });
+  decal(x, y, r, col, dur = 10, rot, shape) {
+    this.decals.push({ x, y, r, col, t: 0, dur, rot: rot ?? rand(TAU), shape });
     if (this.decals.length > 70) this.decals.shift();
   },
   ghost(x, y, ang, col = 'cyan', dur = 0.25, r = 14) { this.ghosts.push({ x, y, ang, col, t: 0, dur, r }); },
@@ -127,7 +127,13 @@ export const FX = {
       c.globalAlpha = a;
       c.fillStyle = d.col;
       c.beginPath();
-      c.ellipse(d.x, d.y, d.r, d.r * 0.75, d.rot, 0, TAU);
+      if (d.shape === 'foot') {
+        // huella de pie descalzo: planta, talón y dedos
+        const ca = Math.cos(d.rot), sa = Math.sin(d.rot), r = d.r, P = (u, v) => [d.x + ca * u - sa * v, d.y + sa * u + ca * v];
+        let [x, y] = P(0.2 * r, 0); c.ellipse(x, y, r * 0.9, r * 0.45, d.rot, 0, TAU);
+        [x, y] = P(-0.75 * r, 0); c.moveTo(x + r * 0.4, y); c.ellipse(x, y, r * 0.42, r * 0.36, d.rot, 0, TAU);
+        for (let k = 0; k < 5; k++) { [x, y] = P(1.25 * r - Math.abs(k - 1) * 0.12 * r, (k - 2) * 0.22 * r); c.moveTo(x + r * 0.12, y); c.arc(x, y, r * (k === 0 ? 0.16 : 0.11), 0, TAU); }
+      } else c.ellipse(d.x, d.y, d.r, d.r * 0.75, d.rot, 0, TAU);
       c.fill();
     }
     c.globalAlpha = 1;

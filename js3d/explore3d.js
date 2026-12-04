@@ -728,3 +728,28 @@ export function drawTejoHUD(c) {
   }
   c.restore();
 }
+
+// ---------- susto: una sombra que cruza entre los árboles (silueta negra, ojos que se prenden un momento) ----------
+let sombra3d = null;
+export function updateSustos3d() {
+  const S = G.susto, on = S && S.type === 'sombra' && G.world;
+  if (!sombra3d) {
+    if (!on) return;
+    const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0x050507, transparent: true, opacity: 0 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.15, 3, 8), m); body.position.y = 0.95; body.scale.set(1, 1, 0.7); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), m); head.position.y = 1.85; g.add(head);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 14), m); brim.position.y = 1.95; g.add(brim);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.2, 10), m); crown.position.y = 2.05; g.add(crown);
+    const em = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe2a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+    for (const sx of [-0.06, 0.06]) { const e = new THREE.Sprite(em); e.scale.set(0.16, 0.16, 1); e.position.set(sx, 1.87, 0.13); g.add(e); }
+    R3.scene.add(g); sombra3d = { g, m, em };
+  }
+  sombra3d.g.visible = !!on; if (!on) return;
+  const k = Math.min(1, S.t / 0.35) * Math.min(1, (S.T - S.t) / 0.45), P = G.player;
+  sombra3d.m.opacity = 0.92 * k;
+  const look = S.t > 0.9 && S.t < 1.7;
+  sombra3d.em.opacity = (look ? 1 : 0.45) * k;
+  sombra3d.g.position.set(S.x / M, G.world.height(S.x, S.y) + Math.abs(Math.sin(S.t * 9)) * 0.05, S.y / M);
+  const face = look ? Math.atan2(P.y - S.y, P.x - S.x) : Math.atan2(S.vy, S.vx);
+  sombra3d.g.rotation.y = Math.PI / 2 - face;
+}

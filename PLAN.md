@@ -32,7 +32,7 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 - [x] D1. Inicio inolvidable: fiesta al atardecer (música, voladores, gente bailando) → cae la noche, se apagan los faroles, grito, la Patasola se lleva a un niño → persecución por el bosque con cámara de cine. Enganchado en 3 minutos.
 - [x] D2. Abuela junto al fogón: sombras chinescas animadas en la pared con la pista del siguiente mito.
 - [x] D3. Tejo en la tienda: minijuego con mechas que explotan; recompensas.
-- [ ] D4. Sustos bien medidos: farol que parpadea, sombras entre árboles, huellas que aparecen, silbido que se acerca (raros, no constantes).
+- [x] D4. Sustos bien medidos: farol que parpadea, sombras entre árboles, huellas que aparecen, silbido que se acerca (raros, no constantes).
 - [ ] D5. Música que reacciona: tiple tranquilo de día (bambuco/pasillo sintetizado), tambores tensos con un mito cerca.
 - [ ] D6. Álbum de espantos: libro con dibujos que se llena con mitos, ataques robados y fusiones.
 - [ ] D7. Fiestas del pueblo tras vencer cada mito: voladores, música, comida y algo nuevo desbloqueado.
