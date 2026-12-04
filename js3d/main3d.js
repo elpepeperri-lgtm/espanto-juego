@@ -21,7 +21,7 @@ import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra } from './chars3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM } from './chars3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
@@ -121,6 +121,7 @@ function frame(now) {
         slow = 0;
         // primero se bajan sombras y resolución, nunca los personajes
         if (R3.renderer.shadowMap.enabled && dprCap <= 1.5) { R3.renderer.shadowMap.enabled = false; }
+        else if (Post.aoOn) { Post.aoOn = false; }
         else if (Post.on && dprCap <= 1.25) { Post.on = false; }
         else if (dprCap > 1.25) { dprCap -= 0.25; resize(); }
       }
@@ -193,6 +194,8 @@ function render(simDt, rdt) {
   cu.uWarm.value += ((G.isNight ? 0.15 : dusk ? 1 : 0.6) - cu.uWarm.value) * Math.min(1, rdt * 2);
   cu.uExp.value += ((G.isNight ? 1.45 : 1.0) - cu.uExp.value) * Math.min(1, rdt * 2);
   cu.uBloom.value = G.isNight || G.inCave ? 0.65 : 0.5;
+  // borde: azul luna de noche, dorado al atardecer, suave de día
+  if (G.isNight || G.inCave) RIM.value.set(0.45, 0.6, 1.0, 0.55); else if (dusk) RIM.value.set(1.0, 0.65, 0.35, 0.5); else RIM.value.set(1.0, 0.95, 0.85, 0.22);
   Post.render(R3.scene, R3.camera, rdt);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);

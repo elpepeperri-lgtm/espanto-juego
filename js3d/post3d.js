@@ -10,11 +10,37 @@ void main() { vec3 s = texture2D(tSrc, vUv).rgb * 0.227;
   s += texture2D(tSrc, vUv + uDir * 1.385).rgb * 0.316; s += texture2D(tSrc, vUv - uDir * 1.385).rgb * 0.316;
   s += texture2D(tSrc, vUv + uDir * 3.231).rgb * 0.070; s += texture2D(tSrc, vUv - uDir * 3.231).rgb * 0.070;
   gl_FragColor = vec4(s, 1.0); }`;
-const COMP = `uniform sampler2D tScene, tB1, tB2; uniform float uBloom, uExp, uSat, uCon, uWarm, uVig, uT, uGrain; uniform vec2 uRes; varying vec2 vUv;
+// oclusión ambiental en pantalla: oscurece rincones, bases y contactos (da volumen)
+const AO = `uniform sampler2D tDepth; uniform mat4 uProj, uProjInv; uniform vec3 uK[12]; uniform float uR, uStr; varying vec2 vUv;
+vec3 vpos(vec2 uv) { float d = texture2D(tDepth, uv).x; vec4 p = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  float d0 = texture2D(tDepth, vUv).x;
+  if (d0 >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+  vec3 P = vpos(vUv);
+  vec3 N = normalize(cross(dFdx(P), dFdy(P)));
+  vec3 rnd = normalize(vec3(h(vUv * 917.0), h(vUv * 613.0 + 3.1), h(vUv * 311.0 + 7.7)) * 2.0 - 1.0);
+  float occ = 0.0;
+  for (int i = 0; i < 12; i++) {
+    vec3 sd = reflect(uK[i], rnd); if (dot(sd, N) < 0.0) sd = -sd;
+    vec3 S = P + sd * uR;
+    vec4 o = uProj * vec4(S, 1.0); vec2 suv = o.xy / o.w * 0.5 + 0.5;
+    if (suv.x < 0.0 || suv.y < 0.0 || suv.x > 1.0 || suv.y > 1.0) continue;
+    vec3 Q = vpos(suv);
+    float rc = smoothstep(0.0, 1.0, uR / max(abs(P.z - Q.z), 0.001));
+    occ += step(S.z + 0.04 + 0.006 * -P.z, Q.z) * rc;
+  }
+  float ao = 1.0 - occ / 12.0 * uStr;
+  ao = mix(ao, 1.0, smoothstep(28.0, 45.0, -P.z));
+  gl_FragColor = vec4(vec3(clamp(ao, 0.0, 1.0)), 1.0);
+}`;
+const COMP = `uniform sampler2D tAO; uniform float uAO;
+uniform sampler2D tScene, tB1, tB2; uniform float uBloom, uExp, uSat, uCon, uWarm, uVig, uT, uGrain; uniform vec2 uRes; varying vec2 vUv;
 vec3 aces(vec3 x) { x *= 0.75; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 c = texture2D(tScene, vUv).rgb;
+  c *= mix(1.0, texture2D(tAO, vUv).r, uAO);
   vec3 b = texture2D(tB1, vUv).rgb * 0.6 + texture2D(tB2, vUv).rgb * 0.9;
   c += b * uBloom;
   c = aces(c * uExp);
@@ -40,13 +66,20 @@ export const Post = {
     const gl2 = renderer.capabilities.isWebGL2;
     const opt = { type: THREE.HalfFloatType, depthBuffer: true };
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...opt, samples: gl2 ? 4 : 0 });
+    this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
+    this.ao1 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); this.ao2 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
     const lo = { type: THREE.HalfFloatType, depthBuffer: false };
     this.a1 = new THREE.WebGLRenderTarget(4, 4, lo); this.b1 = new THREE.WebGLRenderTarget(4, 4, lo);
     this.a2 = new THREE.WebGLRenderTarget(4, 4, lo); this.b2 = new THREE.WebGLRenderTarget(4, 4, lo);
     const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
     this.mBright = mk(BRIGHT, { tSrc: { value: null }, uThr: { value: 1.25 } });
     this.mBlur = mk(BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    const K = [];
+    for (let i = 0; i < 12; i++) { let x, y, z; do { x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; z = Math.random(); } while (x * x + y * y + z * z > 1 || x * x + y * y + z * z < 0.05); const k = 0.25 + 0.75 * ((i + 1) / 12) ** 2, l = Math.hypot(x, y, z); K.push(new THREE.Vector3(x / l * k, y / l * k, z / l * k)); }
+    this.mAO = mk(AO, { tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uK: { value: K }, uR: { value: 0.6 }, uStr: { value: 1.1 } });
+    this.aoOn = true;
     this.mComp = mk(COMP, {
+      tAO: { value: null }, uAO: { value: 0.9 },
       tScene: { value: null }, tB1: { value: null }, tB2: { value: null },
       uBloom: { value: 0.9 }, uExp: { value: 1.15 }, uSat: { value: 1.2 }, uCon: { value: 1.12 }, uWarm: { value: 0.6 },
       uVig: { value: 0.55 }, uT: { value: 0 }, uGrain: { value: 0.025 }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -60,6 +93,8 @@ export const Post = {
     this.rt.setSize(w, h);
     this.a1.setSize(w >> 1, h >> 1); this.b1.setSize(w >> 1, h >> 1);
     this.a2.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2);
+    this.rt.depthTexture.image.width = w; this.rt.depthTexture.image.height = h;
+    this.ao1.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1);
     this.mComp.uniforms.uRes.value.set(w, h);
   },
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); },
@@ -77,7 +112,14 @@ export const Post = {
     this.blur(this.a1, this.b1, this.a1, this.a1.width, this.a1.height);
     this.mBlur.uniforms.tSrc.value = this.a1.texture; this.mBlur.uniforms.uDir.value.set(0, 0); this.pass(this.mBlur, this.a2);
     this.blur(this.a2, this.b2, this.a2, this.a2.width, this.a2.height);
+    // oclusión a media resolución, suavizada
+    if (this.aoOn) {
+      const a = this.mAO.uniforms; a.tDepth.value = this.rt.depthTexture; a.uProj.value.copy(camera.projectionMatrix); a.uProjInv.value.copy(camera.projectionMatrixInverse);
+      this.pass(this.mAO, this.ao1);
+      this.blur(this.ao1, this.ao2, this.ao1, this.ao1.width, this.ao1.height);
+    }
     const u = this.mComp.uniforms;
+    u.tAO.value = this.ao1.texture; u.uAO.value = this.aoOn ? 0.9 : 0;
     u.tScene.value = this.rt.texture; u.tB1.value = this.a1.texture; u.tB2.value = this.a2.texture; u.uT.value = (u.uT.value + dt * 60) % 1000;
     this.pass(this.mComp, null);
     r.toneMapping = tm;

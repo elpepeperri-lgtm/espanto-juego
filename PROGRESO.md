@@ -101,6 +101,11 @@
   - **Viento:** mueve copas, matas, pasto y flores.
   - Luz del farol más natural (menos naranja) y troncos más claros.
   - Capturas 28–29.
+- 2026-12-04 · **Profundidad (que no se vea plano):**
+  - **Oclusión ambiental en pantalla (SSAO, propia):** oscurece rincones, la base de casas, árboles y rocas, y los contactos con el suelo. Va a media resolución, suavizada y con corrección de profundidad para no manchar paredes. En teléfonos lentos se apaga sola antes que el resto de efectos.
+  - **Luz de borde en los personajes:** azul luna de noche, dorada al atardecer y suave de día; los separa del fondo.
+  - **Suelo con relieve:** textura de relieve más fuerte y fina, y huecos más oscuros y lomas más claras según la forma del terreno.
+  - Captura 30.
 - 2026-12-04 · **.ipa para iPhone:** `.github/workflows/ipa.yml` arma la app en un Mac de GitHub, con Capacitor 6, horizontal, pantalla completa y vibración nativa. Comprueba que el juego va adentro y lo publica en Releases (`ipa-3`, 4 MB). Para instalarla, ver `INSTALAR-IPHONE.md`. Aún no se ha probado en un iPhone de verdad.
 
 ## Pendiente (en este orden)

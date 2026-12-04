@@ -25,6 +25,8 @@ float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
 return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
 mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+// luz de borde compartida (la cambia la hora del día): separa a los personajes del fondo
+export const RIM = { value: new THREE.Vector4(0.5, 0.6, 0.9, 0.35) };
 function clothedMaterial(src, pal) {
   const m = src.clone();
   m.roughness = 0.78; m.metalness = 0;
@@ -37,9 +39,9 @@ function clothedMaterial(src, pal) {
   };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
+    Object.assign(sh.uniforms, U); sh.uniforms.uRim = RIM;
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
-    sh.fragmentShader = 'varying vec3 vBind;\nuniform vec3 uShirt,uPants,uBelt,uShoes,uTint; uniform float uSleeve,uMode,uFlash; uniform float uY[4];\n' + NOISE + '\n' +
+    sh.fragmentShader = 'varying vec3 vBind;\nuniform vec4 uRim;\nuniform vec3 uShirt,uPants,uBelt,uShoes,uTint; uniform float uSleeve,uMode,uFlash; uniform float uY[4];\n' + NOISE + '\n' +
       sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         vec3 bp = vBind; float ax = abs(bp.x);
         float n = n3(bp*26.0)*0.6 + n3(bp*80.0)*0.4;
@@ -65,7 +67,7 @@ function clothedMaterial(src, pal) {
           diffuseColor.rgb = mix(diffuseColor.rgb, uShirt * (0.5 + n*0.6), bp.y < uY[3] ? 1.0 : 0.6);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(uFlash*0.6);\n{ float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition) * -1.0), 0.0, 1.0), 3.0); totalEmissiveRadiance += uRim.rgb * rim * uRim.a; }');
   };
   return m;
 }

@@ -125,7 +125,7 @@ function addCanopyFade(m, amp = 0.12) {
 function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return m; }
 function buildMats() {
   const dt = detailTextures(), bark = barkTextures(), leaf = leafTexture();
-  dt.map.repeat.set(1 / 4, 1 / 4); dt.normal.repeat.set(1 / 4, 1 / 4);
+  dt.map.repeat.set(1 / 3, 1 / 3); dt.normal.repeat.set(1 / 3, 1 / 3); dt.map.anisotropy = dt.normal.anisotropy = 8;
   R3.uP = { value: new THREE.Vector3() };
   R3.uTime = R3.uTime || { value: 0 };
   const atlas = leafAtlas();
@@ -147,7 +147,7 @@ function buildMats() {
   const fm = (col) => { const m = new THREE.MeshStandardMaterial({ map: flowerTex(col), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }); m.onBeforeCompile = (sh) => { addWind(sh, 0.07, false); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + String.fromCharCode(10) + 'normal = normalize(vNormal);'); }; return m; };
   mats = {
     flowers: [fm('#f4f0e8'), fm('#ffd23a'), fm('#c070e0')],
-    ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(0.4, 0.4), vertexColors: true, roughness: 0.95 }),
+    ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 0.92 }),
     trunk: new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95, emissive: 0x120d08 }),
     canopy, frond, guadua, grass: grassM,
     bush: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0xb0d090, roughness: 0.9, emissive: 0x10200a })),
@@ -199,6 +199,11 @@ function buildChunk(cx, cy) {
     const k = j * N + i;
     pos[k * 3] = (x0 + i); pos[k * 3 + 1] = h; pos[k * 3 + 2] = (y0 + j);
     const c = groundColor(xm, ym, h, slope, W.wdepth[Math.min(259, ym) * 360 + Math.min(359, xm)]);
+    // huecos más oscuros, lomas más claras (relieve que se lee)
+    const Hg = W.hgrid, xa = Math.max(0, xm - 1), xb = Math.min(360, xm + 1), ya = Math.max(0, ym - 1), yb = Math.min(260, ym + 1);
+    const lap = (Hg[ym * 361 + xa] + Hg[ym * 361 + xb] + Hg[ya * 361 + xm] + Hg[yb * 361 + xm]) / 4 - h;
+    const sh = 1 - Math.max(-0.12, Math.min(0.3, lap * 0.9));
+    c[0] *= sh; c[1] *= sh; c[2] *= sh;
     col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
     uv[k * 2] = (x0 + i); uv[k * 2 + 1] = (y0 + j);
   }
