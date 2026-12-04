@@ -7,6 +7,7 @@ import { Explore, SPOTS } from '../js/explore.js';
 import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
+import { Perro } from './chars3d.js';
 
 // ---------- objetos en el mundo (una malla instanciada por tipo) ----------
 const meshes = {};
@@ -139,6 +140,36 @@ export function updateProps3d() {
       m.compose(new THREE.Vector3(x / M, h - 0.05, y / M), q2, new THREE.Vector3(0.9, 0.5, 1.4)); mound.setMatrixAt(i, m);
     });
     vert.castShadow = hor.castShadow = true; R3.scene.add(vert, hor, mound);
+    // plaza: banco del abuelo, yunque del herrero, gallinas y el perro del pueblo
+    const woodB = new THREE.MeshStandardMaterial({ color: 0x6a4a2a, roughness: 0.9 });
+    const bench = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.4), woodB); seat.position.y = 0.45; bench.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 0.06), woodB); back.position.set(0, 0.75, -0.2); bench.add(back);
+    for (const sx of [-0.7, 0.7]) for (const sz of [-0.15, 0.15]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.45, 0.07), woodB); l.position.set(sx, 0.22, sz); bench.add(l); }
+    const bS = SPOTS.banco; bench.position.set(bS.x / M, W.height(bS.x, bS.y), bS.y / M); bench.rotation.y = Math.PI / 2 - bS.face;
+    bench.position.x -= Math.cos(bS.face) * 0.18; bench.position.z -= Math.sin(bS.face) * 0.18;
+    bench.traverse((o) => { if (o.isMesh) o.castShadow = true; }); R3.scene.add(bench);
+    const hS = SPOTS.herrero;
+    const anvil = new THREE.Group(); const iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.7, roughness: 0.4 });
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.2), iron); top.position.y = 0.55; anvil.add(top);
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 8), iron); horn.rotation.z = -Math.PI / 2; horn.position.set(0.37, 0.55, 0); anvil.add(horn);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), woodB); base.position.y = 0.25; anvil.add(base);
+    anvil.position.set(hS.x / M + Math.cos(hS.face) * 0.8, W.height(hS.x, hS.y), hS.y / M + Math.sin(hS.face) * 0.8); anvil.traverse((o) => { if (o.isMesh) o.castShadow = true; }); R3.scene.add(anvil);
+    props.hens = [];
+    const henMat = [new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x8a4a22, roughness: 0.9 })], red = new THREE.MeshStandardMaterial({ color: 0xc8201a }), beak = new THREE.MeshStandardMaterial({ color: 0xe0a020 });
+    for (let i = 0; i < 6; i++) {
+      const g = new THREE.Group(), mt = henMat[i % 2];
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mt); b.scale.set(1, 0.85, 1.25); b.position.y = 0.2; g.add(b);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 5), mt); tail.position.set(0, 0.3, -0.15); tail.rotation.x = -0.8; g.add(tail);
+      const head = new THREE.Group(); head.position.set(0, 0.33, 0.12);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), mt); head.add(hd);
+      const cm = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.06), red); cm.position.y = 0.06; head.add(cm);
+      const bk = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4), beak); bk.rotation.x = Math.PI / 2; bk.position.z = 0.07; head.add(bk);
+      g.add(head); g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      R3.scene.add(g); props.hens.push({ g, head, x: SPOTS.gallinas.x + (Math.random() - 0.5) * 3 * M, y: SPOTS.gallinas.y + (Math.random() - 0.5) * 3 * M, a: Math.random() * 6, t: Math.random() * 5 });
+    }
+    props.dog = { x: (ZONES.pueblo.x + 4.5) * M, y: (ZONES.pueblo.y + 0.5) * M, face: 2.4, vx: 0, vy: 0, hitFlash: 0 };
+    props.dogC = new Perro(); props.dogC.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color = new THREE.Color(0x8a5a30); } if (o.isSprite) o.visible = false; });
     // la cueva: bóveda de roca con entrada, cristales que brillan y estalagmitas
     const CV = SPOTS.cueva, ch = W.height(CV.x, CV.y), gap = G.caveGap ?? 2.6;
     const rockT = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.95, side: THREE.DoubleSide, flatShading: true });
@@ -167,6 +198,17 @@ export function updateProps3d() {
     const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
     g.position.copy(l.position); g.scale.set(3, 3, 1); R3.scene.add(g); props.church = l;
   }
+  // gallinas picoteando y caminando un poco; el perro echado al lado del fogón
+  for (const h of props.hens) {
+    h.t += 0.016;
+    if (h.t > 2.5) { h.t = 0; h.a += (Math.random() - 0.5) * 2; }
+    const walk = h.t < 0.8;
+    if (walk) { h.x += Math.cos(h.a) * 18 * 0.016; h.y += Math.sin(h.a) * 18 * 0.016; }
+    if (Math.hypot(h.x - SPOTS.gallinas.x, h.y - SPOTS.gallinas.y) > 3 * M) h.a = Math.atan2(SPOTS.gallinas.y - h.y, SPOTS.gallinas.x - h.x);
+    h.g.position.set(h.x / M, W.height(h.x, h.y), h.y / M); h.g.rotation.y = Math.PI / 2 - h.a;
+    h.head.rotation.x = walk ? Math.sin(h.t * 20) * 0.2 : Math.max(0, Math.sin(h.t * 9)) * 1.1;
+  }
+  if (props.dogC) { props.dogC.sync(props.dog, 0.016); props.dogC.root.scale.set(1.15, 0.75, 1.15); }
   for (const p of props.gates) { const t = p.g.open ? p.y0 - 3 : p.y0; p.grp.position.y += (t - p.grp.position.y) * 0.06; p.grp.visible = p.grp.position.y > p.y0 - 2.8; }
 }
 

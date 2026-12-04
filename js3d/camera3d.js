@@ -67,6 +67,8 @@ const _v = new THREE.Vector3();
 export function updateCamera3p(dt) {
   const c = R3.camera, P = G.player;
   if (!P) return;
+  // modo foto (solo desde la consola, para revisar desde cualquier ángulo)
+  if (G.photo) { const S2 = 1 / 40, T = G.photo.at || P, h0 = gh(T.x, T.y); c.position.set(T.x * S2 + G.photo.x, h0 + G.photo.y, T.y * S2 + G.photo.z); c.lookAt(T.x * S2, h0 + (G.photo.ly ?? 1.1), T.y * S2); G.camYaw = CAM.yaw; return; }
   dt = Math.min(dt, 0.05);
   // giro con el dedo (multitouch: no frena el joystick ni los botones)
   const k = 0.0016 + CAM.sens * 0.0011;
@@ -115,7 +117,7 @@ export function updateCamera3p(dt) {
   CAM.pv.lerp(_v, 1 - Math.exp(-dt * 14));
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), sp = Math.sin(CAM.pitch), cp = Math.cos(CAM.pitch);
   // por encima del hombro derecho
-  const sh = 0.6 + CAM.lockT * 0.15;
+  const sh = 0.85 + CAM.lockT * 0.1; // más al hombro derecho: el campesino no tapa el centro
   const ax = CAM.pv.x + cy * sh, ay = CAM.pv.y, az = CAM.pv.z - sy * sh;
   const zoom = R3.camZoom || 1;
   let want = CAM.dist * zoom * (1 + CAM.lockT * 0.15) * (1 + Math.max(0, CAM.pitch - 0.6) * 0.5);

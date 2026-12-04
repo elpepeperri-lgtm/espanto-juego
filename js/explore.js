@@ -55,6 +55,7 @@ export const Explore = {
     try { G.tut = JSON.parse(localStorage.getItem('esp_tut') || '{}'); } catch (e) { G.tut = {}; }
     this.world = new Vereda(7);
     this.buildTrapiche();
+    this.buildDoors();
     this.buildGates();
     this.buildCave();
     this.makeItems();
@@ -91,6 +92,19 @@ export const Explore = {
     this.items = out;
   },
   // huellas de una sola pata: del puente hasta la guarida (se ven con el farol)
+  // frente de cada puerta (la gente se para ahí, bien en el suelo) y lugares de la plaza
+  buildDoors() {
+    const W = this.world;
+    this.doors = W.houses.map((h) => { const dx = P0.x * M - h.x, dy = P0.y * M - h.y, L = Math.hypot(dx, dy) || 1; const k = ((h.d || 5) / 2 + 1.5) * M; return { x: h.x + dx / L * k, y: h.y + dy / L * k, face: Math.atan2(dy, dx) }; });
+    const D = this.doors;
+    Object.assign(SPOTS, {
+      madre: D[0], tendero: D[1], herrero: D[2], barrendera: D[3], curandera: D[5], cabrera: D[7],
+      banco: { x: (P0.x - 5) * M, y: (P0.y + 6) * M, face: -Math.PI / 2 },
+      arriero: { x: SPOTS.establo.x + 2.2 * M, y: SPOTS.establo.y + 0.5 * M, face: Math.PI },
+      nino: { x: (P0.x + 6) * M, y: (P0.y + 4) * M, face: Math.PI },
+      gallinas: { x: D[3].x + 2 * M, y: D[3].y + 1.5 * M },
+    });
+  },
   // trapiche del cafetal: cerco de piedras con una puerta que solo abren tres pisadas a la vez
   buildTrapiche() {
     const W = this.world, c = SPOTS.chest3, n = 14;
@@ -252,17 +266,22 @@ export const Explore = {
     const q = G.run.quest;
     const mk = (o) => ({ npc: true, vx: 0, vy: 0, face: Math.PI / 2, r: 12, ...o });
     this.npcs = [
-      mk({ id: 'cabrera', female: true, look: 1, x: SPOTS.cabrera.x, y: SPOTS.cabrera.y, anim: q.cabra >= 2 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
-      mk({ id: 'cura', look: 0, x: SPOTS.cura.x, y: SPOTS.cura.y, anim: 'Idle_Loop', priest: true }),
-      mk({ id: 'madre', female: true, look: 0, x: SPOTS.madre.x, y: SPOTS.madre.y, anim: q.kid >= 3 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
-      mk({ id: 'tendero', look: 1, x: SPOTS.tendero.x, y: SPOTS.tendero.y, anim: 'Idle_Loop' }),
+      mk({ id: 'cabrera', dress: 'cabrera', female: true, x: SPOTS.cabrera.x, y: SPOTS.cabrera.y, face: SPOTS.cabrera.face, anim: q.cabra >= 2 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
+      mk({ id: 'cura', dress: 'cura', x: SPOTS.cura.x, y: SPOTS.cura.y, face: Math.PI / 2, anim: 'Idle_Loop', priest: true }),
+      mk({ id: 'madre', dress: 'madre', female: true, x: SPOTS.madre.x, y: SPOTS.madre.y, face: SPOTS.madre.face, anim: q.kid >= 3 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
+      mk({ id: 'tendero', dress: 'tendero', x: SPOTS.tendero.x, y: SPOTS.tendero.y, face: SPOTS.tendero.face, anim: 'Idle_Loop' }),
+      // gente que le da vida al pueblo
+      mk({ id: 'abuelo', dress: 'abuelo', x: SPOTS.banco.x, y: SPOTS.banco.y, face: SPOTS.banco.face, anim: 'Sitting_Idle_Loop', calm: true }),
+      mk({ id: 'barrendera', dress: 'senora', female: true, x: SPOTS.barrendera.x, y: SPOTS.barrendera.y, face: SPOTS.barrendera.face + 1.2, anim: 'Idle_Loop', calm: true, broom: true }),
+      mk({ id: 'arriero', dress: 'arriero', x: SPOTS.arriero.x, y: SPOTS.arriero.y, face: SPOTS.arriero.face, anim: 'Idle_Talking_Loop' }),
+      mk({ id: 'ninoplaza', dress: 'nino', kid: true, x: SPOTS.nino.x, y: SPOTS.nino.y, face: SPOTS.nino.face, anim: 'Dance_Loop' }),
     ];
     // el niño: perdido en la guarida, siguiéndote, o ya en casa
-    if (q.caiman) this.npcs.push(mk({ id: 'minero', look: 1, x: SPOTS.minero.x, y: SPOTS.minero.y, anim: q.minero ? 'Sitting_Idle_Loop' : 'Idle_Torch_Loop' }));
-    if (q.tunda) this.npcs.push(mk({ id: 'curandera', female: true, look: 1, x: SPOTS.curandera.x, y: SPOTS.curandera.y, anim: 'Idle_Torch_Loop' }));
-    if (q.kid >= 3) this.npcs.push(mk({ id: 'herrero', look: 0, x: SPOTS.herrero.x, y: SPOTS.herrero.y, anim: 'Fixing_Kneeling' }));
-    if (q.kid < 3) this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: q.kid >= 2 ? G.player.x + 30 : SPOTS.kid.x, y: q.kid >= 2 ? G.player.y + 30 : SPOTS.kid.y, anim: q.kid >= 2 ? null : 'Crouch_Idle_Loop' }));
-    else this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: SPOTS.madre.x + 40, y: SPOTS.madre.y + 10, anim: 'Dance_Loop' }));
+    if (q.caiman) this.npcs.push(mk({ id: 'minero', dress: 'minero', x: SPOTS.minero.x, y: SPOTS.minero.y, anim: q.minero ? 'Sitting_Idle_Loop' : 'Idle_Torch_Loop' }));
+    if (q.tunda) this.npcs.push(mk({ id: 'curandera', dress: 'curandera', female: true, x: SPOTS.curandera.x, y: SPOTS.curandera.y, face: SPOTS.curandera.face, anim: 'Idle_Torch_Loop' }));
+    if (q.kid >= 3) this.npcs.push(mk({ id: 'herrero', dress: 'herrero', x: SPOTS.herrero.x, y: SPOTS.herrero.y, face: SPOTS.herrero.face, anim: 'Fixing_Kneeling', calm: true }));
+    if (q.kid < 3) this.npcs.push(mk({ id: 'kid', dress: 'nino', kid: true, x: q.kid >= 2 ? G.player.x + 30 : SPOTS.kid.x, y: q.kid >= 2 ? G.player.y + 30 : SPOTS.kid.y, anim: q.kid >= 2 ? null : 'Crouch_Idle_Loop' }));
+    else this.npcs.push(mk({ id: 'kid', dress: 'nino', kid: true, x: SPOTS.madre.x + 40, y: SPOTS.madre.y + 10, anim: 'Dance_Loop' }));
     G.npcs = this.npcs;
   },
   npc(id) { return this.npcs.find((n) => n.id === id); },
@@ -448,7 +467,8 @@ export const Explore = {
     for (const n of this.npcs) {
       const d = Math.hypot(n.x - P.x, n.y - P.y);
       n.near = d < 4 * M;
-      if (n.id !== 'kid' && n.near) n.face = Math.atan2(P.y - n.y, P.x - n.x);
+      // voltean a mirarte cuando te acercas (los que están sentados o trabajando no)
+      if (n.id !== 'kid' && !n.calm && n.near) { const want = Math.atan2(P.y - n.y, P.x - n.x); let d = want - n.face; d = Math.atan2(Math.sin(d), Math.cos(d)); n.face += d * Math.min(1, dt * 4); }
     }
     const kid = this.npc('kid'), madre = this.npc('madre');
     if (!madre) { this.makeNpcs(); return; }

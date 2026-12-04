@@ -90,6 +90,8 @@ function charFor(e) {
   else if (e.kind === 'perro') c = new Perro();
   else if (e.kind === 'fatuo' || e.kind === 'candileja') c = new Flame3D(e, e.kind === 'candileja');
   else c = new Placeholder(e);
+  // capa 2 = personajes (para la máscara de oclusión)
+  if (c.root) c.root.traverse((o) => o.layers.enable(2));
   chars.set(e, c);
   return c;
 }
@@ -212,7 +214,7 @@ function render(simDt, rdt) {
     const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
-  const cine = VEREDA && G.endT > 0 && G.endT < 14;
+  const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo;
   if (!cine && G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
   if (!cine && R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);

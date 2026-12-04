@@ -124,7 +124,23 @@ function addCanopyFade(m, amp = 0.12) {
       if (tt < 0.97 && dd < 2.6) { float dither = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (dither > (dd - 1.0) / 1.6) discard; }`);
   };
 }
-function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return m; }
+// lo que se meta entre la cámara y el campesino se disuelve (troncos, postes, paredes, rocas, matas)
+const FADE_FS = `
+      vec3 fseg = uP - uCam; float ftt = clamp(dot(vFw - uCam, fseg) / max(dot(fseg, fseg), 0.001), 0.0, 1.0);
+      float fdd = length(vFw - (uCam + fseg * ftt));
+      if (ftt < 0.93 && fdd < FADE_R) { float fdi = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898,78.233))) * 43758.5453); if (fdi > (fdd - FADE_R * 0.45) / (FADE_R * 0.55)) discard; }`;
+function occFade(sh, r = 1.1) {
+  sh.uniforms.uP = R3.uP; sh.uniforms.uCam = R3.uCam;
+  sh.vertexShader = 'varying vec3 vFw;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+    #ifdef USE_INSTANCING
+      vFw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+    #else
+      vFw = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    #endif`);
+  sh.fragmentShader = 'uniform vec3 uP, uCam; varying vec3 vFw;' + String.fromCharCode(10) + '#define FADE_R ' + r.toFixed(2) + String.fromCharCode(10) + sh.fragmentShader.replace('void main() {', 'void main() {' + FADE_FS);
+}
+export function fadeMat(m, r) { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, rd) => { if (prev) prev(sh, rd); occFade(sh, r); }; m.customProgramCacheKey = () => 'fade' + r + (prev ? 'p' : ''); return m; }
+function windMat(m, amp = 0.05) { m.onBeforeCompile = (sh) => addWind(sh, amp, true); return fadeMat(m, 1.0); }
 function buildMats() {
   const dt = detailTextures(), bark = barkTextures(), leaf = leafTexture();
   dt.map.repeat.set(1 / 3, 1 / 3); dt.normal.repeat.set(1 / 3, 1 / 3); dt.map.anisotropy = dt.normal.anisotropy = 8;
@@ -151,13 +167,13 @@ function buildMats() {
   mats = {
     flowers: [fm('#f4f0e8'), fm('#ffd23a'), fm('#c070e0')],
     ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 0.92 }),
-    trunk: new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95, emissive: 0x120d08 }),
+    trunk: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95, emissive: 0x120d08 }), 1.0),
     canopy, frond, guadua, grass: grassM,
     bush: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0xb0d090, roughness: 0.9, emissive: 0x10200a })),
     cafe: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0x80b060, roughness: 0.7, emissive: 0x0c1a08 })),
     frail: new THREE.MeshStandardMaterial({ color: 0x9aa58a, roughness: 1, side: THREE.DoubleSide }),
     frailT: new THREE.MeshStandardMaterial({ color: 0x4a3c2c, roughness: 1 }),
-    rock: new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xffffff }),
+    rock: fadeMat(new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xffffff }), 1.3),
   };
 }
 
@@ -413,7 +429,9 @@ function buildPueblo() {
       c.position.set(x, W.height(o.x - 9 * M, o.y), z); g.add(c);
     }
   }
-  root.add(mergeStatic(g, (m) => m.userData.keep));
+  const merged = mergeStatic(g, (m) => m.userData.keep);
+  merged.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.faded) { o.material.userData.faded = true; fadeMat(o.material, 1.6); } });
+  root.add(merged);
 }
 export function setHouseLit(id, lit) {
   const h = houseMats[id]; if (!h) return;
@@ -616,7 +634,11 @@ export function updateWorld3d(dt) {
   mats.canopy.emissiveIntensity = dayK ? 1 : 0.06;
   R3.uTime.value += dt;
   const ek = G.isNight ? 'night' : c > 0.52 || c < 0.04 ? 'dusk' : 'day';
-  if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; } }
+  if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; }
+    // luz del cielo desde todas partes: rellena las caras verticales (personajes, casas, troncos)
+    R3.scene.environment = tex; }
+  R3.scene.environmentIntensity = G.isNight ? 0.35 : 0.75;
+  R3.hemi.intensity *= G.isNight ? 1 : 0.7;
   for (const m of env.water) { m.normalMap.offset.y -= dt * 0.12; m.normalMap.offset.x += dt * 0.02; m.color.lerpColors(WATER_NIGHT, WATER_DAY, G.daylight ? 1 : 0); }
   if (env.fire) { const f = 0.85 + Math.sin(env.t * 11) * 0.08 + Math.sin(env.t * 7.3) * 0.07; env.fire.light.intensity = 30 * f; env.fire.sprite.scale.set(1.3 * f, 1.8 * f, 1); }
 }

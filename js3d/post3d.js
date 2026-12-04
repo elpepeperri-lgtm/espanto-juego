@@ -34,13 +34,14 @@ void main() {
   ao = mix(ao, 1.0, smoothstep(28.0, 45.0, -P.z));
   gl_FragColor = vec4(vec3(clamp(ao, 0.0, 1.0)), 1.0);
 }`;
-const COMP = `uniform sampler2D tAO; uniform float uAO;
+const COMP = `uniform sampler2D tAO, tMask; uniform float uAO;
 uniform sampler2D tScene, tB1, tB2; uniform float uBloom, uExp, uSat, uCon, uWarm, uVig, uT, uGrain; uniform vec2 uRes; varying vec2 vUv;
 vec3 aces(vec3 x) { x *= 0.75; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 c = texture2D(tScene, vUv).rgb;
-  c *= mix(1.0, texture2D(tAO, vUv).r, uAO);
+  // los personajes no reciben oclusión (su ropa contra el cuerpo los oscurecía)
+  c *= mix(1.0, texture2D(tAO, vUv).r, uAO * (1.0 - texture2D(tMask, vUv).r));
   vec3 b = texture2D(tB1, vUv).rgb * 0.6 + texture2D(tB2, vUv).rgb * 0.9;
   c += b * uBloom;
   c = aces(c * uExp);
@@ -67,7 +68,8 @@ export const Post = {
     const opt = { type: THREE.HalfFloatType, depthBuffer: true };
     this.rt = new THREE.WebGLRenderTarget(4, 4, { ...opt, samples: gl2 ? 4 : 0 });
     this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
-    this.ao1 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); this.ao2 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+    this.ao1 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
+    this.mask = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true }); this.white = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.ao2 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
     const lo = { type: THREE.HalfFloatType, depthBuffer: false };
     this.a1 = new THREE.WebGLRenderTarget(4, 4, lo); this.b1 = new THREE.WebGLRenderTarget(4, 4, lo);
     this.a2 = new THREE.WebGLRenderTarget(4, 4, lo); this.b2 = new THREE.WebGLRenderTarget(4, 4, lo);
@@ -79,7 +81,7 @@ export const Post = {
     this.mAO = mk(AO, { tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uK: { value: K }, uR: { value: 0.6 }, uStr: { value: 1.1 } });
     this.aoOn = true;
     this.mComp = mk(COMP, {
-      tAO: { value: null }, uAO: { value: 0.9 },
+      tAO: { value: null }, tMask: { value: null }, uAO: { value: 0.9 },
       tScene: { value: null }, tB1: { value: null }, tB2: { value: null },
       uBloom: { value: 0.9 }, uExp: { value: 1.15 }, uSat: { value: 1.2 }, uCon: { value: 1.12 }, uWarm: { value: 0.6 },
       uVig: { value: 0.55 }, uT: { value: 0 }, uGrain: { value: 0.025 }, uRes: { value: new THREE.Vector2(1, 1) },
@@ -94,7 +96,7 @@ export const Post = {
     this.a1.setSize(w >> 1, h >> 1); this.b1.setSize(w >> 1, h >> 1);
     this.a2.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2);
     this.rt.depthTexture.image.width = w; this.rt.depthTexture.image.height = h;
-    this.ao1.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1);
+    this.ao1.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.mask.setSize(w >> 1, h >> 1);
     this.mComp.uniforms.uRes.value.set(w, h);
   },
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.qc); },
@@ -116,10 +118,15 @@ export const Post = {
     if (this.aoOn) {
       const a = this.mAO.uniforms; a.tDepth.value = this.rt.depthTexture; a.uProj.value.copy(camera.projectionMatrix); a.uProjInv.value.copy(camera.projectionMatrixInverse);
       this.pass(this.mAO, this.ao1);
+      // máscara de personajes (capa 2) a media resolución
+      const bg = scene.background, ov = scene.overrideMaterial, cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+      scene.background = null; scene.overrideMaterial = this.white; camera.layers.set(2);
+      r.setRenderTarget(this.mask); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, camera);
+      camera.layers.set(0); scene.overrideMaterial = ov; scene.background = bg; r.setClearColor(cc, ca);
       this.blur(this.ao1, this.ao2, this.ao1, this.ao1.width, this.ao1.height);
     }
     const u = this.mComp.uniforms;
-    u.tAO.value = this.ao1.texture; u.uAO.value = this.aoOn ? 0.9 : 0;
+    u.tAO.value = this.ao1.texture; u.tMask.value = this.mask.texture; u.uAO.value = this.aoOn ? 0.9 : 0;
     u.tScene.value = this.rt.texture; u.tB1.value = this.a1.texture; u.tB2.value = this.a2.texture; u.uT.value = (u.uT.value + dt * 60) % 1000;
     this.pass(this.mComp, null);
     r.toneMapping = tm;

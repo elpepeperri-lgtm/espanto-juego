@@ -1,6 +1,7 @@
 // Personajes 3D con los cuerpos CC0 de Quaternius (Universal Base Characters) y la Universal Animation Library.
 // Ropa pintada sobre el cuerpo, ruana con esqueleto, sombrero, machete y farol. Todo reutiliza 2 cuerpos.
 import * as THREE from 'three';
+import { shell, ruana, clothTex, skirt } from './cloth3d.js';
 import { GLTFLoader } from '../lib/three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from '../lib/three/examples/jsm/utils/SkeletonUtils.js';
 import { G } from '../js/state.js';
@@ -289,9 +290,22 @@ class Char {
 // ---------- El campesino ----------
 export class Campesino extends Char {
   constructor() {
-    super('hombre', { mode: 1, shirt: 0xd2c8b0, pants: 0x3e3426, belt: 0x22170e, shoes: 0xcdbf9e, sleeve: 0.52, tint: 0xc89a78 }, ['cejas']);
+    super('hombre', { mode: 0, tint: 0xc08c66 }, ['cejas']);
     const B = this.B;
-    this.ruana = ruanaMesh(B, woolTexture(['#2b2019', '#4a3426', '#1a120d', '#6a4a30']));
+    // ropa con volumen: camisa blanca, pantalón de dril, alpargatas y pelo corto
+    const shirtM = new THREE.MeshStandardMaterial({ map: clothTex('camisa', '#e8e2d2', '#9a9080', [[0.3, 1, 'rgba(90,110,150,0.25)'], [0.7, 1, 'rgba(90,110,150,0.25)']]), roughness: 0.9 });
+    const pantsM = new THREE.MeshStandardMaterial({ map: clothTex('dril', '#8c7a5c', '#4a3e2e'), roughness: 0.95 });
+    const shoeM = new THREE.MeshStandardMaterial({ map: clothTex('fique', '#d8c8a0', '#6a5030', [[0.85, 30, '#3a2a1a']]), roughness: 1 });
+    const hairM = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.8 });
+    this.shirt = shell(B, (x, y) => (y > 0.9 && y < 1.53 && Math.abs(x) < 0.21) || (y > 1.34 && y < 1.6 && Math.abs(x) >= 0.15 && Math.abs(x) < 0.56), (x, y) => 0.016 + (y < 1.1 && Math.abs(x) < 0.2 ? 0.01 : 0), shirtM, 4);
+    this.pants = shell(B, (x, y) => y > 0.1 && y < 1.0 && Math.abs(x) < 0.3, (x, y) => 0.018 + Math.max(0, 0.75 - y) * 0.04, pantsM, 4);
+    this.shoes = shell(B, (x, y) => y < 0.13, () => 0.012, shoeM, 6);
+    this.hairS = shell(B, (x, y, z) => y > 1.67 && (z < 0.02 || y > 1.78), () => 0.011, hairM, 8);
+    // la ruana: lana de rayas colgada en la pose de reposo
+    this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true);
+    const ruM = new THREE.MeshStandardMaterial({ map: woolTexture(['#86705a', '#3a2c20', '#b8986a', '#d8c49a']), roughness: 1, side: THREE.DoubleSide });
+    this.ruana = ruana(B, ruM, { half: 0.72, len: 0.7 });
+    this.extras.push(shirtM, pantsM, shoeM, hairM);
     const head = bonePosM(B, 'Head');
     this.hat = sombrero('vueltiao');
     attachAt(B.model, B.bones.Head, this.hat, [head.x, B.dims.maxY - 0.07, head.z + 0.01], [-0.06, 0, 0]);
@@ -321,6 +335,9 @@ export class Campesino extends Char {
     else this.locomotion(p);
     if (p.state !== 'attack') this.attackKey++;
     this.mixer.update(dt);
+    // la ruana se queda atrás y se levanta al correr
+    const spd = Math.hypot(p.vx, p.vy) * S, swv = this.ruana.userData.swing;
+    if (swv) { swv.z += (-Math.min(0.22, spd * 0.035) - swv.z) * Math.min(1, dt * 6); swv.y += (Math.min(0.08, spd * 0.012) - swv.y) * Math.min(1, dt * 6); }
     this.root.updateMatrixWorld(true);
     // machete de oro (cofre del trapiche)
     if (G.goldMachete && !this.gold) { this.gold = true; const st = this.machete.userData.steel; st.color.set(0xffc84a); st.emissive = new THREE.Color(0x6a4000); st.emissiveIntensity = 0.5; }
@@ -400,16 +417,77 @@ const VILLAGER_PALS = [
   { mode: 2, shirt: 0x9a7a3a, sleeve: 0.45, tint: 0xb08060, Y: [0.48, 0, 0, 1.44] },
   { mode: 2, shirt: 0x3a6a8a, sleeve: 0.45, tint: 0xc09070, Y: [0.48, 0, 0, 1.44] },
 ];
+// ---------- ropa de la gente del pueblo (capas con volumen, como el campesino) ----------
+const matCache = {};
+function cloth(key, base, thread, stripes) { return matCache[key] || (matCache[key] = new THREE.MeshStandardMaterial({ map: clothTex(key, base, thread, stripes), roughness: 0.92 })); }
+function plain(col, r = 0.85) { const k = 'p' + col; return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({ color: col, roughness: r })); }
+const DRESS = {
+  // señora con delantal
+  senora: { female: true, skin: 0xb88a68, shirt: ['blusa1', '#c86a5a', '#7a3a30'], skirt: ['falda1', '#3a4a6a', '#20283a'], hem: 0.2, apron: true },
+  cabrera: { female: true, skin: 0xa87a58, shirt: ['blusa2', '#e8d8a8', '#9a8a60'], skirt: ['falda2', '#6a3a2a', '#3a2016'], hem: 0.25, hat: 'aguadeño' },
+  curandera: { female: true, skin: 0x9a6a4a, shirt: ['blusa3', '#5a3a6a', '#2a1a34'], skirt: ['falda3', '#2a2a2a', '#111111'], hem: 0.14, shawl: true },
+  madre: { female: true, skin: 0xc09070, shirt: ['blusa4', '#e8e0d0', '#a09888', [[0.4, 2, 'rgba(60,120,80,0.4)']]], skirt: ['falda4', '#7a5a3a', '#4a3424'], hem: 0.22, apron: true },
+  abuelo: { skin: 0xb08060, shirt: ['camisaA', '#f0ece0', '#a0a090'], pants: ['pantA', '#3a3a3a', '#1a1a1a'], hat: 'aguadeño', beard: true, cane: true, scale: 0.97 },
+  arriero: { skin: 0xa07050, shirt: ['camisaB', '#e8e0cc', '#988f7c'], pants: ['pantB', '#6a5a40', '#3a3024'], hat: 'aguadeño', carriel: true, mulera: true },
+  tendero: { skin: 0xc09474, shirt: ['camisaC', '#7a9ab8', '#4a6a88'], pants: ['pantC', '#4a4032', '#2a2418'], apron: true, hat: 'aguadeño' },
+  herrero: { skin: 0x8a5a3a, shirt: ['camisaD', '#5a5048', '#2a2620'], pants: ['pantD', '#3a3028', '#1a1612'], leather: true, sleeveless: true },
+  minero: { skin: 0x9a6a4a, shirt: ['camisaE', '#7a6a58', '#4a4034'], pants: ['pantE', '#4a3a2a', '#2a2018'], hat: 'negro' },
+  cura: { skin: 0xc09070, robe: true },
+  nino: { kid: true, skin: 0xc49070, shirt: ['camisaN', '#c84a3a', '#7a2a20'], pants: ['pantN', '#4a5a7a', '#2a3448'], short: true },
+};
 export class Villager extends Char {
   constructor(e) {
-    const female = e.female, pal = e.priest ? { mode: 1, shirt: 0x121212, pants: 0x121212, shoes: 0x0a0a0a, sleeve: 0.62, tint: 0xb08060 } : VILLAGER_PALS[(e.look || 0) % 2 + (female ? 2 : 0)];
-    super(female ? 'mujer' : 'hombre', pal, female ? ['pelo_largo'] : ['cejas'], e.kid ? 0.62 : 1);
-    if (!female && !e.kid && !e.priest) { const head = bonePosM(this.B, 'Head'); const h = sombrero('aguadeño'); attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
+    const D = DRESS[e.dress] || (e.priest ? DRESS.cura : e.kid ? DRESS.nino : e.female ? DRESS.senora : DRESS.arriero);
+    const female = !!D.female;
+    super(female ? 'mujer' : 'hombre', { mode: 0, tint: D.skin }, female ? ['pelo_largo'] : D.beard ? ['cejas', 'barba'] : ['cejas'], (D.kid || e.kid ? 0.62 : 1) * (D.scale || 1));
+    const B = this.B;
+    const torso = (x, y) => y > 0.9 && y < (female ? 1.45 : 1.53) && Math.abs(x) < 0.21;
+    const arms = (x, y) => y > 1.34 && y < 1.6 && Math.abs(x) >= 0.15 && Math.abs(x) < (D.sleeveless ? 0.17 : 0.5);
+    if (D.robe) {
+      // sotana negra hasta los pies con cuello blanco
+      shell(B, (x, y) => (torso(x, y) || arms(x, y) || (y > 0.08 && y <= 0.95 && Math.abs(x) < 0.32)), (x, y) => (y < 0.95 ? 0.03 + (0.95 - y) * 0.18 : 0.02), cloth('sotana', '#121212', '#2a2a2a'), 4);
+      shell(B, (x, y, z) => y > 1.5 && y < 1.56 && Math.abs(x) < 0.08, () => 0.026, plain(0xf2f2f2), 6);
+    } else {
+      if (D.shirt) shell(B, (x, y) => torso(x, y) || arms(x, y), (x, y) => 0.016, cloth(...D.shirt), 4);
+      if (D.pants) shell(B, (x, y) => y > (D.short ? 0.58 : 0.1) && y < 1.0 && Math.abs(x) < 0.3, (x, y) => 0.018 + Math.max(0, 0.75 - y) * 0.035, cloth(...D.pants), 4);
+      if (D.skirt) {
+        // falda que se abre: las dos piernas se inflan hasta juntarse
+        // las piernas por dentro con algo de color (por si se asoman) y la falda como tubo de tela
+        shell(B, (x, y) => y > 0.1 && y < 1.0 && Math.abs(x) < 0.3, () => 0.01, plain(0x2a2018), 4);
+        skirt(B, cloth(...D.skirt).clone(), { top: 1.0, hem: D.hem, flare: 0.14 });
+        if (D.apron) skirt(B, plain(0xf0ece2, 0.95).clone(), { top: 0.98, hem: D.hem + 0.1, flare: 0.14, arc: 0.32, front: 0.012 });
+      } else if (D.apron) shell(B, (x, y, z) => y > 0.4 && y < 1.3 && Math.abs(x) < 0.19 && z > 0.02, (x, y) => 0.034 + Math.max(0, 1.0 - y) * 0.05, plain(0xf0ece2, 0.95), 4);
+      if (D.leather) shell(B, (x, y, z) => y > 0.45 && y < 1.4 && Math.abs(x) < 0.19 && z > 0.02, (x, y) => 0.036 + Math.max(0, 1.0 - y) * 0.05, plain(0x4a2e1a, 0.6), 4);
+      if (!D.kid) shell(B, (x, y) => y < 0.12, () => 0.012, cloth('fique', '#d8c8a0', '#6a5030', [[0.85, 30, '#3a2a1a']]), 6);
+    }
+    if (female) for (const m of this.meshes) if (m.geometry && m !== B.body && m.material && m.material.color && m.name !== 'Eyes') { /* pelo: color natural */ }
+    const head = bonePosM(B, 'Head');
+    if (D.hat) { const h = sombrero(D.hat); attachAt(this.model, this.bones.Head, h, [head.x, B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
+    if (D.shawl) { const sh = new THREE.MeshStandardMaterial({ map: woolTexture(['#5a2a4a', '#2a1020', '#a06a8a', '#c8a0b8']), roughness: 1, side: THREE.DoubleSide }); this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true); ruana(B, sh, { half: 0.45, len: 0.35 }); }
+    // objetos en la mano: a lo largo del brazo en pose T, así apuntan al suelo cuando el brazo cuelga
+    const inHand = (obj, len) => { const hr = bonePosM(B, 'hand_r'), sx = Math.sign(hr.x) || -1; attachAt(this.model, this.bones.hand_r, obj, [hr.x + sx * (len / 2 + 0.03), hr.y, hr.z + 0.03], [0, 0, Math.PI / 2]); return obj; };
+    if (D.cane) inHand(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.95, 6), plain(0x5a3a20)), 0.95);
+    if (D.carriel) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.17, 0.07), plain(0x6a3a1a, 0.5));
+      const sp = bonePosM(B, 'pelvis'); attachAt(this.model, this.bones.pelvis, bag, [sp.x + 0.2, sp.y - 0.06, sp.z + 0.02]);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.75, 0.012), plain(0x4a2a12)); const s3 = bonePosM(B, 'spine_03'); attachAt(this.model, this.bones.spine_03, strap, [s3.x, s3.y - 0.15, s3.z + 0.14], [0, 0, 0.55]);
+    }
+    if (D.mulera) { const mu = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.01), plain(0xf0ece0, 0.95)); const ul = bonePosM(B, 'clavicle_l'); attachAt(this.model, this.bones.spine_03, mu, [ul.x + 0.12, ul.y - 0.18, ul.z + 0.02], [0.1, 0, 0.1]); }
+    if (D.beard) for (const m of this.meshes) if (m.name && /beard|barba/i.test(m.name) && m.material) { m.material = m.material.clone(); m.material.color = new THREE.Color(0xd8d4cc); }
+    for (const m of this.meshes) if (m.material) { m.castShadow = true; }
+    if (e.broom) {
+      const g = new THREE.Group(); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6), plain(0x8a6a3a)); st.position.y = -0.25; g.add(st);
+      const br = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8, 1, true), plain(0xc8a860, 1)); br.position.y = -0.9; g.add(br);
+      const hr = bonePosM(B, 'hand_r'), sx = Math.sign(hr.x) || -1; const piv = new THREE.Group(); piv.add(g); g.rotation.z = sx * Math.PI / 2;
+      attachAt(this.model, this.bones.hand_r, piv, [hr.x + sx * 0.04, hr.y, hr.z + 0.03]); this.broomG = g;
+    }
     this.eyesOn = false;
+    this.calm = /Sitting|Fixing|Push|Kneel/.test(e.anim || '');
   }
   sync(e, dt) {
     this.place(e.x, e.y, e.face);
     if (e.anim) this.play(e.anim, { fade: 0.3 }); else this.locomotion(e, 50, 110, 200);
+    if (this.broomG) { this.bt = (this.bt || 0) + dt; this.broomG.rotation.x = Math.sin(this.bt * 3.2) * 0.45; }
     this.mixer.update(dt);
     // la Tunda disfrazada no tiene sombra
     for (const m of this.meshes) m.castShadow = !e.noShadow;
