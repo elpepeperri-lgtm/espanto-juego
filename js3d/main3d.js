@@ -24,8 +24,9 @@ import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
 import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP } from './chars3d.js';
-import { updateCuento3d, updateTejo3d, drawTejoHUD, updateSustos3d, updateFiesta3d, updateMir3d } from './explore3d.js';
+import { updateCuento3d, updateTejo3d, drawTejoHUD, updateSustos3d, updateFiesta3d, updateMir3d, updateFog3d } from './explore3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
+import { Viaje } from '../js/viaje.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -176,7 +177,8 @@ function frame(now) {
   }
   Audio.update();
   // mapa abierto: cualquier toque lo cierra
-  if (G.state === 'map' && Input.taps.length) { Input.taps.length = 0; G.state = 'play'; Input.clearAll(); Audio.play('ui'); }
+  // D10: tocar una fogata prendida viaja allá; tocar en otro lado cierra
+  if (G.state === 'map' && Input.taps.length) { const ts = Input.taps.splice(0); if (!ts.some((t) => t.x !== undefined && Viaje.mapTap(t))) { G.state = 'play'; Input.clearAll(); Audio.play('ui'); } else Input.clearAll(); }
   handleTaps();
   Input.update();
   for (const t of Input.toggles.splice(0)) {
@@ -275,7 +277,7 @@ function render(simDt, rdt) {
   if (IN && IN.bars > 0.01) { const bh = G.H * 0.11 * IN.bars; hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, bh); hx.fillRect(0, G.H - bh, G.W, bh); }
   const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo || !!(G.intro && G.intro.shot) || !!G.cuento || !!G.tejo || !!(G.fiesta && G.fiesta.shot) || !!(G.mirador && G.mirador.shot);
   if (IN && IN.phase !== 'guarida' && !((IN === G.fiesta || IN === G.mirador) && !IN.shot) && G.state === 'play') drawSkip(hx, IN);
-  if (VEREDA) { updateCuento3d(); updateTejo3d(rdt); updateSustos3d(); updateFiesta3d(); updateMir3d(); if (G.tejo && G.state === 'play') drawTejoHUD(hx); }
+  if (VEREDA) { updateCuento3d(); updateTejo3d(rdt); updateSustos3d(); updateFiesta3d(); updateMir3d(); updateFog3d(); if (G.tejo && G.state === 'play') drawTejoHUD(hx); }
   if (!cine && G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
   if (!cine && R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);

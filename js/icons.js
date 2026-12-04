@@ -278,4 +278,11 @@ export const Icons = {
   },
   arrow(c, s) { c.beginPath(); c.moveTo(s * 0.55, 0); c.lineTo(-s * 0.35, -s * 0.62); c.lineTo(-s * 0.15, 0); c.lineTo(-s * 0.35, s * 0.62); c.closePath(); c.fill(); },
   close(c, s) { c.save(); c.rotate(Math.PI / 4); c.fillRect(-s * 0.13, -s * 0.7, s * 0.26, s * 1.4); c.fillRect(-s * 0.7, -s * 0.13, s * 1.4, s * 0.26); c.restore(); },
+  // D10 · fogata: llama sobre dos leños cruzados
+  fire(c, s) {
+    c.beginPath(); c.moveTo(0, -s * 0.85); c.quadraticCurveTo(s * 0.55, -s * 0.2, s * 0.32, s * 0.25); c.quadraticCurveTo(s * 0.12, s * 0.42, 0, s * 0.42);
+    c.quadraticCurveTo(-s * 0.12, s * 0.42, -s * 0.32, s * 0.25); c.quadraticCurveTo(-s * 0.55, -s * 0.2, 0, -s * 0.85); c.fill();
+    c.save(); c.rotate(0.35); c.fillRect(-s * 0.7, s * 0.5, s * 1.4, s * 0.16); c.restore();
+    c.save(); c.rotate(-0.35); c.fillRect(-s * 0.7, s * 0.5, s * 1.4, s * 0.16); c.restore();
+  },
 };

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, R3 } from './scene3d.js';
 
 const N = 420;
-const COLS = { white: [1, 0.97, 0.9], gold: [1, 0.78, 0.3], red: [1, 0.3, 0.15], orange: [1, 0.55, 0.15], purple: [0.75, 0.5, 1], cyan: [0.5, 0.9, 1] };
+const COLS = { white: [1, 0.97, 0.9], gold: [1, 0.78, 0.3], red: [1, 0.3, 0.15], orange: [1, 0.55, 0.15], purple: [0.75, 0.5, 1], cyan: [0.5, 0.9, 1], green: [0.6, 1, 0.5] };
 export const Sparks = {
   init() {
     this.p = [];

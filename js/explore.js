@@ -17,6 +17,8 @@ import { Sustos } from './sustos.js';
 import { Album } from './album.js';
 import { Fiesta } from './fiesta.js';
 import { Mirador } from './mirador.js';
+import { Viaje } from './viaje.js';
+import { Ritmo } from './ritmo.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -63,6 +65,7 @@ export const Explore = {
     this.world = new Vereda(7);
     this.buildTrapiche();
     this.buildDoors();
+    Viaje.init(this.world, SPOTS);
     this.buildGates();
     this.buildCave();
     this.makeItems();
@@ -272,7 +275,7 @@ export const Explore = {
     G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
     Input.clearAll();
     Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
-    if (G.fiesta) Fiesta.end(this); G.intro = null; G.mirador = null; G.lampK = 1;
+    if (G.fiesta) Fiesta.end(this); G.intro = null; G.mirador = null; G.guia = null; G.lastEvent = undefined; G.lampK = 1;
     // partida nueva por primera vez: el inicio con la fiesta y la Patasola
     if (!s && !introDone() && !G.noIntro) { G.run.weatherT = 240; Intro.start(this, { lair: SPOTS.lair, kid: SPOTS.kid }); }
   },
@@ -416,6 +419,7 @@ export const Explore = {
     this.updateBoss(P, dt);
     Nights.update(dt, R, P, W, inPueblo, night, this.lv());
     Sustos.update(dt, P, R, W, inPueblo, night);
+    Ritmo.update(dt, P, R, W, inPueblo, night, this.lv());
     // D5: la música sigue la luz del día y al mito más cercano
     { let dn = 1e9; for (const e of G.enemies) if (!e.dead && !e.untouchable) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < dn) dn = d; if (d < 14 * M && e.spawnT <= 0 && !Album.d.seen[e.kind]) Album.seen(e.kind); }
       const day = Math.max(0, Math.min(1, Math.min((G.clock - 0.02) / 0.08, (0.6 - G.clock) / 0.07)));

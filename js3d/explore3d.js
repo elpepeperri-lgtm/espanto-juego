@@ -12,6 +12,7 @@ import { CUENTO_POS, Cuento } from '../js/cuento.js';
 import { TEJO } from '../js/tejo.js';
 import { MESA } from '../js/fiesta.js';
 import { MIRADORES } from '../js/mirador.js';
+import { Viaje } from '../js/viaje.js';
 import { Sparks } from './fx3d.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -485,6 +486,23 @@ export function drawMap(c) {
   for (const it of Explore.items) if (it.type === 'vela' && !R.picked.has(it.id) && seen(it.x, it.y)) { [x, y] = at(it.x, it.y); ic(c, 'candle', x, y, 5 * u, '#ffd27a'); }
   // recodo del Mohán
   if (!q.mohan && seen(SPOTS.mohan.x, SPOTS.mohan.y)) { [x, y] = at(SPOTS.mohan.x, SPOTS.mohan.y); ic(c, 'wave', x, y, 7 * u, '#7fc8ff'); }
+  // D10: fogatas de viaje (las prendidas se tocan para ir allá; las apagadas ya vistas, piedras grises)
+  Viaje.rects.length = 0;
+  const calm = Viaje.calm(P);
+  for (const p of Viaje.points()) {
+    const lit = Viaje.lit(p, q);
+    if (p.home) continue;
+    if (!lit && !seen(p.x, p.y)) continue;
+    [x, y] = at(p.x, p.y);
+    if (!lit) { c.fillStyle = 'rgba(150,150,150,0.5)'; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.26) * 5 * u, y + Math.sin(k * 1.26) * 5 * u, 1.6 * u, 0, Math.PI * 2); c.fill(); } continue; }
+    const pu = 0.5 + 0.5 * Math.sin(G.realTime * 4 + p.x), den = G.realTime - (p.denyT || -9) < 0.5, sh = den ? Math.sin(G.realTime * 60) * 3 * u : 0;
+    c.fillStyle = 'rgba(14,18,30,0.75)'; c.beginPath(); c.arc(x + sh, y, 11 * u, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = den ? 'rgba(255,90,70,0.9)' : `rgba(255,170,80,${calm ? 0.45 + 0.4 * pu : 0.3})`; c.lineWidth = 2; c.stroke();
+    ic(c, 'fire', x + sh, y, 7 * u, calm ? '#ffb050' : 'rgba(255,176,80,0.5)');
+    Viaje.rects.push({ x, y, r: 12 * u, p });
+  }
+  // el pueblo también es fogata (siempre prendida)
+  { const ph = Viaje.points().find((p) => p.home); if (ph) { [x, y] = at(ph.x, ph.y); Viaje.rects.push({ x, y: y - 6 * u, r: 13 * u, p: ph }); c.strokeStyle = `rgba(255,170,80,${calm ? 0.5 : 0.25})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y - 6 * u, 13 * u, 0, Math.PI * 2); c.stroke(); } }
   // tú (flecha hacia donde mira la cámara)
   [x, y] = at(P.x, P.y);
   c.save(); c.translate(x, y); c.rotate(-(G.camYaw || 0));
@@ -857,4 +875,58 @@ export function updateMir3d() {
     it.glow.visible = it.flame.visible = on;
     if (on) { it.glow.material.opacity = 0.7 * f; const y = 1.0 + Math.sin(t * 1.3 + i) * 0.15; it.glow.position.y = it.flame.position.y = y; const s = 2.6 + f * 1.2; it.glow.scale.set(s, s, 1); }
   });
+}
+
+// ---------- D10 · fogatas de viaje prendidas y la lucecita que guía ----------
+let fog3d = null;
+function buildFog3d() {
+  const W = G.world, g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0x6a665e, roughness: 0.95 }), log = new THREE.MeshStandardMaterial({ color: 0x4a3018, roughness: 0.9 });
+  const items = Viaje.points().filter((p) => !p.home).map((p) => {
+    const h = W.height(p.x, p.y), f = new THREE.Group(); f.position.set(p.x / M, h, p.y / M); g.add(f);
+    for (let k = 0; k < 8; k++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stone); s.position.set(Math.cos(k / 8 * Math.PI * 2) * 0.45, 0.06, Math.sin(k / 8 * Math.PI * 2) * 0.45); s.scale.y = 0.7; f.add(s); }
+    for (const r of [0.5, -0.6, 1.9]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 6), log); l.rotation.z = Math.PI / 2 - 0.25; l.rotation.y = r; l.position.y = 0.1; f.add(l); }
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xff8a30, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    glow.scale.set(1.6, 1.6, 1); glow.position.y = 0.45; f.add(glow);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 7), new THREE.MeshBasicMaterial({ color: 0xffb040 })); flame.position.y = 0.38; f.add(flame);
+    return { p, f, glow, flame };
+  });
+  const light = new THREE.PointLight(0xff9040, 0, 9, 1.6); g.add(light);
+  const guia = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe08a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0, fog: false }));
+  g.add(guia); g.add(core);
+  R3.scene.add(g);
+  fog3d = { g, items, light, guia, core };
+}
+export function updateFog3d() {
+  const R = G.run; if (!R || !G.world || G.state === 'title') { if (fog3d) fog3d.g.visible = false; return; }
+  if (!fog3d) buildFog3d();
+  fog3d.g.visible = true;
+  const q = R.quest, t = G.realTime, P = G.player;
+  let best = null, bd = 20 * M;
+  for (const it of fog3d.items) {
+    const on = Viaje.lit(it.p, q); it.f.visible = on || Math.hypot(P.x - it.p.x, P.y - it.p.y) < 60 * M;
+    it.glow.visible = it.flame.visible = on;
+    if (!on) continue;
+    const fl = 0.8 + 0.2 * Math.sin(t * 11 + it.p.x) * Math.sin(t * 7.1);
+    it.flame.scale.set(1, fl * 1.1, 1); it.glow.material.opacity = 0.75 * fl;
+    const d = Math.hypot(P.x - it.p.x, P.y - it.p.y); if (d < bd) { bd = d; best = it; }
+  }
+  // una sola luz de verdad, en la fogata prendida más cercana
+  const L = fog3d.light, tgt = best ? (G.daylight ? 1.5 : 6) * (0.85 + 0.15 * Math.sin(t * 13)) : 0;
+  if (best) L.position.set(best.p.x / M, G.world.height(best.p.x, best.p.y) + 0.8, best.p.y / M);
+  L.intensity += (tgt - L.intensity) * 0.1; L.visible = L.intensity > 0.05;
+  // la lucecita que guía (dorada; si es un fuego fatuo, un poco verdosa)
+  const Gd = G.guia, on = !!Gd;
+  fog3d.guia.visible = fog3d.core.visible = on;
+  if (on) {
+    const h = G.world.height(Gd.x, Gd.y) + 1.3 + Math.sin(t * 2.2) * 0.2, k = Gd.done && (Gd.fade || Gd.trick) ? Math.max(0, Gd.done) : 1;
+    fog3d.guia.position.set(Gd.x / M, h, Gd.y / M); fog3d.core.position.copy(fog3d.guia.position);
+    const s = (G.daylight ? 1.8 : 1.4) * (0.9 + 0.1 * Math.sin(t * 9));
+    fog3d.guia.scale.set(s, s, 1); fog3d.guia.material.opacity = (G.daylight ? 0.95 : 0.8) * k;
+    fog3d.guia.material.color.setHex(Gd.trick ? 0xc8ffb0 : 0xffe08a);
+    // estela de chispitas para que se vea también de día
+    if (Math.random() < 0.7) Sparks.burst(Gd.x, Gd.y, h, 1, { col: Gd.trick ? 'green' : 'gold', speed: 0.5, up: 0.3, grav: -0.4, life: 0.9, len: 0.03 });
+    fog3d.core.scale.setScalar(G.daylight ? 1.25 + 0.15 * Math.sin(t * 9) : 1);
+  }
 }
