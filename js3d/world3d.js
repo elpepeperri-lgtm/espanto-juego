@@ -446,7 +446,7 @@ function buildChunk(cx, cy) {
     else if (o.type === 'roca') { const z = o.sz || (o.r / M) * 1.1; push('rock' + ((o.v * 3) | 0), mk(z, z, z, o.rot, -0.05)); }
   }
   // pasto
-  const gq = (R3.quality ?? 1) > 0 ? 1100 : 450;
+  const gq = Math.round(1100 * (R3.grass ?? 1));
   for (let i = 0; i < gq; i++) {
     const xm = x0 + R() * CH, ym = y0 + R() * CH;
     if (xm >= 360 || ym >= 260) continue;
@@ -1025,13 +1025,15 @@ export function updateWorld3d(dt) {
   // trozos activos alrededor de la cámara
   const cx = Math.floor(G.cam.x / M / CH), cy = Math.floor(G.cam.y / M / CH);
   const need = new Set();
-  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+  // radio de trozos: 3 en el PC, 2 en el teléfono (más allá se ve el paisaje lejano de baja resolución)
+  const CR = R3.chunkR || 3;
+  for (let j = -CR; j <= CR; j++) for (let i = -CR; i <= CR; i++) {
     const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x * CH >= 360 || y * CH >= 260) continue;
     const k = x + ',' + y; need.add(k);
   }
   let built = 0;
   for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const t0 = performance.now(); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; G.onChunk && G.onChunk(performance.now() - t0); }
-  for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number), dd = Math.max(Math.abs(x - cx), Math.abs(y - cy)); c.userData.detail.visible = dd <= 1; c.userData.mid.visible = dd <= 2; }
+  for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number), dd = Math.max(Math.abs(x - cx), Math.abs(y - cy)); c.userData.detail.visible = dd <= 1; c.userData.mid.visible = dd <= (R3.midR ?? 2); }
   for (const [k, c] of chunks) if (!need.has(k)) { root.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== geos.grass && o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); chunks.delete(k); }
   if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y) + 1.3, P.y / M);
   R3.uCam.value.copy(R3.camera.position);
@@ -1084,12 +1086,12 @@ export function updateWorld3d(dt) {
   const px = P ? P.x / M : cp2.x, pz = P ? P.y / M : cp2.z, py = P ? W.height(P.x, P.y) : 0;
   R3.moon.position.set(px + L.x * 40, py + Math.max(8, L.y * 40), pz + L.z * 40);
   R3.moon.target.position.set(px, py, pz);
-  const wantSh = dayK && sunDir.y > 0.12 && (R3.quality ?? 1) > 0;
-  if (R3.moon.castShadow !== wantSh) {
-    R3.moon.castShadow = wantSh;
-    const sc = R3.moon.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 90; sc.updateProjectionMatrix();
-    R3.moon.shadow.mapSize.set(1024, 1024); R3.moon.shadow.bias = -0.0008; R3.moon.shadow.normalBias = 0.04;
-  }
+  // la sombra nunca se apaga (recompilaría todo): de noche baja a intensidad 0 y deja de dibujarse;
+  // en el teléfono se redibuja cada 2 o 3 cuadros (la matriz va con el mapa, así que no tiembla)
+  const wantSh = dayK && sunDir.y > 0.12, msh = R3.moon.shadow;
+  msh.intensity += ((wantSh ? 1 : 0) - msh.intensity) * Math.min(1, dt * 2);
+  env.shF = (env.shF || 0) + 1;
+  if (msh.intensity > 0.01 && env.shF % (R3.shadowEvery || 1) === 0) msh.needsUpdate = true;
   // luciérnagas (de noche)
   const night = G.isNight ? 1 : 0;
   const fp = env.flies.geometry.attributes.position;

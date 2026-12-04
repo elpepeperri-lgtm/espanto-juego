@@ -7,11 +7,13 @@ import { Fire } from '../js/fire.js';
 import { groundTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm } from './tex.js';
 
 export const S = 1 / 40; // 1 px del juego 2D = 2,5 cm
-export const R3 = { renderer: null, scene: null, camera: null, env: null, world: null, quality: 1 };
+// teléfono o tableta (o la app del iPhone): perfil liviano fijo desde el arranque (nada que recompile después)
+const MOBILE = !!window.Capacitor || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) || new URLSearchParams(location.search).has('movil');
+export const R3 = { renderer: null, scene: null, camera: null, env: null, world: null, quality: 1, mobile: MOBILE, grass: 1, lanternShadow: !MOBILE, shadowEvery: 1, chunkR: MOBILE ? 2 : 3 };
 const CAM_OFF = new THREE.Vector3(0, 8.0, 5.9);
 
 export function initRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -28,6 +30,12 @@ export function initRenderer(canvas) {
   moon.position.set(-8, 14, -6);
   scene.add(moon); scene.add(moon.target);
   R3.moon = moon;
+  // la sombra del sol queda siempre activa (prenderla o apagarla recompila todos los materiales); de noche
+  // se pone en intensidad 0 y no se vuelve a dibujar
+  moon.castShadow = true;
+  const sc = moon.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 90; sc.updateProjectionMatrix();
+  moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.04; moon.shadow.intensity = 0;
+  moon.shadow.autoUpdate = false; moon.shadow.needsUpdate = true;
   Object.assign(R3, { renderer, scene, camera });
   return R3;
 }

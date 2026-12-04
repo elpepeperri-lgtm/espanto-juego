@@ -31,7 +31,7 @@ import { VLight, initLightPool, updateLightPool } from './lights3d.js';
 import { Diag } from './diag.js';
 window.__ver = 'v24';
 Diag.boot('mod');
-const _lf = new THREE.Vector3();
+const _lf = new THREE.Vector3(), _cm = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere();
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -75,30 +75,40 @@ function titleEyes(dt) {
 }
 const GameX = VEREDA ? Explore : Game;
 G.Game = GameX;
-let dprCap = Math.min(window.devicePixelRatio || 1, 2);
-// calidad automática por niveles: primero sombras y resolución, después oclusión y detalle; nunca los personajes
-function applyQ(L) {
+const DPR0 = Math.min(window.devicePixelRatio || 1, 2);
+let dprCap = DPR0, cap30 = false;
+// calidad automática por niveles. Solo toca cosas que NO recompilan shaders: resolución, cada cuántos cuadros se
+// redibuja la sombra y su tamaño, densidad del pasto, brillo, distancia a la que se dibuja la gente y, al final,
+// un tope fijo de 30 cuadros por segundo (estable en vez de saltar entre 60 y 20). setQ(L) deja todo como en el nivel L.
+const QMAX = 6;
+function setQ(L) {
   Diag.quality(L);
-  if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
-  else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
-  else if (L === 3) { const sh = R3.moon.shadow; sh.mapSize.set(512, 512); if (sh.map) { sh.map.dispose(); sh.map = null; } }   // sombras más gruesas (apagarlas recompilaba todo)
-  else if (L === 4 && dprCap > 1.25) { dprCap = 1.25; resize(); }
-  else if (L === 5) Post.aoOn = false;                                   // sin oclusión
-  else if (L === 6) R3.quality = 0;                                      // menos pasto y sotobosque en lo que se construya
-  else if (L === 7 && dprCap > 1) { dprCap = 1; resize(); }
-  else if (L === 8) Post.bloomOn = false;                               // sin brillo (apagar todo el post recompilaba cada material)
+  const mob = R3.mobile;
+  const d = mob ? (L < 2 ? Math.min(DPR0, 1.25) : 1) : (L < 1 ? DPR0 : L < 3 ? Math.min(DPR0, 1.5) : L < 5 ? Math.min(DPR0, 1.25) : 1);
+  if (d !== dprCap) { dprCap = d; resize(); }
+  R3.shadowEvery = L >= 1 ? (mob ? 3 : 2) : (mob ? 2 : 1);
+  const ms = L >= 3 ? 512 : 1024, sh = R3.moon.shadow;
+  if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } sh.needsUpdate = true; }
+  R3.grass = L >= 2 ? 0.45 : 1;
+  R3.midR = L >= 3 ? 1 : 2;
+  Post.bloomOn = L < 4;
+  R3.charDist = L >= 5 ? 35 : mob ? 50 : 80;
+  cap30 = L >= 6;
+  G.qLevel = L;
 }
 
 initRenderer(glc);
 initLightPool(R3.scene);
-Diag.init(R3.renderer, R3, () => ({ level: G.qLevel || 0, dpr: +R3.renderer.getPixelRatio().toFixed(2), lanternShadow: R3.lanternShadow !== false && (R3.quality ?? 1) > 0, ao: Post.aoOn !== false, bloom: Post.bloomOn !== false, moonMap: R3.moon.shadow.mapSize.x }));
+Diag.init(R3.renderer, R3, () => ({ level: G.qLevel || 0, dpr: +R3.renderer.getPixelRatio().toFixed(2), lanternShadow: R3.lanternShadow === true, ao: Post.aoOn !== false, bloom: Post.bloomOn !== false, moonMap: R3.moon.shadow.mapSize.x, cap30, mobile: R3.mobile, shadowEvery: R3.shadowEvery }));
 Diag.wrapAudio(Audio);
 G.diagTap = (t) => Diag.tap(t);
 G.onChunk = (ms) => Diag.chunk(ms);
-Post.init(R3.renderer);
+Post.init(R3.renderer, { mobile: R3.mobile });
 if (params.has('nopost')) Post.on = false;
 // el teléfono recuerda el nivel de calidad que le funcionó (arranca un nivel más arriba para volver a probar)
-try { const q0 = params.has('god') ? 0 : Math.min(8, (+localStorage.getItem('esp_q') || 0) - 1); if (q0 > 0 && !params.has('q')) setTimeout(() => { for (let l = 1; l <= q0; l++) applyQ(l); G.qLevel = q0; }, 0); } catch (e) { /* */ }
+// el teléfono arranca en el nivel de calidad que le funcionó la última vez
+let q0 = 0; try { q0 = params.has('god') ? 0 : Math.max(0, Math.min(QMAX, +localStorage.getItem('esp_q2') || 0)); if (params.has('q')) q0 = +params.get('q') || 0; } catch (e) { /* */ }
+const saveQ = () => { try { localStorage.setItem('esp_q2', String(G.qLevel)); } catch (e) { /* */ } };
 // cámara libre en tercera persona (?top = vista vieja desde arriba)
 R3.thirdPerson = !params.has('top');
 if (R3.thirdPerson) G.camCfg = { get sens() { return CAM.sens; }, cycle() { CAM.sens = CAM.sens % 5 + 1; saveCamCfg(); } };
@@ -167,28 +177,52 @@ function syncChars(dt) {
   if (VEREDA && G.goat && G.state !== 'title') alive.add(G.goat);
   if (VEREDA && G.state !== 'title') { for (const c of G.cows || []) alive.add(c); if (G.vdog) alive.add(G.vdog); }
   for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
-  for (const e of alive) charFor(e).sync(e, dt);
+  // la gente y los animales del pueblo solo se dibujan (y se animan) si están cerca y dentro del cuadro
+  const cam = R3.camera; cam.updateMatrixWorld(); _cm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_cm);
+  const cx = cam.position.x, cz = cam.position.z, far = (R3.charDist || 80) ** 2;
+  for (const e of alive) {
+    const c = charFor(e);
+    if (e !== G.player && !e.kind && c.root && G.state !== 'title') {
+      const x = e.x / 40, z = e.y / 40, d2 = (x - cx) ** 2 + (z - cz) ** 2;
+      _sp.center.set(x, c.root.position.y + 1, z); _sp.radius = 2.5;
+      const vis = d2 < far && (d2 < 9 || _fr.intersectsSphere(_sp));
+      if (c.root.visible !== vis) { c.root.visible = vis; if (c.cane) c.cane.visible = vis; if (c.broom) c.broom.g.visible = vis; if (c.hair) c.hair.mesh.visible = vis; }
+      if (!vis) { if (c.place) c.place(e.x, e.y, e.face || 0, e.h || 0); continue; }
+    }
+    c.sync(e, dt);
+  }
 }
 
 let overlay, flashes;
-let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0, playT = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0, playT = 0, nSlow = 0, good = 0, probeT = 0, probe = 0, probeAcc = 0, probeN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // tope de 30: se salta un cuadro de cada dos (cuadros parejos de 33 ms en vez de saltar entre 16 y 50)
+  if (cap30 && !probe && now - last < 1000 / 30 - 5) return;
   Diag.begin(now);
   let rdt = (now - last) / 1000; last = now;
   if (rdt > 0.25) rdt = 0.016;
   const dt = Math.min(rdt, 1 / 30);
   G.realTime += rdt;
   fpsAcc += rdt; fpsN++;
+  // cuadro lento = se pasó del ritmo buscado (60, o 30 con el tope); un tirón suelto no cuenta como lentitud
+  if (rdt > (cap30 && !probe ? 0.042 : 0.021)) nSlow++;
   playT = G.state === 'play' ? playT + rdt : 0;   // los primeros segundos (cargando y compilando) no cuentan
+  if (probe) { probe -= rdt; probeAcc += rdt; probeN++; if (probe <= 0) { probe = 0; if (probeAcc / probeN < 0.0185) { setQ(QMAX - 1); saveQ(); } probeAcc = probeN = 0; } }
   if (fpsAcc > 0.5) {
-    G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-    if (G.fps < 52 && G.state === 'play' && !G.fixedQ && playT > 5) {
-      if (++slow >= 2) {
-        slow = 0;
-        if ((G.qLevel || 0) < 8) { G.qLevel = (G.qLevel || 0) + 1; applyQ(G.qLevel); try { localStorage.setItem('esp_q', String(G.qLevel)); } catch (e) { /* */ } }
-      }
-    } else slow = 0;
+    G.fps = fpsN / fpsAcc;
+    const ratio = nSlow / fpsN; fpsAcc = 0; fpsN = 0; nSlow = 0;
+    const can = G.state === 'play' && !G.fixedQ && playT > 5 && !probe;
+    if (can && ratio > 0.4) {
+      good = 0;
+      if (++slow >= 2) { slow = 0; if (G.qLevel < QMAX) { setQ(G.qLevel + 1); saveQ(); } }
+    } else {
+      slow = 0;
+      // si va sobrado un buen rato, sube un nivel de calidad
+      if (can && ratio < 0.03 && G.qLevel > 0 && !cap30) { if (++good >= 40) { good = 0; setQ(G.qLevel - 1); saveQ(); } } else good = 0;
+    }
+    // con el tope de 30, cada 45 s prueba 2 s sin tope por si el teléfono ya da 60
+    if (cap30 && can) { probeT += 0.5; if (probeT >= 45) { probeT = 0; probe = 2; } }
   }
   Audio.update();
   // mapa abierto: cualquier toque lo cierra
@@ -420,6 +454,7 @@ function throwTarget() {
 async function start() {
   initInput(hud);
   resize();
+  setQ(q0);
   await loadCharAssets();
   Diag.boot('assets');
   GameX.init();

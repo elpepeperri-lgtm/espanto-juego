@@ -62,12 +62,14 @@ void main() {
 
 export const Post = {
   on: true,
-  init(renderer) {
+  init(renderer, opts = {}) {
     this.r = renderer;
     const gl2 = renderer.capabilities.isWebGL2;
     const opt = { type: THREE.HalfFloatType, depthBuffer: true };
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { ...opt, samples: gl2 ? 4 : 0 });
-    this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType;
+    // en el teléfono: sin MSAA (con posproceso cuesta el doble) y sin oclusión (no hace falta la profundidad)
+    const mob = !!opts.mobile;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { ...opt, samples: gl2 && !mob ? 4 : 0 });
+    if (!mob) { this.rt.depthTexture = new THREE.DepthTexture(4, 4); this.rt.depthTexture.type = THREE.UnsignedIntType; }
     this.ao1 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
     this.mask = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true }); this.white = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.ao2 = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
     const lo = { type: THREE.HalfFloatType, depthBuffer: false };
@@ -79,7 +81,7 @@ export const Post = {
     const K = [];
     for (let i = 0; i < 12; i++) { let x, y, z; do { x = Math.random() * 2 - 1; y = Math.random() * 2 - 1; z = Math.random(); } while (x * x + y * y + z * z > 1 || x * x + y * y + z * z < 0.05); const k = 0.25 + 0.75 * ((i + 1) / 12) ** 2, l = Math.hypot(x, y, z); K.push(new THREE.Vector3(x / l * k, y / l * k, z / l * k)); }
     this.mAO = mk(AO, { tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uK: { value: K }, uR: { value: 0.6 }, uStr: { value: 1.1 } });
-    this.aoOn = true;
+    this.aoOn = !opts.mobile;
     this.mComp = mk(COMP, {
       tAO: { value: null }, tMask: { value: null }, uAO: { value: 0.9 },
       tScene: { value: null }, tB1: { value: null }, tB2: { value: null },
@@ -96,7 +98,7 @@ export const Post = {
     this.rt.setSize(w, h);
     this.a1.setSize(w >> 1, h >> 1); this.b1.setSize(w >> 1, h >> 1);
     this.a2.setSize(w >> 2, h >> 2); this.b2.setSize(w >> 2, h >> 2);
-    this.rt.depthTexture.image.width = w; this.rt.depthTexture.image.height = h;
+    if (this.rt.depthTexture) { this.rt.depthTexture.image.width = w; this.rt.depthTexture.image.height = h; }
     this.ao1.setSize(w >> 1, h >> 1); this.ao2.setSize(w >> 1, h >> 1); this.mask.setSize(w >> 1, h >> 1);
     this.mComp.uniforms.uRes.value.set(w, h);
   },

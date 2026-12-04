@@ -214,7 +214,7 @@ function farol() {
   const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.015, 8), metal); bot.position.y = -0.066;
   grp.add(body, top, bot);
   const light = new THREE.PointLight(0xffc48a, 15, 16, 1.0);
-  light.castShadow = true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.006; light.shadow.normalBias = 0.02; light.shadow.camera.near = 0.12; light.shadow.camera.far = 9;
+  light.castShadow = R3.lanternShadow === true; light.shadow.mapSize.set(512, 512); light.shadow.bias = -0.006; light.shadow.normalBias = 0.02; light.shadow.camera.near = 0.12; light.shadow.camera.far = 9;
   grp.add(light);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb060, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
   halo.scale.set(0.7, 0.7, 1); grp.add(halo);
@@ -392,7 +392,7 @@ export class Campesino extends Char {
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
     // la sombra del farol no se prende y apaga (eso recompila todo en el iPhone): queda fija según la calidad,
     // y de día o con el farol apagado simplemente no se vuelve a dibujar
-    this.light.castShadow = (R3.quality ?? 1) > 0 && R3.lanternShadow !== false;
+    this.light.castShadow = R3.lanternShadow === true;
     this.light.shadow.autoUpdate = on && (!G.daylight || G.inCave);
     this.lantern.userData.glass.emissiveIntensity = on ? 2.2 : 0.05;
     this.lantern.userData.halo.visible = on && (!G.daylight || G.inCave);
