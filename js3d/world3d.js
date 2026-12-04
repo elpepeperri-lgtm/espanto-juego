@@ -1057,7 +1057,9 @@ export function updateWorld3d(dt) {
   su.uRain.value = Math.min(1, W.rainAmt); su.uFull.value = G.fullMoon ? 1 : 0; su.uMoonA.value = G.isNight ? 1 : 0;
   Sky.update(dt, R3.camera);
   R3.scene.fog.color.copy(lerpSky(a, b, t, 'fog')).lerp(CB.set(0x4a5260), Math.min(0.6, W.rainAmt * 0.45));
-  R3.scene.fog.density = (a.dens + (b.dens - a.dens) * t) * (0.8 + W.fogDen * 0.25);
+  // D8: en el mirador la niebla se abre para ver el valle
+  env.clear = (env.clear || 0) + ((G.mirador && G.mirador.shot ? 1 : 0) - (env.clear || 0)) * Math.min(1, dt * 1.2);
+  R3.scene.fog.density = (a.dens + (b.dens - a.dens) * t) * (0.8 + W.fogDen * 0.25) * (1 - 0.7 * env.clear);
   R3.hemi.color.copy(lerpSky(a, b, t, 'hemiS')); R3.hemi.groundColor.copy(lerpSky(a, b, t, 'hemiG'));
   R3.hemi.intensity = a.hemi + (b.hemi - a.hemi) * t;
   R3.moon.color.copy(lerpSky(a, b, t, 'sunC'));

@@ -32,6 +32,21 @@ export const ZONES = {
 const QUEBRADA = [[150, -6], [141, 30], [123, 58], [112, 95], [117, 128], [128, 160], [141, 198], [166, 221], [210, 231], [258, 236], [300, 234]];
 const RIO = [[300, -6], [306, 40], [298, 90], [310, 140], [303, 190], [300, 234], [312, 266]];
 export const BRIDGE = { x: 129, y: 164, len: 16 };
+// D8 · miradores (en metros): dónde se para uno y hacia dónde se abre el valle
+export const MIRADOR_PTS = [
+  { x: 220, y: 20, look: { x: 180, y: 186 } },     // cima del páramo: el cafetal y el pueblo allá abajo
+  { x: 143, y: 52, look: { x: 96, y: 150 } },      // loma de la niebla: la quebrada y el monte
+  { x: 270, y: 55, look: { x: 306, y: 132 } },     // páramo de oriente: el río y la cueva
+];
+// sin matas encima del mirador ni árboles altos tapando la vista (un cono hacia el valle)
+function blocksView(xm, ym, tall) {
+  for (const m of MIRADOR_PTS) {
+    const dx = xm - m.x, dy = ym - m.y, d = Math.hypot(dx, dy);
+    if (d < 6) return true;
+    if (tall && d < 34) { const a = Math.atan2(m.look.y - m.y, m.look.x - m.x); let da = Math.atan2(dy, dx) - a; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.75 || d < 12) return true; }
+  }
+  return false;
+}
 // caminos de tierra (en metros): unen el pueblo con todo
 export const PATHS = [
   [[180, 186], [160, 178], [146, 168], [137, 164]],
@@ -210,6 +225,7 @@ export class Vereda {
       const c = this.walk[(ym | 0) * W_M + (xm | 0)];
       if (c === 2 || c === 1) continue;
       if (inPueblo(xm, ym, 6)) continue;
+      if (blocksView(xm, ym, false)) continue;
       if (Math.hypot(xm - BRIDGE.x, ym - BRIDGE.y) < 9) continue;
       const z = this.zoneAt(xm * M, ym * M);
       const dens = fbm2(xm / 30, ym / 30, 2, this.seed + 3);
@@ -225,7 +241,7 @@ export class Vereda {
         const n = fd > 0.6 ? 3 : fd > 0.48 ? 2 : 1;
         for (let t = 0; t < n; t++) {
           const tx = gx + R() * 4, ty = gy + R() * 4;
-          if (this.walk[(ty | 0) * W_M + (tx | 0)] !== 0 || pathDist(tx, ty) < 3) continue;
+          if (this.walk[(ty | 0) * W_M + (tx | 0)] !== 0 || pathDist(tx, ty) < 3 || blocksView(tx, ty, true)) continue;
           const q = R(); let tp = 'arbol';
           if (q < 0.035) tp = 'ceiba'; else if (q < 0.1) tp = 'yarumo'; else if (z === 'niebla' && q < 0.19) tp = 'palmacera'; else if (q < 0.25) tp = 'palma';
           const minD = tp === 'ceiba' ? 4 : 1.8;

@@ -65,7 +65,7 @@ function down(id, x, y) {
   if (G.state !== 'play') { Input.taps.push({ x, y }); return; }
   const L = G.layout;
   // saltar el inicio (botón de dos flechas arriba a la derecha)
-  const SK = G.intro || G.cuento || G.tejo || (G.fiesta && G.fiesta.shot ? G.fiesta : null);
+  const SK = G.intro || G.cuento || G.tejo || (G.fiesta && G.fiesta.shot ? G.fiesta : null) || (G.mirador && G.mirador.shot ? G.mirador : null);
   if (SK && SK.skipBtn && hitC(SK.skipBtn, x, y, 1.4)) { SK.skipReq = true; return; }
   if (hitC(L.pause, x, y, 1.5)) { Input.taps.push({ x, y, pause: true }); return; }
   // botón más cercano dentro de su radio ampliado

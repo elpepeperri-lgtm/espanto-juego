@@ -7,6 +7,7 @@ import { angDiff, clamp } from '../js/util.js';
 import { S, R3 } from './scene3d.js';
 import { CUENTO_POS } from '../js/cuento.js';
 import { TEJO } from '../js/tejo.js';
+import { MIRADORES } from '../js/mirador.js';
 
 const PITCH_MIN = 0.06, PITCH_MAX = 1.2;
 export const CAM = {
@@ -79,6 +80,7 @@ export function updateCamera3p(dt) {
   const IN = G.intro || G.fiesta;
   if (IN && IN.shot) { cineShot(c, IN, dt); G.camYaw = CAM.yaw; return; }
   if (G.cuento) { cuentoShot(c, dt); G.camYaw = CAM.yaw; return; }
+  if (G.mirador && G.mirador.shot) { valleShot(c, G.mirador, dt); G.camYaw = CAM.yaw; return; }
   if (G.tejo) { tejoShot(c, dt); G.camYaw = CAM.yaw; return; }
   if (CAM.lastShot === 'cuento' || (CAM.lastShot && CAM.lastShot.startsWith && CAM.lastShot.startsWith('tejo'))) { CAM.lastShot = null; CAM.ready = false; }
   if (CAM.lastShot) { CAM.lastShot = null; const pt = IN && IN.pat; if (pt) CAM.tyaw = CAM.yaw = yawFor(pt.x - P.x, pt.y - P.y); else CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.26; CAM.ready = false; }
@@ -212,6 +214,17 @@ function cineShot(c, I, dt) {
   c.lookAt(CAM.cl);
 }
 
+// D8 · mirador: desde atrás del campesino, la cámara sube y se abre despacio sobre el valle
+function valleShot(c, V, dt) {
+  const m = MIRADORES[V.i], S2 = 1 / 40, h = gh(m.x * 40, m.y * 40), k = Math.min(1, V.t / 6), e = k * k * (3 - 2 * k);
+  const a = m.a + Math.sin(V.t * 0.35) * 0.18, back = 3.5 + e * 3, up = 1.8 + e * 4.5;
+  _cp.set(m.x - Math.cos(a) * back, h + up, m.y - Math.sin(a) * back);
+  const lh = gh(m.look.x * 40, m.look.y * 40);
+  _cl.set(m.x + Math.cos(a) * 60, h + (lh - h) * 0.35 + 1.5 - e * 1.5, m.y + Math.sin(a) * 60);
+  if (CAM.lastShot !== 'valle' || V.t < 0.04) { CAM.lastShot = 'valle'; c.position.copy(_cp); CAM.cl = _cl.clone(); }
+  else { const kk = 1 - Math.exp(-dt * 3); c.position.lerp(_cp, kk); CAM.cl.lerp(_cl, kk); }
+  c.lookAt(CAM.cl);
+}
 // la abuela cuenta: la cámara mira la sábana desde donde está la gente (el campesino a la izquierda, la abuela a la derecha)
 function cuentoShot(c, dt) {
   const S2 = 1 / 40, A = CUENTO_POS.cam, B = CUENTO_POS.screen, h = gh(B.x, B.y);

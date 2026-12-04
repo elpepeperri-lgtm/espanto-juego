@@ -16,6 +16,7 @@ import { Tejo } from './tejo.js';
 import { Sustos } from './sustos.js';
 import { Album } from './album.js';
 import { Fiesta } from './fiesta.js';
+import { Mirador } from './mirador.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -271,7 +272,7 @@ export const Explore = {
     G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
     Input.clearAll();
     Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
-    if (G.fiesta) Fiesta.end(this); G.intro = null; G.lampK = 1;
+    if (G.fiesta) Fiesta.end(this); G.intro = null; G.mirador = null; G.lampK = 1;
     // partida nueva por primera vez: el inicio con la fiesta y la Patasola
     if (!s && !introDone() && !G.noIntro) { G.run.weatherT = 240; Intro.start(this, { lair: SPOTS.lair, kid: SPOTS.kid }); }
   },
@@ -385,6 +386,8 @@ export const Explore = {
     // D7: fiesta en el pueblo cuando vuelves después de vencer a un mito
     if (!G.intro && !G.cuento && !G.tejo && Fiesta.update(dt, P, R, this, inPueblo)) locked = true;
     if (G.fiesta) W.rainTarget = 0;
+    // D8: miradores secretos con guaca
+    if (!G.intro && !G.cuento && !G.tejo && Mirador.update(dt, P, R)) locked = true;
 
     // farol: gasta aceite (más con lluvia)
     if (P.lanternOn !== false && !P.lanternLost) {

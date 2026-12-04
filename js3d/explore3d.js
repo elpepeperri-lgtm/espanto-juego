@@ -11,6 +11,7 @@ import { Hen } from './animals3d.js';
 import { CUENTO_POS, Cuento } from '../js/cuento.js';
 import { TEJO } from '../js/tejo.js';
 import { MESA } from '../js/fiesta.js';
+import { MIRADORES } from '../js/mirador.js';
 import { Sparks } from './fx3d.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -813,4 +814,47 @@ export function updateFiesta3d() {
   if (!fiesta3d) { if (!on) return; buildFiesta3d(); }
   fiesta3d.g.visible = on;
   if (on) fiesta3d.lamps.visible = !G.daylight;
+}
+
+// ---------- D8 · miradores: apacheta de piedras arriba y la guaca (montículo con cruz de palitos; de noche, una lucecita) ----------
+let mir3d = null;
+function buildMir3d() {
+  const W = G.world, g = new THREE.Group(), stone = new THREE.MeshStandardMaterial({ color: 0x8a8578, roughness: 0.95 });
+  const dirt = new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 1 }), stick = new THREE.MeshStandardMaterial({ color: 0x6a5030, roughness: 0.9 });
+  const items = MIRADORES.map((m, i) => {
+    const h = W.height(m.x * M, m.y * M);
+    // apacheta: piedras apiladas que se achican hacia arriba
+    let y = h; for (let k = 0; k < 6; k++) { const r = 0.42 - k * 0.06; const s = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stone); s.scale.y = 0.6; s.position.set(m.x + Math.cos(k * 2.3 + i) * 0.04 + Math.cos(m.a + 1.2) * 0.9, y + r * 0.5, m.y + Math.sin(k * 2.3 + i) * 0.04 + Math.sin(m.a + 1.2) * 0.9); s.rotation.set(k, k * 1.7, 0); s.castShadow = true; g.add(s); y += r * 0.95; }
+    // guaca
+    const gh2 = W.height(m.gx * M, m.gy * M), gg = new THREE.Group(); gg.position.set(m.gx, gh2, m.gy); g.add(gg);
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), dirt); mound.scale.y = 0.45; mound.receiveShadow = true; gg.add(mound);
+    const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.05), stick); c1.position.y = 0.45; gg.add(c1);
+    const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), stick); c2.position.y = 0.58; gg.add(c2);
+    // hueco escarbado con el cofre abierto (después)
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), new THREE.MeshBasicMaterial({ color: 0x140c06 })); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.03; gg.add(hole);
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.28), new THREE.MeshStandardMaterial({ color: 0x5a3818, roughness: 0.7 })); chest.position.set(0.7, 0.11, 0); gg.add(chest);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.28), new THREE.MeshStandardMaterial({ color: 0x6a4420, roughness: 0.7 })); lid.position.set(0.7, 0.3, -0.16); lid.rotation.x = -1.1; gg.add(lid);
+    // lucecita de la guaca: llama azulada que flota
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0x9fd0ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+    glow.scale.set(3, 3, 1); glow.position.y = 1.0; gg.add(glow);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8f0ff })); flame.scale.y = 1.8; flame.position.y = 1.0; gg.add(flame);
+    return { gg, mound, c1, c2, hole, chest, lid, glow, flame };
+  });
+  R3.scene.add(g);
+  mir3d = { g, items, light: null };
+}
+export function updateMir3d() {
+  const R = G.run; if (!R || !G.world || G.state === 'title') { if (mir3d) mir3d.g.visible = false; return; }
+  if (!mir3d) buildMir3d();
+  mir3d.g.visible = true;
+  const q = R.quest, t = G.realTime, night = !G.daylight;
+  mir3d.items.forEach((it, i) => {
+    const dug = !!(q.guaca && q.guaca[i]);
+    it.mound.visible = it.c1.visible = it.c2.visible = !dug;
+    it.hole.visible = it.chest.visible = it.lid.visible = dug;
+    // la luz solo de noche y mientras no se haya sacado; se ve de lejos
+    const on = night && !dug, f = 0.75 + 0.25 * Math.sin(t * 9 + i) * Math.sin(t * 5.3);
+    it.glow.visible = it.flame.visible = on;
+    if (on) { it.glow.material.opacity = 0.7 * f; const y = 1.0 + Math.sin(t * 1.3 + i) * 0.15; it.glow.position.y = it.flame.position.y = y; const s = 2.6 + f * 1.2; it.glow.scale.set(s, s, 1); }
+  });
 }
