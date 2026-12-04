@@ -474,6 +474,68 @@ export class Tunda extends Char {
   dispose() { super.dispose(); this.mask.dispose(); }
 }
 
+// ---------- La Madremonte: mujer enorme cubierta de musgo y ramas ----------
+export class Madremonte extends Char {
+  constructor() {
+    super('mujer', { mode: 2, shirt: 0x1e3a18, sleeve: 0.5, tint: 0x4a5a34, Y: [0.3, 0, 0, 1.45] }, ['pelo_largo'], 1.7);
+    for (const m of this.meshes) if (m !== this.B.body) { m.material = m.material.clone(); m.material.color = new THREE.Color(0x2a4a1a); this.extras.push(m.material); }
+    const leaf = new THREE.MeshStandardMaterial({ color: 0x2f5a24, roughness: 0.9 }), bark = new THREE.MeshStandardMaterial({ color: 0x3a2a18, roughness: 0.95 });
+    const head = bonePosM(this.B, 'Head');
+    for (const side of [-1, 1]) {
+      const sh = bonePosM(this.B, side < 0 ? 'upperarm_l' : 'upperarm_r');
+      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 1), leaf); attachAt(this.model, this.bones.spine_03, blob, [sh.x * 0.9, sh.y + 0.04, sh.z]);
+      const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.02, 0.32, 5), bark); attachAt(this.model, this.bones.Head, horn, [head.x + side * 0.06, this.B.dims.maxY + 0.08, head.z - 0.02], [0, 0, -side * 0.5]);
+      const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.012, 0.16, 5), bark); attachAt(this.model, this.bones.Head, twig, [head.x + side * 0.12, this.B.dims.maxY + 0.02, head.z], [0, 0, -side * 1.1]);
+    }
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), leaf); attachAt(this.model, this.bones.Head, crown, [head.x, this.B.dims.maxY - 0.02, head.z - 0.05]);
+    this.eyes = glowEyes(this.B, 0x7aff5a, 0.12);
+    this.sink = 0;
+  }
+  sync(e, dt) {
+    this.sink += ((e.hidden || e.sinkT > 0 ? -3.2 : 0) - this.sink) * Math.min(1, dt * 5);
+    this.place(e.x, e.y, e.face, this.sink);
+    this.mat.userData.U.uFlash.value = e.hitFlash > 0 ? 0.6 : 0;
+    const a = e.atk;
+    if (e.dead) this.play('Death01', { once: true, fade: 0.2 });
+    else if (e.state === 'stun') this.play('Hit_Head', { once: true, ts: 0.5, key: 'st' + e.stunT });
+    else if (a) this.play(a.phase === 'wind' ? 'Spell_Simple_Shoot' : 'Punch_Cross', { once: true, ts: a.phase === 'wind' ? 0.7 : 1.5, key: a.def.wind + a.phase });
+    else this.locomotion(e, 30, 80, 200, 'Idle_Loop');
+    this.mixer.update(dt);
+    this.root.visible = this.sink > -3 && (!e.dead || e.deathT < 2.5);
+  }
+}
+
+// ---------- El Hombre Caimán: hombre con cabeza y cola de caimán ----------
+export class Caiman extends Char {
+  constructor() {
+    super('hombre', { mode: 1, shirt: 0x3a3a24, pants: 0x2a2a1a, shoes: 0x2a3a20, sleeve: 0.2, tint: 0x4a5a30 }, [], 1.3);
+    const scale = new THREE.MeshStandardMaterial({ color: 0x3a4a24, roughness: 0.7 }), tooth = new THREE.MeshStandardMaterial({ color: 0xe8e0c8 });
+    const head = bonePosM(this.B, 'Head');
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.32), scale); attachAt(this.model, this.bones.Head, snout, [head.x, head.y + 0.05, head.z + 0.2]);
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.28), scale); attachAt(this.model, this.bones.Head, jaw, [head.x, head.y - 0.01, head.z + 0.18]);
+    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.025, 4), tooth); attachAt(this.model, this.bones.Head, t, [head.x + sx * 0.05, head.y + 0.01, head.z + 0.1 + i * 0.045], [Math.PI, 0, 0]); }
+    const pel = bonePosM(this.B, 'pelvis');
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9, 7), scale); attachAt(this.model, this.bones.pelvis, tail, [pel.x, pel.y - 0.12, pel.z - 0.45], [-Math.PI / 2 - 0.25, 0, 0]);
+    for (let i = 0; i < 5; i++) { const ridge = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.06, 4), scale); attachAt(this.model, this.bones.spine_03, ridge, [0, pel.y + 0.35 + i * 0.07, -0.12]); }
+    this.eyes = glowEyes(this.B, 0xffe040, 0.1);
+    this.sink = 0;
+  }
+  sync(e, dt) {
+    const W = R3.world, inW = W && W.inWater && W.inWater(e.x, e.y, 0);
+    this.sink += ((e.hidden ? -2.4 : inW ? -0.7 : 0) - this.sink) * Math.min(1, dt * 6);
+    this.place(e.x, e.y, e.face, this.sink);
+    this.mat.userData.U.uFlash.value = e.hitFlash > 0 ? 0.6 : 0;
+    const a = e.atk;
+    if (e.dead) this.play('Death01', { once: true, fade: 0.2 });
+    else if (e.state === 'stun') this.play('Hit_Head', { once: true, ts: 0.6, key: 'st' + e.stunT });
+    else if (a) this.play(a.phase === 'wind' ? 'Crouch_Idle_Loop' : 'Sprint_Loop', { ts: 1.4, key: a.def.wind + a.phase });
+    else if (inW) this.play('Swim_Fwd_Loop', { fade: 0.3 });
+    else this.locomotion(e, 40, 100, 200, 'Crouch_Idle_Loop');
+    this.mixer.update(dt);
+    this.root.visible = this.sink > -2.2 && (!e.dead || e.deathT < 2.5);
+  }
+}
+
 // ---------- Ánima: el mismo cuerpo, translúcido ----------
 export class Anima extends Char {
   constructor(e) {

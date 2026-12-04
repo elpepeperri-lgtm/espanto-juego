@@ -62,11 +62,17 @@
   - **Trapiche:** tres losas de piedra y una puerta en un cerco. Con los Dobles (botón robado sin cargas, cerca de las losas) tres copias moradas pisan las tres a la vez y la puerta baja. Adentro está el **machete de oro** (+30 % de daño, se ve dorado).
   - **Curandera:** llega al pueblo tras vencer a la Tunda. Mejora el parry (+0,04 s de ventana) o da vida al hacer parry (+6), por 40 y 70 monedas.
   - El cafetal está en terrazas: hace falta el Salto para subir.
+- 2026-12-04 · **Fases D, E y F: la historia completa.**
+  - **D · La Madremonte:** se enoja cada vez que macheteas un árbol o quemas monte (hoja junto al reloj que se pone roja). Con mucho enojo aparece donde estés, en el monte, la niebla, el cafetal o la orilla; de noche también te espera en el bosque de niebla. Es una mujer enorme con musgo, ramas y ojos verdes, que se hunde en la tierra. Al vencerla se aprenden las **Raíces**, que rompen el muro del santuario del páramo. Adentro, un cofre da +30 de aguante.
+  - **E · El Hombre Caimán:** acecha de noche en el río junto a la cueva. Es un hombre con cabeza de caimán, dientes, cola y escamas, que nada. Al vencerlo se aprende la **Embestida**. El **minero** aparece en la boca de la cueva y regala un farol que gasta un 35 % menos de aceite.
+  - **F · El cementerio y El Espanto:** el cementerio está al sur, pasando la quebrada ancha por los islotes (con el Salto). Tiene cerca, tumbas y cruces, y una barricada que rompe la Embestida. Con los cinco mitos vencidos, de noche, **El Espanto** sale en el centro: gigante, con sombrerón y ojos dorados. Usa los ataques de los cinco mitos (los dorados se roban con parry), llama espantos, ánimas y perros, y se acelera en cada fase.
+  - **Final sin texto:** amanece, aparecen los íconos de los seis vencidos y un trofeo, y luego se sigue jugando libre.
+  - Peleas de jefe en el mundo abierto: el anillo de espinas de la Madremonte se centra donde empieza la pelea.
 
 ## Pendiente (en este orden)
-1. Pulir la fase A en el teléfono (rendimiento con el mundo grande).
-2. Fases B–F y el resto de sorpresas.
-3. Al final, el .ipa (Capacitor + GitHub Actions + Sideloadly).
+1. Sorpresas que faltan: variedad en las peleas, fusión de ataques, mitos que se pelean, el Sombrerón, el Silbón y la mula.
+2. Balance y pulido para que no sea aburrido; rendimiento en el teléfono.
+3. Al final, con el juego completo, el .ipa (Capacitor + GitHub Actions + Sideloadly).
 
 ## Notas técnicas
 - Los cuerpos UBC usan un esqueleto estilo Unreal (`root`, `pelvis`, `spine_01`…). La GLB de animaciones de Godot usa otro esqueleto (`DEF-…`). Solución: convertir la FBX "Unreal" de la UAL a GLB en el navegador.

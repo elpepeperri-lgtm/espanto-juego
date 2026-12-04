@@ -86,6 +86,7 @@ export function tryBranch(P, range) {
   Audio.at('crack', t); FX.shake(0.15);
   FX.burst(t.x, t.y, 12, { type: 'leaf', smin: 30, smax: 120, lmin: 0.6, lmax: 1.2 });
   addBranch(tx, ty, t);
+  G.onChop && G.onChop();
   G.tut.branch = true;
 }
 

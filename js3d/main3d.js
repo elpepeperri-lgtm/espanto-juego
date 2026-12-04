@@ -20,8 +20,8 @@ import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda } from './chars3d.js';
-import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d } from './explore3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman } from './chars3d.js';
+import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -73,6 +73,9 @@ function charFor(e) {
   else if (e.kind === 'patasola') c = new Patasola();
   else if (e.kind === 'mohan') c = new Mohan();
   else if (e.kind === 'tunda') c = new Tunda();
+  else if (e.kind === 'madremonte') c = new Madremonte();
+  else if (e.kind === 'caiman') c = new Caiman();
+  else if (e.kind === 'elespanto') { c = new Espanto(); c.root.scale.setScalar(1.75); }
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
   else if (e.kind === 'espanto') c = new Espanto();
   else if (e.kind === 'perro') c = new Perro();
@@ -143,7 +146,7 @@ function render(simDt, rdt) {
   if (VEREDA && G.run && G.run.quest.kid >= 3 && !houseLit) { houseLit = true; setHouseLit(0, true); }
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
-  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
+  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
   R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);
@@ -172,6 +175,7 @@ function render(simDt, rdt) {
   if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
   if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);
+  if (VEREDA && G.run && G.state === 'play') drawEnding(hx);
   drawScreens(hx);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
 }

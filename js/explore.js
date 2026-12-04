@@ -31,6 +31,11 @@ export const SPOTS = {
   tunda: { x: 205 * M, y: 95 * M },
   plates: { x: 228 * M, y: 104 * M },
   chest3: { x: 228 * M, y: 113 * M },
+  madre: { x: 105 * M, y: 22 * M },
+  santuario: { x: 240 * M, y: 25 * M },
+  caiman: { x: 322 * M, y: 62 * M },
+  minero: { x: 340 * M, y: 62 * M },
+  cementerio: { x: 200 * M, y: 250 * M },
 };
 const CLIMB = 6.2, LEAP_MAX = 9.5;
 
@@ -44,6 +49,7 @@ export const Explore = {
     try { G.tut = JSON.parse(localStorage.getItem('esp_tut') || '{}'); } catch (e) { G.tut = {}; }
     this.world = new Vereda(7);
     this.buildTrapiche();
+    this.buildGates();
     this.makeItems();
     this.makeFootprints();
     this.toTitle();
@@ -70,6 +76,7 @@ export const Explore = {
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest.x, y: SPOTS.chest.y });
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest2.x, y: SPOTS.chest2.y, n: 2 });
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest3.x, y: SPOTS.chest3.y, n: 3 });
+    out.push({ id: out.length, type: 'chest', x: SPOTS.santuario.x, y: SPOTS.santuario.y, n: 4 });
     this.items = out;
   },
   // huellas de una sola pata: del puente hasta la guarida (se ven con el farol)
@@ -85,6 +92,52 @@ export const Explore = {
     W.gates.push({ x: SPOTS.plates.x, y: SPOTS.plates.y, need: 'doble' });
     this.plates = [0, 1, 2].map((i) => ({ x: SPOTS.plates.x + Math.cos(i * 2.094 - Math.PI / 2) * 3 * M, y: SPOTS.plates.y + Math.sin(i * 2.094 - Math.PI / 2) * 3 * M, on: 0 }));
     G.plates = this.plates;
+  },
+  // cercos con puerta que se abre con un ataque robado: muro del santuario (raíces) y barricada del cementerio (embestida)
+  buildGates() {
+    const W = this.world;
+    const ring = (c, rad, n, type, sz, gapA) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const da = Math.atan2(Math.sin(a - gapA), Math.cos(a - gapA));
+        if (Math.abs(da) < Math.PI / n + 0.05) continue;
+        W.add({ type, x: c.x + Math.cos(a) * rad * M, y: c.y + Math.sin(a) * rad * M, r: (type === 'roca' ? 1 : 0.5) * M, sz, rot: i, v: (i * 0.37) % 1 });
+      }
+      return { x: c.x + Math.cos(gapA) * rad * M, y: c.y + Math.sin(gapA) * rad * M };
+    };
+    const g1 = ring(SPOTS.santuario, 4, 16, 'roca', 1.4, Math.PI / 2);
+    const g2 = ring(SPOTS.cementerio, 8, 30, 'cerca', 1, -Math.PI / 2);
+    this.gates2 = [
+      { need: 'raices', key: 'muro', obj: W.add({ type: 'muro', x: g1.x, y: g1.y, r: 1.4 * M }), q: 'muro' },
+      { need: 'embestida', key: 'barricada', obj: W.add({ type: 'barricada', x: g2.x, y: g2.y, r: 1.2 * M }), q: 'barricada' },
+    ];
+    W.gates.push({ x: g1.x, y: g1.y, need: 'raices' });
+    G.gates2 = this.gates2;
+  },
+  openGate(g, silent) {
+    if (g.open) return;
+    const W = this.world, d = g.obj;
+    g.open = true; d.r = 0;
+    const a = W.grid.get(W.key(d.x, d.y)); if (a && a.indexOf(d) >= 0) a.splice(a.indexOf(d), 1);
+    if (G.run) G.run.quest[g.q] = 1;
+    if (!silent) {
+      Audio.play(g.need === 'raices' ? 'roots' : 'crack'); Audio.play('boom'); FX.shake(0.5);
+      FX.burst(d.x, d.y, 30, { type: 'chunk', col: g.need === 'raices' ? '#3a2a18' : '#5a4028', smin: 80, smax: 260, lmin: 0.4, lmax: 0.9 });
+      this.write();
+    }
+  },
+  tryGate(P) {
+    for (const g of this.gates2) {
+      if (g.open || !P.abilities[g.need]) continue;
+      if (Math.hypot(P.x - g.obj.x, P.y - g.obj.y) > 7 * M) continue;
+      P.state = 'stolen'; P.stolenUse = g.need; P.dodgeT0 = G.time; P.t = 0;
+      P.face = Math.atan2(g.obj.y - P.y, g.obj.x - P.x);
+      if (g.need === 'embestida') { P.vx = Math.cos(P.face) * 420; P.vy = Math.sin(P.face) * 420; }
+      Audio.play('stolenUse');
+      setTimeout(() => this.openGate(g), 350);
+      return true;
+    }
+    return false;
   },
   openDoor(silent) {
     const W = this.world, d = this.door; if (!d || d.open) return;
@@ -150,11 +203,14 @@ export const Explore = {
     G.enemies.length = 0; G.hazards.length = 0; G.pickups.length = 0; G.boss = null;
     this.makeNpcs();
     if (G.run.quest.trapiche) this.openDoor(true);
+    for (const g of this.gates2) { if (G.run.quest[g.q]) this.openGate(g, true); }
     G.goldMachete = !!G.run.quest.chest3;
     FX.reset();
     G.cam.x = P.x; G.cam.y = P.y;
     W.rainAmt = 0.15; W.fogTarget = 1;
     Fire.init(W);
+    G.onChop = () => { if (G.run && !G.run.quest.madre) { G.run.anger = (G.run.anger || 0) + 1; Audio.play('creak'); } };
+    G.endT = G.run.quest.final ? 99 : 0;
     G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
     Input.clearAll();
     Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
@@ -168,6 +224,7 @@ export const Explore = {
       mk({ id: 'tendero', look: 1, x: SPOTS.tendero.x, y: SPOTS.tendero.y, anim: 'Idle_Loop' }),
     ];
     // el niño: perdido en la guarida, siguiéndote, o ya en casa
+    if (q.caiman) this.npcs.push(mk({ id: 'minero', look: 1, x: SPOTS.minero.x, y: SPOTS.minero.y, anim: q.minero ? 'Sitting_Idle_Loop' : 'Idle_Torch_Loop' }));
     if (q.tunda) this.npcs.push(mk({ id: 'curandera', female: true, look: 1, x: SPOTS.curandera.x, y: SPOTS.curandera.y, anim: 'Idle_Torch_Loop' }));
     if (q.kid >= 3) this.npcs.push(mk({ id: 'herrero', look: 0, x: SPOTS.herrero.x, y: SPOTS.herrero.y, anim: 'Fixing_Kneeling' }));
     if (q.kid < 3) this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: q.kid >= 2 ? G.player.x + 30 : SPOTS.kid.x, y: q.kid >= 2 ? G.player.y + 30 : SPOTS.kid.y, anim: q.kid >= 2 ? null : 'Crouch_Idle_Loop' }));
@@ -250,7 +307,7 @@ export const Explore = {
 
     // farol: gasta aceite (más con lluvia)
     if (P.lanternOn !== false && !P.lanternLost) {
-      P.oil = Math.max(0, P.oil - dt * (night ? 0.3 : 0.12) * (1 + W.rainAmt * 0.6));
+      P.oil = Math.max(0, P.oil - dt * (night ? 0.3 : 0.12) * (1 + W.rainAmt * 0.6) * (R.quest.minero ? 0.65 : 1));
       if (P.oil <= 0) { P.lanternOn = false; Audio.play('lanternOff'); }
     }
     if (P.oil <= 0 && P.lanternOn) P.lanternOn = false;
@@ -261,6 +318,7 @@ export const Explore = {
       const free = P.state === 'move' && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15);
       if (free && P.abilities.remolino && this.tryFord(P)) { Input.buffered('stolen'); P.update(dt); }
       else if (free && P.abilities.doble && this.tryPlates(P)) { Input.buffered('stolen'); P.update(dt); }
+      else if (free && this.tryGate(P)) { Input.buffered('stolen'); P.update(dt); }
       else if (free && P.abilities.salto) { Input.buffered('stolen'); this.tryLeap(P); this.updateLeap(P, dt); }
       else P.update(dt);
     }
@@ -272,6 +330,11 @@ export const Explore = {
     this.updateSpawns(P, dt, night, inPueblo);
     this.updateBoss(P, dt);
     Nights.update(dt, R, P, W, inPueblo, night, this.lv());
+    if (!R.quest.madre) {
+      const burned = Fire.ashCount - (R.ashSeen ?? Fire.ashCount); R.ashSeen = Fire.ashCount;
+      R.anger = Math.max(0, (R.anger || 0) + burned * 0.08 - dt * 0.01);
+    }
+    if (G.endT > 0) G.endT += dt;
     this.updateRest(P, dt, night);
     this.updateFord(P, dt);
     this.updateSmith(P, dt);
@@ -315,6 +378,7 @@ export const Explore = {
       else if (it.type === 'chest') {
         // secreto de la orilla alta: más vida y monedas
         if (it.n === 2) { R.quest.chest2 = 1; P.maxCharges += 1; R.score += 80; }
+        else if (it.n === 4) { R.quest.chest4 = 1; P.maxSt += 30; P.stRegen += 10; P.st = P.maxSt; R.score += 100; }
         else if (it.n === 3) { R.quest.chest3 = 1; P.dmgMul += 0.3; R.score += 100; G.goldMachete = true; }
         else { R.quest.chest = 1; P.maxHp += 25; P.hp = P.maxHp; R.score += 60; }
         Audio.play('steal'); FX.ring(P.x, P.y, 10, 120, 0.8, 'gold', 6); FX.flash('255,220,140', 0.3);
@@ -414,6 +478,20 @@ export const Explore = {
       Audio.setMode('boss'); R.phase = 'bossIntro'; R.timer = 3;
       G.world.rainTarget = 1; G.world.fogTarget = 1.4;
     }
+    // la Madremonte: se enoja si cortas y quemas el monte; con mucho enojo aparece donde estés (o en la niebla de noche)
+    const zone = this.world.zoneAt(P.x, P.y);
+    const forest = zone === 'monte' || zone === 'niebla' || zone === 'cafetal' || zone === 'orilla';
+    if (!q.madre && !G.boss && forest && ((R.anger || 0) >= 6 || (G.isNight && Math.hypot(P.x - SPOTS.madre.x, P.y - SPOTS.madre.y) < 16 * M))) {
+      const a = Math.random() * 6.28, x = P.x + Math.cos(a) * 9 * M, y = P.y + Math.sin(a) * 9 * M;
+      this.spawnBossAt('madremonte', this.world.walkable(x, y) ? x : P.x + 6 * M, this.world.walkable(x, y) ? y : P.y);
+    }
+    // el Hombre Caimán acecha en el río junto a la cueva
+    if (!q.caiman && G.isNight && !G.boss && Math.hypot(P.x - SPOTS.caiman.x, P.y - SPOTS.caiman.y) < 18 * M) this.spawnBossAt('caiman', SPOTS.caiman.x - 12 * M, SPOTS.caiman.y);
+    // El Espanto: de noche en el cementerio, cuando ya cayeron los cinco mitos
+    const five = q.kid >= 2 && q.mohan && q.tunda && q.madre && q.caiman;
+    if (five && !q.final && G.isNight && !G.boss && Math.hypot(P.x - SPOTS.cementerio.x, P.y - SPOTS.cementerio.y) < 7 * M) this.spawnBossAt('elespanto', SPOTS.cementerio.x, SPOTS.cementerio.y + 3 * M);
+    if (G.boss && !G.arena) G.arena = { x: G.boss.x, y: G.boss.y };
+    if (!G.boss) G.arena = null;
     if (R.phase === 'bossIntro') { R.timer -= dt; if (R.timer <= 0) { R.phase = 'fight'; if (G.boss) G.boss.introT = 0; } }
     const B = G.boss;
     if (B && B.dead && B.deathT > 0.1 && !B.rewarded) {
@@ -422,13 +500,19 @@ export const Explore = {
       G.hazards.length = 0;
       FX.slow(0.2, 1.4); FX.flash('255,230,180', 0.6);
       Audio.play('victory'); Audio.setMode('explore');
-      const ab = { mohan: 'remolino', tunda: 'doble', patasola: 'salto' }[B.kind] || 'salto';
-      if (ab === 'salto') q.kid = 2; else if (ab === 'remolino') q.mohan = 1; else { q.tunda = 1; this.makeNpcs(); }
-      R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0); R.score += 120;
+      const ab = { mohan: 'remolino', tunda: 'doble', patasola: 'salto', madremonte: 'raices', caiman: 'embestida' }[B.kind];
+      if (B.kind === 'patasola') q.kid = 2; else if (B.kind === 'mohan') q.mohan = 1; else if (B.kind === 'tunda') q.tunda = 1;
+      else if (B.kind === 'madremonte') { q.madre = 1; R.anger = 0; } else if (B.kind === 'caiman') q.caiman = 1;
+      else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
+      this.makeNpcs();
+      R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
+      if (!ab) { P.hp = P.maxHp; this.write(); }
+      else {
       P.abilities[ab] = true; P.steal(ab);
       P.hp = P.maxHp; G.world.fogTarget = 1;
       G.onBossReward && G.onBossReward(ab);
       this.write();
+      }
     }
     if (B && B.dead && B.deathT > 3) { G.enemies.splice(G.enemies.indexOf(B), 1); G.boss = null; }
   },
@@ -507,7 +591,15 @@ export const Explore = {
   },
 
   // curandera (llega tras vencer a la Tunda): reflejos más rápidos o vida al hacer parry
+  // minero (tras el Caimán): farol de minero que gasta menos aceite
+  updateMiner(P) {
+    const h = this.npc('minero'), R = G.run;
+    if (!h || R.quest.minero || !h.near) return;
+    R.quest.minero = 1; P.oilEff = 0.65; h.anim = 'Sitting_Idle_Loop';
+    Audio.play('steal'); FX.ring(P.x, P.y, 8, 80, 0.6, 'orange', 4); this.write();
+  },
   updateHealer(P, dt) {
+    this.updateMiner(P);
     const R = G.run, h = this.npc('curandera');
     if (!h) return;
     const s = R.quest.healer || (R.quest.healer = { reflejo: 0, sangre: 0 });
@@ -547,6 +639,21 @@ export const Explore = {
       if (f.stepT <= 0 && sp) { f.stepT = 0.45; Audio.at('thump', f, { g: 0.25 }); Audio.at('creak', f); }
     } else { f.vx = f.vy = 0; f.anim = 'Idle_Talking_Loop'; }
     if (toL < 3 * M && d < 16 * M) this.spawnTunda(f.x, f.y, false);
+  },
+  spawnBossAt(kind, x, y) {
+    const R = G.run;
+    const b = BOSSES[kind].create(x, y, this.lv());
+    G.enemies.push(b); G.boss = b; b.introT = 3; G.arena = { x, y };
+    Audio.setMode('boss'); R.phase = 'bossIntro'; R.timer = 3;
+    G.world.fogTarget = 1.5;
+  },
+  // final: amanece, los mitos quedan en paz y el pueblo celebra
+  ending() {
+    const R = G.run;
+    G.endT = 0.01; G.clock = 0.0; R.special = null;
+    for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 0; }
+    Audio.play('victory'); FX.flash('255,240,200', 0.9); FX.slow(0.15, 2);
+    G.world.rainTarget = 0; G.world.fogTarget = 0.6;
   },
   removeFake() { const i = this.npcs.findIndex((n) => n.id === 'falsa'); if (i >= 0) { this.npcs.splice(i, 1); G.npcs = this.npcs; } },
   spawnTunda(x, y, early) {

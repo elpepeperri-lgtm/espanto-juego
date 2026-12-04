@@ -461,7 +461,8 @@ KINDS.madremonte = {
     // anillo de espinas que encierra la pelea
     const W = G.world;
     const ring = addHazard({
-      cx: W.w / 2, cy: W.h / 2, r: 700, t: 0, tick: 0,
+      // centro de la pelea (en el mundo abierto, donde empezó; en la arena, el medio)
+      cx: G.arena ? G.arena.x : W.w / 2, cy: G.arena ? G.arena.y : W.h / 2, r: 700, t: 0, tick: 0,
       update(dt) {
         this.t += dt; this.r = Math.max(330, this.r - dt * 40);
         const P = P_(), d = Math.hypot(P.x - this.cx, P.y - this.cy);
@@ -495,7 +496,8 @@ KINDS.madremonte = {
         // reaparece lejos del jugador
         const W = G.world; let best = null, bd = 0;
         for (let i = 0; i < 12; i++) {
-          const x = rand(220, W.w - 220), y = rand(200, W.h - 200), d = Math.hypot(x - P.x, y - P.y);
+          const x = G.arena ? P.x + rand(-420, 420) : rand(220, W.w - 220), y = G.arena ? P.y + rand(-420, 420) : rand(200, W.h - 200), d = Math.hypot(x - P.x, y - P.y);
+          if (W.walkable && !W.walkable(x, y)) continue;
           if (d > bd && d < 420 && (!e.thorn || Math.hypot(x - e.thorn.cx, y - e.thorn.cy) < e.thorn.r - 60)) { bd = d; best = { x, y }; }
         }
         if (best) { e.x = best.x; e.y = best.y; }
@@ -798,7 +800,44 @@ KINDS.caiman = {
   },
 };
 
+// ======================= EL ESPANTO (jefe final) =======================
+// usa los ataques de los cinco mitos: es el examen del Robagolpes
+KINDS.elespanto = {
+  r: 24, hp: 1700, speed: 90, mass: 7, poise: 230, cd: [0.6, 1.15], phases: [0.66, 0.33], icon: 'skull', actFriction: 2.4,
+  init(e) { e.callT = 8; },
+  intro(e, dt) {
+    if (!e.roared && e.introT < 2.4) { e.roared = true; Audio.at('roar', e, { f: 50 }); Audio.at('scream', e); FX.shake(0.7); FX.burst(e.x, e.y, 50, { type: 'ecto', col: 'purple', smin: 60, smax: 260, lmin: 0.5, lmax: 1.2 }); }
+    e.face = angTo(e, P_());
+  },
+  onPhase(e, ph) {
+    Audio.at('roar', e, { f: 45 }); FX.shake(0.7); FX.flash('120,40,160', 0.35);
+    e.windMul = e.baseWind * (ph === 1 ? 0.9 : 0.8); e.speed *= 1.12;
+    G.world.darkBoost = 0.6;
+  },
+  ai(e, dt) {
+    const P = P_();
+    const d = steer(e, dt, e.cd > 0.3 ? 140 : 70, e.speed, 0.55);
+    e.callT -= dt;
+    if (e.callT <= 0 && G.enemies.filter((o) => !o.dead && !o.boss).length < 2 + e.phase) {
+      e.callT = 11 - e.phase * 2;
+      for (let i = 0; i < 1 + e.phase; i++) { const an = rand(TAU); spawnEnemy(pick(['anima', 'espanto', 'perro']), e.x + Math.cos(an) * 110, e.y + Math.sin(an) * 110, { hp: 1, dmg: e.dmgMul, wind: 1 }, { spawnT: 0.8 }); }
+      Audio.at('scream', e);
+    }
+    if (e.cd > 0) return;
+    const r = Math.random(), ph = e.phase;
+    if (d < 95) beginAttack(e, r < 0.4 ? PS.zarpazo : r < 0.7 ? TU.molinillo : CA.coletazo);
+    else if (d < 260) {
+      const opts = [PS.salto, CA.embestida, MO.remolino, TU.ilusiones];
+      if (ph >= 1) opts.push(MM.raices);
+      beginAttack(e, opts[(Math.random() * opts.length) | 0]);
+    } else beginAttack(e, ph >= 2 ? MO.ola : PS.salto);
+  },
+  draw(e, c, fl) {},
+  drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'gold', 5, 0.45, 3, a); },
+};
+
 export const BOSSES = {
+  elespanto: bossFactory('elespanto'),
   patasola: bossFactory('patasola'),
   mohan: bossFactory('mohan'),
   madremonte: bossFactory('madremonte'),
