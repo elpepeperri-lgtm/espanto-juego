@@ -8,7 +8,8 @@ import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
 import { Hen } from './animals3d.js';
-import { mergeStatic } from './world3d.js';
+import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
+import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // ---------- objetos en el mundo (una malla instanciada por tipo) ----------
 const meshes = {};
@@ -209,19 +210,43 @@ export function updateProps3d() {
       }
       life.add(g);
     });
-    // faroles de calle alrededor de la plaza (vidrio que brilla; de noche, luz real en los más cercanos)
+    // faroles de calle alrededor de la plaza: poste de hierro con base, brazo curvo y farol de vidrio con techo
+    // de cuatro aguas. De noche: llama que brilla, halo moderado y un círculo de luz cálida en el suelo.
     props.lamps = [];
-    const glassL = new THREE.MeshStandardMaterial({ color: 0x806040, emissive: 0xff9a40, emissiveIntensity: 0 });
+    const ironL = new THREE.MeshStandardMaterial({ color: 0x1c1a18, metalness: 0.7, roughness: 0.45 });
+    const glassL = new THREE.MeshStandardMaterial({ color: 0x3a3428, emissive: 0xffa448, emissiveIntensity: 0, transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2, depthWrite: false });
+    const flameL = new THREE.MeshBasicMaterial({ color: 0x000000 });
     props.lampGlow = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffa050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+    const pools = [];
     for (let k = 0; k < 6; k++) {
       const a = k / 6 * Math.PI * 2 + 0.3, lx = PZ.x + Math.cos(a) * 11, lz = PZ.y + Math.sin(a) * 11, ly = W.height(lx * M, lz * M);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.5 })); pole.position.set(lx, ly + 1.5, lz); life.add(pole);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), glassL); lamp.position.set(lx, ly + 3.1, lz); lamp.userData.keep = true; life.add(lamp);
-      props.lamps.push(new THREE.Vector3(lx, ly + 3.0, lz));
-      const gw = new THREE.Sprite(props.lampGlow); gw.position.set(lx, ly + 3.1, lz); gw.scale.set(1.8, 1.8, 1); R3.scene.add(gw);
+      const L = new THREE.Group(); L.position.set(lx, ly, lz); L.rotation.y = -a + Math.PI; // el brazo apunta hacia la plaza
+      const add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); L.add(o); return o; };
+      add(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 8), ironL, 0, 0.17, 0);          // base
+      add(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 8), ironL, 0, 0.4, 0);
+      add(new THREE.CylinderGeometry(0.045, 0.065, 3.1, 8), ironL, 0, 1.9, 0);          // poste
+      add(new THREE.SphereGeometry(0.07, 8, 6), ironL, 0, 3.47, 0);                     // remate
+      const arm = add(new THREE.TorusGeometry(0.32, 0.022, 5, 10, Math.PI / 2), ironL, 0.32, 3.05, 0); arm.rotation.z = 0; // brazo curvo
+      add(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 4), ironL, 0.64, 2.98, 0);    // gancho
+      const hx = 0.64, hy = 2.68;
+      add(new THREE.ConeGeometry(0.2, 0.16, 4), ironL, hx, hy + 0.27, 0).rotation.y = Math.PI / 4;   // techo
+      add(new THREE.BoxGeometry(0.27, 0.025, 0.27), ironL, hx, hy + 0.19, 0);
+      add(new THREE.BoxGeometry(0.22, 0.03, 0.22), ironL, hx, hy - 0.17, 0);
+      add(new THREE.ConeGeometry(0.06, 0.08, 4), ironL, hx, hy - 0.22, 0, Math.PI);
+      for (const [px, pz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) add(new THREE.BoxGeometry(0.018, 0.36, 0.018), ironL, hx + px * 0.1, hy, pz * 0.1); // marco
+      const gl = add(new THREE.BoxGeometry(0.19, 0.34, 0.19), glassL, hx, hy, 0); gl.userData.keep = true;
+      const fl = add(new THREE.SphereGeometry(0.035, 6, 5), flameL, hx, hy - 0.04, 0); fl.scale.y = 1.6; fl.userData.keep = true;
+      L.updateMatrixWorld(true);
+      const head = new THREE.Vector3(hx, hy, 0).applyMatrix4(L.matrixWorld);
+      life.add(L);
+      props.lamps.push(head.clone());
+      const gw = new THREE.Sprite(props.lampGlow); gw.position.copy(head); gw.scale.set(0.9, 0.9, 1); R3.scene.add(gw);
+      pools.push(groundPatch(head.x - 4.2, head.z - 4.2, 8.4, 0, 0, 8.4, 8, 8));
     }
-    glassL.userData.keep = true; props.lampGlass = glassL;
-    props.lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 16, 1.4); R3.scene.add(l); return l; });
+    glassL.userData.keep = true; props.lampGlass = glassL; props.lampFlame = flameL;
+    props.poolMat = groundLightMat('pool', 0xffb46a);
+    const poolMesh = new THREE.Mesh(mergeGeometries(pools), props.poolMat); poolMesh.renderOrder = 1; poolMesh.frustumCulled = false; R3.scene.add(poolMesh);
+    props.lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 12, 2); R3.scene.add(l); return l; });
     props.clothes = [];
     life.traverse((o) => { if (o.userData && o.userData.cloth) props.clothes.push(o); if (o.isMesh) o.castShadow = true; });
     const merged = mergeStatic(life, (m) => m.userData.keep || m.side === THREE.DoubleSide);
@@ -258,11 +283,13 @@ export function updateProps3d() {
   // ropa que se mece y faroles que se prenden de noche
   for (const [i, c] of props.clothes.entries()) c.rotation.z = Math.sin(G.realTime * 2 + i) * 0.12;
   const nightL = G.isNight || (G.clock > 0.55 && G.clock < 0.98);
-  props.lampGlass.emissiveIntensity = nightL ? 1.4 : 0; props.lampGlow.opacity = nightL ? 0.75 : 0;
+  props.lampGlass.emissiveIntensity = nightL ? 0.9 : 0; props.lampGlow.opacity = nightL ? 0.45 : 0;
+  props.lampFlame.color.setRGB(nightL ? 4 : 0.05, nightL ? 2.2 : 0.04, nightL ? 0.8 : 0.03);
+  props.poolMat.opacity += ((nightL ? 0.55 : 0) - props.poolMat.opacity) * 0.05;
   if (G.player) {
     const pp = new THREE.Vector3(G.player.x / M, 0, G.player.y / M);
     const near = props.lamps.map((v, i) => [v.distanceTo(pp), i]).sort((a, b) => a[0] - b[0]);
-    props.lampLights.forEach((l, k) => { const v = props.lamps[near[k][1]]; l.position.copy(v); l.intensity = nightL ? 22 : 0; });
+    props.lampLights.forEach((l, k) => { const v = props.lamps[near[k][1]]; l.position.copy(v); l.intensity = nightL ? 9 : 0; });
   }
   // gallinas: pican, caminan, salen corriendo si te acercas y no se meten en la gente
   const P = G.player, dtH = 0.016;

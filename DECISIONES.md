@@ -9,3 +9,6 @@
 - 2026-12-04 · C1 piel: la textura del cuerpo ya trae color de piel y se multiplicaba por el tono de cada personaje (caras rojas). Ahora se usa solo su luz y sombra, con el tono encima.
 - 2026-12-04 · C1 ruana: lana con grupos de franjas cerca de los bordes (café oscuro, crema, terracota) y una fina crema en el centro. La terracota del centro parecía una raya de sangre: se quitó.
 - 2026-12-04 · Herramientas: `captura('ruta.jpg')` dentro de --js toma varias fotos por corrida; `tools/hoja.py` junta capturas en una hoja para revisarlas.
+- 2026-12-04 · C2 faroles: modelo de hierro (base, poste, remate, brazo curvo, farol colgado con techo de cuatro aguas, marco y vidrio) con llamita que brilla y halo pequeño. El círculo de luz en el suelo es una malla pintada que sigue el terreno (sirve para los 6 faroles sin gastar luces); solo los 3 más cercanos tienen luz real, más corta.
+- 2026-12-04 · C2 ventanas: cada casa (menos la del niño) proyecta en la calle la luz de sus dos ventanas y la puerta cuando se prenden de noche.
+- 2026-12-04 · C2 noche: niebla azul más clara y menos densa, cielo con algo de luz en el horizonte y luna un poco más fuerte, para que las siluetas de las casas se lean. El grano de película se sumaba antes de pasar a sRGB y en lo oscuro parecía ruido azul: ahora va después.

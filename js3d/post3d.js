@@ -53,10 +53,10 @@ void main() {
   c *= mix(cool, warm, smoothstep(0.15, 0.85, l) * uWarm + (1.0 - uWarm) * 0.5);
   // viñeta y grano fino
   vec2 q = vUv - 0.5; c *= 1.0 - uVig * dot(q, q) * 1.6;
-  c += (h(vUv * uRes + uT) - 0.5) * uGrain;
   c = clamp(c, 0.0, 1.0);
-  // a sRGB
+  // a sRGB; el grano va después (antes se amplificaba en lo oscuro y la noche se veía con ruido azul)
   c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  c = clamp(c + (h(vUv * uRes + uT) - 0.5) * uGrain, 0.0, 1.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 

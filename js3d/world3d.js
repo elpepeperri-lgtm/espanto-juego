@@ -418,6 +418,42 @@ export function mergeStatic(g, keep) {
   for (const o of lights) { o.updateMatrixWorld(true); const wp = o.getWorldPosition(new THREE.Vector3()); o.removeFromParent(); o.position.copy(wp); out.add(o); }
   return out;
 }
+// ---------- luz pintada sobre el suelo (círculos de farol, luz de ventanas y puertas) ----------
+// Malla que sigue el terreno, aditiva y sin escribir profundidad (polygonOffset: no parpadea con el piso).
+export const groundLight = { mats: [] };
+function lightTex(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  if (kind === 'pool') {
+    const g = x.createRadialGradient(64, 64, 2, 64, 64, 63); for (let i = 0; i <= 10; i++) { const r = i / 10; g.addColorStop(r, `rgba(255,255,255,${(Math.pow(1 - r, 2.2) * (1 - 0.25 * r)).toFixed(3)})`); }
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  } else {
+    // frente de casa: dos ventanas y la puerta proyectadas hacia la calle (v=0 pegado a la pared)
+    for (const [u, w, a] of [[0.22, 0.2, 0.75], [0.78, 0.2, 0.75], [0.5, 0.16, 0.5]]) {
+      for (let r = 0; r < 128; r++) {
+        const t = r / 127, spread = w * (1 + t * 0.9), al = a * Math.pow(1 - t, 1.6);
+        const g = x.createLinearGradient((u - spread / 2) * 128, 0, (u + spread / 2) * 128, 0);
+        g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${al})`); g.addColorStop(0.7, `rgba(255,255,255,${al})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = g; x.fillRect((u - spread / 2) * 128, r, spread * 128, 1);
+      }
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function groundLightMat(kind, color) {
+  const m = new THREE.MeshBasicMaterial({ map: lightTex(kind), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  groundLight.mats.push(m); return m;
+}
+// parche rectangular (en metros) definido por un origen, un eje "ancho" y un eje "largo", siguiendo el terreno
+export function groundPatch(ox, oz, ux, uz, vx, vz, nu = 6, nv = 6) {
+  const P = [], UV = [], I = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const a = i / nu, b = j / nv, x = ox + ux * a + vx * b, z = oz + uz * a + vz * b;
+    P.push(x, W.height(x * M, z * M) + 0.04, z); UV.push(a, 1 - b);
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i; I.push(k, k + nu + 1, k + 1, k + 1, k + nu + 1, k + nu + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I);
+  return g;
+}
 function buildPueblo() {
   const g = new THREE.Group();
   const wall = new THREE.MeshStandardMaterial({ color: 0xf0ebe0, roughness: 0.95 });
@@ -431,6 +467,7 @@ function buildPueblo() {
   const BANDS = [0x2a6a9a, 0x2a7a4a, 0xa83a2a, 0xc88a2a, 0x3a4a9a].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
   const wood = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.9 });
   const winOff = new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.6 });
+  const spill = [];
   for (const o of W.objs) {
     const h = W.height(o.x, o.y), x = o.x / M, z = o.y / M;
     if (o.type === 'casa') {
@@ -458,6 +495,12 @@ function buildPueblo() {
       c.rotation.y = Math.atan2(ZONES.pueblo.x - x, ZONES.pueblo.y - z);
       g.add(c);
       houseMats[o.id] = { mat: winM, obj: o, pos: new THREE.Vector3(x, h + 1.5, z), light: null };
+      if (o.id !== 0) {
+        const ry = c.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry);
+        const loc = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+        const [ox, oz] = loc(-w / 2, d / 2 + 0.05), [ax, az] = loc(w / 2, d / 2 + 0.05), [bx, bz] = loc(-w / 2, d / 2 + 3.6);
+        spill.push(groundPatch(ox, oz, ax - ox, az - oz, bx - ox, bz - oz, 6, 4));
+      }
     } else if (o.type === 'iglesia') {
       const c = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 12), wall); body.position.y = 2.5; body.castShadow = body.receiveShadow = true;
@@ -489,6 +532,7 @@ function buildPueblo() {
   const merged = mergeStatic(g, (m) => m.userData.keep);
   merged.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.faded) { o.material.userData.faded = true; fadeMat(o.material, 1.6); } });
   root.add(merged);
+  if (spill.length) { env.spillMat = groundLightMat('front', 0xffa04a); const sm = new THREE.Mesh(mergeGeometries(spill), env.spillMat); sm.renderOrder = 1; sm.frustumCulled = false; root.add(sm); }
 }
 export function setHouseLit(id, lit) {
   const h = houseMats[id]; if (!h) return;
@@ -611,7 +655,7 @@ export function initWorld3d(world) {
 const SKY = {
   day: { bg: 0x6f8fae, top: 0x2f62a8, fog: 0xa9c2d6, low: 0x6a7a6a, cloud: 0xf4f6fa, hemiS: 0xcfe2ff, hemiG: 0x5a4a32, hemi: 1.15, sun: 3.2, sunC: 0xfff0d8, dens: 0.0065 },
   dusk: { bg: 0x3a2a3a, top: 0x232a58, fog: 0xd8865a, low: 0x3a2a2a, cloud: 0xe8a07a, hemiS: 0xa07890, hemiG: 0x2a2018, hemi: 0.9, sun: 1.6, sunC: 0xffa060, dens: 0.011 },
-  night: { bg: 0x05080e, top: 0x01030a, fog: 0x0a1222, low: 0x05070c, cloud: 0x1a2236, hemiS: 0x34487a, hemiG: 0x0e0d0c, hemi: 1.6, sun: 1.35, sunC: 0x8aa8ff, dens: 0.026 },
+  night: { bg: 0x0c1424, top: 0x02040c, fog: 0x121e34, low: 0x070a12, cloud: 0x1e283e, hemiS: 0x3a5088, hemiG: 0x14120f, hemi: 1.6, sun: 1.5, sunC: 0x9ab4ff, dens: 0.018 },
 };
 const CA = new THREE.Color(), CB = new THREE.Color();
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
@@ -680,6 +724,7 @@ export function updateWorld3d(dt) {
   if (G.animasNight && G.isNight) R3.scene.fog.color.lerp(CB.set(0x0c2a30), 0.6);
   // de noche las ventanas del pueblo se prenden (la casa del niño, solo cuando vuelve)
   const winOn = c > 0.6 || c < 0.03;
+  if (env.spillMat) env.spillMat.opacity += ((winOn ? 0.42 : 0) - env.spillMat.opacity) * Math.min(1, dt * 2);
   for (const id in houseMats) { const h = houseMats[id]; if (h.light) continue; const want = winOn && id !== '0'; if (h.on !== want) { h.on = want; h.mat.emissive = new THREE.Color(want ? 0xffa850 : 0); h.mat.emissiveIntensity = want ? 1.2 : 0; } }
   if (env.moonSp && false) {
     const cp = R3.camera.position, s = G.fullMoon ? 22 : 12;
