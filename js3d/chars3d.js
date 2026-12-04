@@ -462,6 +462,10 @@ const DRESS = {
   herrero: { skin: 0x4e3020, hairC: 0x0c0a08, hair: 'crespo', mustache: 0x0c0a08, shirt: ['camisaD', '#5a5048', '#2a2620'], pants: ['pantD', '#3a3028', '#1a1612'], leather: true, sleeveless: true },
   minero: { skin: 0x7a5038, hairC: 0x1a120c, shirt: ['camisaE', '#7a6a58', '#4a4034'], pants: ['pantE', '#4a3a2a', '#2a2018'], hat: 'negro' },
   cura: { skin: 0xc09070, hairC: 0x6a6660, hair: 'calvo', robe: true },
+  vecina: { female: true, skin: 0xa8785a, hairC: 0x1a120c, shirt: ['blusaV1', '#e0b040', '#8a6820'], skirt: ['faldaV1', '#3a6a4a', '#20402a'], hem: 0.18 },
+  muchacha: { female: true, skin: 0xd8aa88, hairC: 0x3a2214, shirt: ['blusaV2', '#f2ece0', '#b0a898', [[0.35, 2, 'rgba(200,60,60,0.5)']]], skirt: ['faldaV2', '#a83a2e', '#601e18'], hem: 0.24 },
+  vecino: { skin: 0x8a5e40, hairC: 0x2a2018, mustache: 0x2a2018, shirt: ['camisaV1', '#8a3a2a', '#4a1e16', [[0.25, 6, 'rgba(240,220,180,0.35)'], [0.75, 6, 'rgba(240,220,180,0.35)']]], pants: ['pantV1', '#2e3440', '#161a22'], hat: 'aguadeño' },
+  muchacho: { skin: 0xc49470, hairC: 0x120e0a, hair: 'crespo', shirt: ['camisaV2', '#3a7a5a', '#1e4a34'], pants: ['pantV2', '#5a4a36', '#30281c'] },
   nino: { kid: true, skin: 0x8a5a3e, hairC: 0x120e0a, hair: 'crespo', shirt: ['camisaN', '#c84a3a', '#7a2a20'], pants: ['pantN', '#4a5a7a', '#2a3448'], short: true },
 };
 const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(), _dv = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);

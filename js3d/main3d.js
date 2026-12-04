@@ -24,7 +24,7 @@ import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
 import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra, RIM, FILL, CAP } from './chars3d.js';
-import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
+import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -136,6 +136,7 @@ function syncChars(dt) {
   else if (G.player) alive.add(G.player);
   for (const e of G.enemies) alive.add(e);
   if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
+  if (VEREDA && G.walkers && G.state !== 'title') for (const n of G.walkers) if (!n.hidden) alive.add(n);
   if (VEREDA && G.mule && G.state !== 'title') alive.add(G.mule);
   if (VEREDA && G.goat && G.state !== 'title') alive.add(G.goat);
   if (VEREDA && G.state !== 'title') { for (const c of G.cows || []) alive.add(c); if (G.vdog) alive.add(G.vdog); }
@@ -205,7 +206,7 @@ function render(simDt, rdt) {
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
   titleEyes(rdt);
-  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
+  if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); updateWalkers(simDt); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
   R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);

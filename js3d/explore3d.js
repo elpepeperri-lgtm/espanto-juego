@@ -303,7 +303,7 @@ export function updateProps3d() {
     const sp = h.mode === 'corre' ? 150 : h.mode === 'camina' ? 22 : 0;
     let nx = h.x + Math.cos(h.a) * sp * dtH, ny = h.y + Math.sin(h.a) * sp * dtH;
     // se apartan de la gente y de las otras gallinas
-    for (const n of (G.npcs || [])) { const dx = nx - n.x, dy = ny - n.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0.01) { nx = n.x + dx / d * 22; ny = n.y + dy / d * 22; } }
+    for (const n of [...(G.npcs || []), ...(G.walkers || []).filter((w) => !w.hidden)]) { const dx = nx - n.x, dy = ny - n.y, d = Math.hypot(dx, dy); if (d < 22 && d > 0.01) { nx = n.x + dx / d * 22; ny = n.y + dy / d * 22; } }
     for (const o of props.hens) { if (o === h) continue; const dx = nx - o.x, dy = ny - o.y, d = Math.hypot(dx, dy); if (d < 9 && d > 0.01) { nx += dx / d * 0.5; ny += dy / d * 0.5; } }
     if (W.walkable(nx, ny)) { h.x = nx; h.y = ny; } else h.a += Math.PI;
     h.c.sync(h);
@@ -511,4 +511,72 @@ export function drawEnding(c) {
   ic(c, 'trophy', W / 2, H * 0.16, 16 * u, '#ffd76a');
   ic(c, 'home', W / 2 - 52 * u, H * 0.16, 9 * u, '#ffe2a8'); ic(c, 'heart', W / 2 + 52 * u, H * 0.16, 9 * u, '#ff7080');
   c.globalAlpha = 1;
+}
+
+// ---------- vecinos que pasean por la plaza según la hora ----------
+// Salen de su casa en la mañana, dan vueltas por la plaza parando en los puestos y vuelven al atardecer.
+// La ruta esquiva la fuente, la fogata, las bancas, los faroles y los puestos; se detienen si el jugador u otro vecino está adelante.
+const DEG = Math.PI / 180;
+const RUTA = [[0, 6.2], [45, 5.0], [90, 5.6], [135, 5.6], [180, 6.0], [225, 7.0, 1], [270, 6.0], [287, 7.0, 1], [320, 6.0]];
+export function updateWalkers(dt) {
+  if (!G.run || !G.world || !Explore.doors || G.state === 'title') return;
+  const P0 = ZONES.pueblo, D = Explore.doors;
+  if (!G.walkers) {
+    const homes = [[4, 5], [6, 150], [4, 5], [6, 150]];
+    G.walkers = ['vecina', 'vecino', 'muchacha', 'muchacho'].map((dress, i) => ({
+      npc: true, walker: true, dress, x: D[homes[i][0]].x, y: D[homes[i][0]].y, vx: 0, vy: 0, face: 0, r: 12, hidden: true, anim: null,
+      wp: 0, wait: 0, mode: 'casa', door: D[homes[i][0]], exitA: homes[i][1] * DEG, t0: 0.08 + i * 0.035, t1: 0.5 + i * 0.025, delay: i * 4,
+    }));
+  }
+  const c = G.clock ?? 0.42, P = G.player, sp = 42;
+  const wpPos = (k) => ({ x: (P0.x + Math.cos(RUTA[k][0] * DEG) * RUTA[k][1]) * M, y: (P0.y + Math.sin(RUTA[k][0] * DEG) * RUTA[k][1]) * M });
+  const exitPos = (w) => ({ x: (P0.x + Math.cos(w.exitA) * 11.5) * M, y: (P0.y + Math.sin(w.exitA) * 11.5) * M });
+  for (const w of G.walkers) {
+    const want = c > w.t0 && c < w.t1;
+    if (w.mode === 'casa') {
+      if (!want) { w.hidden = true; w.delayT = 0; continue; }
+      w.delayT = (w.delayT || 0) + dt; if (w.delayT < w.delay) continue;
+      w.hidden = false; w.mode = 'sale'; w.x = w.door.x; w.y = w.door.y;
+    }
+    if (!want && w.mode === 'ruta') { w.mode = 'vuelve'; w.wait = 0; }
+    let T;
+    if (w.mode === 'sale' || w.mode === 'vuelve') T = exitPos(w);
+    else if (w.mode === 'entra') T = w.door;
+    else T = wpPos(w.wp);
+    w.anim = null;
+    if (w.wait > 0) {
+      w.wait -= dt; w.vx = w.vy = 0; w.anim = 'Idle_Talking_Loop';
+      const a = RUTA[w.wp][0] * DEG; w.face = a; // mira el puesto
+      if (w.wait <= 0) w.wp = (w.wp + 1) % RUTA.length;
+      continue;
+    }
+    const dx = T.x - w.x, dy = T.y - w.y, d = Math.hypot(dx, dy);
+    if (d < 10) {
+      if (w.mode === 'sale') { w.mode = 'ruta'; let best = 0, bd = 1e9; RUTA.forEach((r, k) => { const p = wpPos(k), dd = Math.hypot(p.x - w.x, p.y - w.y); if (dd < bd) { bd = dd; best = k; } }); w.wp = best; }
+      else if (w.mode === 'vuelve') w.mode = 'entra';
+      else if (w.mode === 'entra') { w.mode = 'casa'; w.hidden = true; w.delayT = 0; continue; }
+      else {
+        const busy = RUTA[w.wp][2] && G.walkers.some((o) => o !== w && !o.hidden && o.wait > 0 && o.wp === w.wp);
+        if (RUTA[w.wp][2] && !busy) w.wait = 4 + Math.random() * 6; else w.wp = (w.wp + 1) % RUTA.length;
+      }
+      continue;
+    }
+    const ux = dx / d, uy = dy / d;
+    // ¿alguien adelante? (el jugador u otro vecino): esperar en vez de atravesarlo
+    let blocked = false;
+    const ahead = (o) => { const ox = o.x - w.x, oy = o.y - w.y, od = Math.hypot(ox, oy); return od < 40 && (ox * ux + oy * uy) / (od || 1) > 0.35; };
+    if (P && !P.dead && ahead(P)) blocked = true;
+    for (const o of G.walkers) if (o !== w && !o.hidden && ahead(o)) blocked = true;
+    for (const o of G.npcs || []) if (ahead(o)) blocked = true;
+    if (blocked) { w.vx = w.vy = 0; w.blockT = (w.blockT || 0) + dt; if (w.blockT > 0.4 && P) w.face = Math.atan2(P.y - w.y, P.x - w.x); continue; }
+    w.blockT = 0;
+    w.vx = ux * sp; w.vy = uy * sp; w.x += w.vx * dt; w.y += w.vy * dt;
+    const tf = Math.atan2(uy, ux); let df = tf - w.face; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; w.face += df * Math.min(1, dt * 6);
+  }
+  // nadie se atraviesa: si el jugador se mete encima de un vecino, lo corre
+  if (P) for (const w of G.walkers) {
+    if (w.hidden) continue;
+    const dx = P.x - w.x, dy = P.y - w.y, d = Math.hypot(dx, dy);
+    if (d < 22 && d > 0.01) { P.x = w.x + dx / d * 22; P.y = w.y + dy / d * 22; }
+  }
 }

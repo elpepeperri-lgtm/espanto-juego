@@ -189,6 +189,18 @@ export class Vereda {
     this.houses = houses;
     this.add({ type: 'iglesia', x: P.x * M, y: (P.y - 27) * M, r: 4.5 * M, rot: 0 });
     this.fogon = this.add({ type: 'fogon', x: (P.x + 2) * M, y: (P.y + 2) * M, r: 0.7 * M });
+    // plaza: fuente de piedra en el centro, bancas mirando a la fuente y dos puestos de fruta
+    this.add({ type: 'fuente', x: P.x * M, y: P.y * M, r: 1.4 * M });
+    for (const ad of [200, 270, 340]) {
+      const a = ad * Math.PI / 180, bx = P.x + Math.cos(a) * 4.3, by = P.y + Math.sin(a) * 4.3;
+      this.add({ type: 'bancaP', x: bx * M, y: by * M, r: 0, rot: a });
+      for (const k of [-0.55, 0.55]) this.add({ type: 'col', x: (bx - Math.sin(a) * k) * M, y: (by + Math.cos(a) * k) * M, r: 0.36 * M });
+    }
+    [[227, 0], [287, 1]].forEach(([ad, v]) => {
+      const a = ad * Math.PI / 180, sx = P.x + Math.cos(a) * 8.6, sy = P.y + Math.sin(a) * 8.6;
+      this.add({ type: 'puesto', x: sx * M, y: sy * M, r: 0, rot: a, v });
+      for (const k of [-0.6, 0.6]) this.add({ type: 'col', x: (sx - Math.sin(a) * k) * M, y: (sy + Math.cos(a) * k) * M, r: 0.62 * M });
+    });
     this.add({ type: 'puente', x: BRIDGE.x * M, y: BRIDGE.y * M, r: 0, len: BRIDGE.len });
     // vegetación por celdas con temblor
     for (let gy = 2; gy < H_M - 2; gy += 4) for (let gx = 2; gx < W_M - 2; gx += 4) {

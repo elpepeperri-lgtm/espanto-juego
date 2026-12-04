@@ -732,6 +732,61 @@ function buildPueblo() {
       fl.scale.set(1.4, 1.8, 1); fl.position.y = 0.6; c.add(fl);
       c.position.set(x, h, z); g.add(c);
       env.fire = { light: fire, sprite: fl };
+    } else if (o.type === 'fuente') {
+      const c = new THREE.Group();
+      const stoneF = new THREE.MeshStandardMaterial({ color: 0x96948c, roughness: 0.85, side: THREE.DoubleSide });
+      const V2 = (a) => a.map(([r, y]) => new THREE.Vector2(r, y));
+      const basin = new THREE.Mesh(new THREE.LatheGeometry(V2([[0, 0.06], [1.18, 0.06], [1.2, 0.5], [1.27, 0.6], [1.42, 0.58], [1.46, 0.0]]), 24), stoneF);
+      const col = new THREE.Mesh(new THREE.LatheGeometry(V2([[0, 0.05], [0.26, 0.05], [0.2, 0.25], [0.13, 0.4], [0.12, 0.92], [0.17, 1.0], [0, 1.0]]), 14), stoneF);
+      const bowl = new THREE.Mesh(new THREE.LatheGeometry(V2([[0, 0.96], [0.4, 1.0], [0.58, 1.12], [0.62, 1.18], [0.55, 1.16], [0.2, 1.1], [0, 1.1]]), 18), stoneF);
+      const fin = new THREE.Mesh(new THREE.LatheGeometry(V2([[0, 1.1], [0.07, 1.14], [0.05, 1.3], [0.09, 1.38], [0, 1.48]]), 10), stoneF);
+      for (const m of [basin, col, bowl, fin]) { m.castShadow = true; m.receiveShadow = true; c.add(m); }
+      // agua del tazón grande y del plato de arriba
+      const wM = new THREE.MeshStandardMaterial({ color: 0x1d3c3a, roughness: 0.05, metalness: 0, normalMap: waterNormal(), normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.88 });
+      wM.normalMap = wM.normalMap.clone(); wM.normalMap.repeat.set(0.6, 0.6); wM.normalMap.wrapS = wM.normalMap.wrapT = THREE.RepeatWrapping;
+      const w1 = new THREE.Mesh(new THREE.CircleGeometry(1.19, 28), wM); w1.rotation.x = -Math.PI / 2; w1.position.y = 0.44; w1.userData.keep = true; c.add(w1);
+      const w2 = new THREE.Mesh(new THREE.CircleGeometry(0.56, 18), wM); w2.rotation.x = -Math.PI / 2; w2.position.y = 1.14; w2.userData.keep = true; c.add(w2);
+      // cortina de agua que cae del plato (vetas que bajan)
+      const st = document.createElement('canvas'); st.width = 64; st.height = 64; const sx = st.getContext('2d');
+      for (let i = 0; i < 64; i += 1) { const k = Math.abs(Math.sin(i * 1.7) * Math.sin(i * 0.43)); if (k < 0.45) continue; for (let j = 0; j < 64; j += 4) { sx.fillStyle = `rgba(255,255,255,${(k * (0.4 + 0.6 * Math.abs(Math.sin(j * 0.3 + i)))).toFixed(2)})`; sx.fillRect(i, j, 1, 3); } }
+      const stT = new THREE.CanvasTexture(st); stT.wrapS = stT.wrapT = THREE.RepeatWrapping; stT.repeat.set(4, 1);
+      const curM = new THREE.MeshBasicMaterial({ map: stT, color: 0xe4f2f8, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const cur = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.78, 0.72, 24, 1, true), curM); cur.position.y = 0.8; cur.userData.keep = true; c.add(cur);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.95, 28), new THREE.MeshBasicMaterial({ color: 0xe8f4f8, transparent: true, opacity: 0.22, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.455; ring.userData.keep = true; c.add(ring);
+      c.position.set(x, h, z); g.add(c);
+      env.fountain = { wM, curM, stT };
+    } else if (o.type === 'bancaP' || o.type === 'puesto') {
+      const c = new THREE.Group(), woodP = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85 }), ironP = new THREE.MeshStandardMaterial({ color: 0x1c1a18, metalness: 0.6, roughness: 0.5 });
+      const add = (geo, mat, px, py, pz, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, 0, rz); m.castShadow = true; m.receiveShadow = true; c.add(m); return m; };
+      if (o.type === 'bancaP') {
+        // banca de parque: listones de madera sobre patas de hierro
+        for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(1.7, 0.04, 0.12), woodP, 0, 0.45, 0.13 - k * 0.14);
+        for (let k = 0; k < 2; k++) add(new THREE.BoxGeometry(1.7, 0.1, 0.035), woodP, 0, 0.66 + k * 0.15, -0.24, -0.15);
+        for (const px of [-0.72, 0.72]) { add(new THREE.BoxGeometry(0.05, 0.45, 0.05), ironP, px, 0.22, 0.15); add(new THREE.BoxGeometry(0.05, 0.85, 0.05), ironP, px, 0.42, -0.22, -0.15); add(new THREE.BoxGeometry(0.05, 0.04, 0.5), ironP, px, 0.62, -0.02); }
+      } else {
+        // puesto de fruta: mesa, toldo de rayas, canastos y frutas
+        const stripe = document.createElement('canvas'); stripe.width = 64; stripe.height = 8; const sx2 = stripe.getContext('2d');
+        for (let i = 0; i < 8; i++) { sx2.fillStyle = i % 2 ? '#f0e8d8' : (o.v ? '#2a5a9a' : '#b83a2a'); sx2.fillRect(i * 8, 0, 8, 8); }
+        const stT2 = new THREE.CanvasTexture(stripe); stT2.colorSpace = THREE.SRGBColorSpace;
+        const canvasM = new THREE.MeshStandardMaterial({ map: stT2, roughness: 0.9, side: THREE.DoubleSide });
+        for (const px of [-0.95, 0.95]) for (const pz of [-0.5, 0.5]) add(new THREE.CylinderGeometry(0.03, 0.035, pz < 0 ? 2.25 : 1.95, 6), woodP, px, pz < 0 ? 1.12 : 0.97, pz);
+        add(new THREE.BoxGeometry(1.9, 0.06, 1.0), woodP, 0, 0.85, 0);
+        add(new THREE.BoxGeometry(1.9, 0.55, 0.02), canvasM, 0, 0.56, 0.5);
+        const roofP = add(new THREE.PlaneGeometry(2.3, 1.45), canvasM, 0, 2.1, 0, -Math.PI / 2 + 0.2); roofP.castShadow = true;
+        const fruitC = [[0xe8862a, 0.055], [0xd8c43a, 0.05], [0x4a7a2a, 0.06], [0xc8342a, 0.045], [0xe8a830, 0.05]];
+        const Rf = rngf(o.v * 13 + 5);
+        for (let b = 0; b < 4; b++) {
+          const bx = -0.66 + b * 0.44, bz = (b % 2 ? 0.1 : -0.15);
+          add(new THREE.CylinderGeometry(0.19, 0.15, 0.13, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a7a44, roughness: 1, side: THREE.DoubleSide }), bx, 0.95, bz);
+          const [fc, fr] = fruitC[(b + o.v * 2) % fruitC.length], fm2 = new THREE.MeshStandardMaterial({ color: fc, roughness: 0.6 });
+          for (let f = 0; f < 9; f++) add(new THREE.SphereGeometry(fr, 7, 5), fm2, bx + (Rf() - 0.5) * 0.24, 0.97 + fr + (f > 5 ? fr * 1.4 : 0), bz + (Rf() - 0.5) * 0.24);
+        }
+        // racimo de bananos colgado del toldo
+        const banM = new THREE.MeshStandardMaterial({ color: 0xe0c040, roughness: 0.7 });
+        for (let f = 0; f < 7; f++) add(new THREE.CapsuleGeometry(0.025, 0.14, 3, 6), banM, 0.75 + (f % 3 - 1) * 0.05, 1.7 - Math.floor(f / 3) * 0.08, -0.35, 0.3, (f % 3 - 1) * 0.4);
+      }
+      c.position.set(x, h, z); c.rotation.y = Math.atan2(-Math.cos(o.rot), -Math.sin(o.rot));
+      g.add(c);
     } else if (o.type === 'puente') {
       const c = new THREE.Group();
       const n = 22;
@@ -877,6 +932,7 @@ function buildWater() {
     im.castShadow = true; im.receiveShadow = true; root.add(im);
   }
   env.water = [qm, rm];
+  if (env.fountain) env.water.push(env.fountain.wM);
   // islotes de salto
   const stone = new THREE.MeshStandardMaterial({ color: 0x4a4c48, roughness: 0.85 });
   for (const s of W.islands) {
@@ -1008,6 +1064,7 @@ export function updateWorld3d(dt) {
   // de noche las ventanas del pueblo se prenden (la casa del niño, solo cuando vuelve)
   const winOn = c > 0.6 || c < 0.03;
   if (mats.shaft) { mats.shaft.opacity = dayK && !G.inCave ? 0.42 * (1 - Math.min(1, W.rainAmt)) : 0; mats.mist.opacity += ((G.isNight ? 0.3 : c > 0.55 && c < 0.66 ? 0.12 : 0) - mats.mist.opacity) * Math.min(1, dt); mats.mist.map.offset.x += dt * 0.004; mats.mist.map.wrapS = THREE.RepeatWrapping; }
+  if (env.fountain) { env.fountain.stT.offset.y += dt * 1.6; }
   if (env.spillMat) env.spillMat.opacity += ((winOn ? 0.42 : 0) - env.spillMat.opacity) * Math.min(1, dt * 2);
   for (const id in houseMats) { const h = houseMats[id]; if (h.light) continue; const want = winOn && id !== '0'; if (h.on !== want) { h.on = want; h.mat.emissive = new THREE.Color(want ? 0xffa850 : 0); h.mat.emissiveIntensity = want ? 1.2 : 0; } }
   if (env.moonSp && false) {
