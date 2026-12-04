@@ -118,6 +118,16 @@ export function updateCamera3p(dt) {
   _v.set(P.x * S, gh(P.x, P.y) + 1.45 + lh, P.y * S);
   if (!CAM.ready) { CAM.pv.copy(_v); CAM.ready = true; }
   CAM.pv.lerp(_v, 1 - Math.exp(-dt * 14));
+  // pantalla de título: la cámara gira despacio alrededor del campesino, baja, para que se vea la lluvia y su farol
+  if (G.state === 'title') {
+    const r = 4.6, ty = CAM.yaw;
+    c.position.set(CAM.pv.x + Math.sin(ty) * r, CAM.pv.y - 0.25, CAM.pv.z + Math.cos(ty) * r);
+    const fl0 = gh(c.position.x / S, c.position.z / S) + 0.5; if (c.position.y < fl0) c.position.y = fl0;
+    c.lookAt(CAM.pv.x + Math.cos(ty) * 1.5, CAM.pv.y + 0.45, CAM.pv.z - Math.sin(ty) * 1.5);
+    R3.moon.target.position.set(CAM.pv.x, 0, CAM.pv.z);
+    G.camRightX = Math.cos(ty); G.camRightY = -Math.sin(ty);
+    return;
+  }
   const sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), sp = Math.sin(CAM.pitch), cp = Math.cos(CAM.pitch);
   // por encima del hombro derecho
   const sh = 0.85 + CAM.lockT * 0.1; // más al hombro derecho: el campesino no tapa el centro

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 // Arranque 3D: misma lógica de juego, dibujo con Three.js + HUD 2D encima
 import { G } from '../js/state.js';
 import { Input, initInput } from '../js/input.js';
@@ -34,6 +35,37 @@ if (params.has('stage')) G.debugStage = Number(params.get('stage'));
 G.god = params.has('god');
 // modo: mundo abierto (por defecto) o la arena de oleadas (?arena)
 const VEREDA = !params.has('arena');
+G.is3d = true;
+// ojos rojos de la Patasola en la niebla, detrás del campesino (solo en la pantalla de título)
+let tEyes = null;
+function titleEyes(dt) {
+  const on = G.state === 'title' && G.player;
+  if (!tEyes) {
+    if (!on) return;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,60,40,0.9)'); g.addColorStop(1, 'rgba(255,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(c);
+    const m = new THREE.SpriteMaterial({ map: tex, color: 0xff3020, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false });
+    const halo = new THREE.SpriteMaterial({ map: tex, color: 0x801008, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false, opacity: 0.5 });
+    m.color.setRGB(4, 0.5, 0.3); halo.color.setRGB(1.2, 0.08, 0.04);
+    tEyes = new THREE.Group(); tEyes.t = 0;
+    for (const sx of [-0.2, 0.2]) { const e = new THREE.Sprite(m); e.position.x = sx; e.scale.set(0.42, 0.24, 1); tEyes.add(e); }
+    const h = new THREE.Sprite(halo); h.scale.set(2.4, 1.4, 1); tEyes.add(h); tEyes.mats = [m, halo];
+    R3.scene.add(tEyes);
+  }
+  tEyes.visible = !!on; if (!on) return;
+  tEyes.t += dt;
+  const cam = R3.camera, P = G.player, px = P.x / 40, pz = P.y / 40;
+  let dx = px - cam.position.x, dz = pz - cam.position.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  const d = 11 + Math.sin(tEyes.t * 0.3) * 2, side = 5 + Math.sin(tEyes.t * 0.17) * 1.5;
+  const ex = px + dx * d - dz * side, ez = pz + dz * d + dx * side; // a la derecha del cuadro, entre la niebla
+  const gy = G.world && G.world.height ? G.world.height(ex * 40, ez * 40) : 0;
+  tEyes.position.set(ex, gy + 1.75, ez); tEyes.quaternion.copy(cam.quaternion);
+  // parpadea y a ratos se apaga, como si se escondiera entre la niebla
+  const blink = (tEyes.t % 5.3) > 5.15 ? 0.05 : 1, hide = 0.6 + 0.4 * Math.sin(tEyes.t * 0.45);
+  tEyes.mats[0].opacity = blink * (0.35 + hide * 0.65); tEyes.mats[1].opacity = blink * hide * 0.45;
+}
 const GameX = VEREDA ? Explore : Game;
 G.Game = GameX;
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
@@ -172,6 +204,7 @@ function render(simDt, rdt) {
   if (VEREDA && G.run && G.run.quest.kid >= 3 && !houseLit) { houseLit = true; setHouseLit(0, true); }
   if (G.state === 'title' && G.player) { G.cam.x = G.player.x; G.cam.y = G.player.y + 20; }
   if (R3.thirdPerson) { updateCamera3p(rdt); G.lockTarget = CAM.lock; } else updateCamera();
+  titleEyes(rdt);
   if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';

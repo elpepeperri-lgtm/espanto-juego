@@ -241,7 +241,7 @@ export const Explore = {
       kills: 0, parries: 0, hitsTaken: 0, noHit: 0, stolenUses: 0, bossesBeaten: s && s.quest && s.quest.kid >= 2 ? 1 : 0, herbBonus: 0,
       timer: 0, upT: 0,
     };
-    G.clock = s ? s.clock : 0.5;
+    G.clock = s ? s.clock : 0.535; // empieza al atardecer: luz dorada y llega la noche
     G.enemies.length = 0; G.hazards.length = 0; G.pickups.length = 0; G.boss = null;
     this.makeNpcs();
     if (G.run.quest.trapiche) this.openDoor(true);

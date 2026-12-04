@@ -40,6 +40,9 @@ export const PATHS = [
   [[180, 186], [184, 166], [190, 150], [196, 132], [204, 110]],
   [[180, 186], [205, 184], [240, 180], [270, 176], [287, 175]],
   [[180, 186], [184, 204], [190, 218], [194, 224]],
+  // plaza: anillo y un camino a cada puerta
+  Array.from({ length: 13 }, (_, i) => [180 + Math.cos(i / 12 * Math.PI * 2) * 9, 186 + Math.sin(i / 12 * Math.PI * 2) * 9]),
+  ...[[-18, -12], [-6, -20], [8, -20], [20, -11], [22, 4], [16, 17], [-17, 15], [-23, 2]].map(([dx, dy]) => [[180 + dx * 0.45, 186 + dy * 0.45], [180 + dx * 0.8, 186 + dy * 0.8]]),
 ];
 export function pathDist(xm, ym) {
   let best = 1e9;
@@ -192,16 +195,17 @@ export class Vereda {
       const onPath = pathDist(xm, ym) < 3;
       if (onPath) continue;
       let type = null, r = 0;
-      if (z === 'monte' || z === 'niebla') { if (R() < 0.55 + dens * 0.4) { type = R() < 0.25 ? 'palma' : 'arbol'; } else if (R() < 0.4) type = 'arbusto'; }
+      if (z === 'monte' || z === 'niebla') { const q = R(); if (q < 0.035) type = 'ceiba'; else if (q < 0.1) type = 'yarumo'; else if (z === 'niebla' && q < 0.2) type = 'palmacera'; else if (R() < 0.55 + dens * 0.4) { type = R() < 0.25 ? 'palma' : 'arbol'; } else if (R() < 0.4) type = 'arbusto'; }
+      if (Math.hypot(xm - P.x, ym - P.y) < 60 && R() < 0.12 && type !== 'ceiba') type = 'platano';
       else if (z === 'cafetal') { type = R() < 0.75 ? 'cafe' : R() < 0.5 ? 'arbol' : null; }
-      else if (z === 'paramo') { type = R() < 0.6 ? 'frailejon' : R() < 0.2 ? 'roca' : null; }
+      else if (z === 'paramo') { type = R() < 0.55 ? 'frailejon' : R() < 0.1 ? 'palmacera' : R() < 0.2 ? 'roca' : null; }
       else if (z === 'orilla') { type = R() < 0.35 ? 'arbol' : R() < 0.3 ? 'arbusto' : null; }
       else if (z === 'cementerio') { type = R() < 0.15 ? 'arbol' : null; }
       else { if (R() < 0.3 + dens * 0.3) type = R() < 0.6 ? 'arbol' : 'arbusto'; }
       if (w.dq < w.hq + 3 && R() < 0.5) type = R() < 0.6 ? 'guadua' : 'roca';
       if (!type) continue;
       const s = 0.75 + R() * 0.6;
-      if (type === 'arbol') r = 0.45 * s; else if (type === 'palma') r = 0.3; else if (type === 'guadua') r = 0.5; else if (type === 'roca') r = 0.5 + R() * 0.9; else if (type === 'frailejon') r = 0.25;
+      if (type === 'arbol') r = 0.45 * s; else if (type === 'ceiba') r = 1.4 * s; else if (type === 'yarumo') r = 0.3; else if (type === 'palmacera') r = 0.3; else if (type === 'platano') r = 0.25; else if (type === 'palma') r = 0.3; else if (type === 'guadua') r = 0.5; else if (type === 'roca') r = 0.5 + R() * 0.9; else if (type === 'frailejon') r = 0.25;
       this.add({ type, x: xm * M, y: ym * M, r: r * M, s, rot: R() * 6.28, v: R() });
     }
     // rocas sueltas variadas

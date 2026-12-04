@@ -10,7 +10,7 @@ import { S, R3 } from './scene3d.js';
 import { detailTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm, woolTexture } from './tex.js';
 
 const CH = 32; // metros por trozo
-const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower0', 'flower1', 'flower2']);
+const DETAIL = new Set(['grass', 'bush', 'cafe', 'ft', 'roseta', 'flower0', 'flower1', 'flower2', 'puddle']);
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), MT = new THREE.Matrix4(), CO = new THREE.Color();
 let W = null, root = null, mats = null, geos = null;
 const chunks = new Map();
@@ -93,7 +93,7 @@ function buildGeos() {
   // palma: tronco curvo + hojas
   const pt = new THREE.CylinderGeometry(0.12, 0.18, 6, 7); pt.translate(0, 3, 0);
   const fronds = [];
-  for (let i = 0; i < 9; i++) { const f = new THREE.PlaneGeometry(0.5, 2.6, 1, 4); const p = f.attributes.position; for (let k = 0; k < p.count; k++) { const yy = p.getY(k) + 1.3; p.setZ(k, -yy * yy * 0.12); p.setY(k, yy); } f.rotateX(-1.1); f.rotateY((i / 9) * 6.28); f.translate(0, 6, 0); fronds.push(f); }
+  for (let i = 0; i < 9; i++) { const f = new THREE.PlaneGeometry(1.1, 2.8, 1, 5); const p = f.attributes.position; for (let k = 0; k < p.count; k++) { const yy = p.getY(k) + 1.3; p.setZ(k, -yy * yy * 0.12); p.setY(k, yy); } f.rotateX(-1.1); f.rotateY((i / 9) * 6.28); f.translate(0, 6, 0); fronds.push(f); }
   const frondG = mergeGeometries(fronds);
   // guadua: varias cañas
   const canes = []; for (let i = 0; i < 7; i++) { const c = new THREE.CylinderGeometry(0.06, 0.07, 7 + R() * 3, 6); c.translate(0, 4, 0); c.rotateZ((R() - 0.5) * 0.35); c.rotateX((R() - 0.5) * 0.35); c.translate((R() - 0.5) * 0.8, 0, (R() - 0.5) * 0.8); canes.push(c); }
@@ -108,7 +108,22 @@ function buildGeos() {
   // flor: dos planos cruzados chicos con cabezas de color
   const f1 = new THREE.PlaneGeometry(0.32, 0.36); f1.translate(0, 0.18, 0); const f2 = f1.clone(); f2.rotateY(Math.PI / 2);
   const flower = mergeGeometries([f1, f2]); const fn = flower.attributes.normal; for (let i = 0; i < fn.count; i++) fn.setXYZ(i, 0, 1, 0);
-  geos = { trunk, canopies, bush, cafe, pt, frondG, guadua, ft, roseta, rocks, grass, flower };
+  const puddle = new THREE.CircleGeometry(0.5, 14); puddle.rotateX(-Math.PI / 2);
+  // ceiba: tronco grueso con raíces tablares y copa ancha y plana
+  const ct = new THREE.CylinderGeometry(0.55, 0.95, 1, 12); ct.translate(0, 0.5, 0);
+  const buttress = []; for (let i = 0; i < 6; i++) { const b = new THREE.BoxGeometry(0.14, 1, 1.4); b.translate(0, 0.5, 0.7); const sh = b.attributes.position; for (let k = 0; k < sh.count; k++) { const y = sh.getY(k), z = sh.getZ(k); sh.setY(k, y * (1 - z / 1.6)); } b.rotateY(i / 6 * Math.PI * 2); buttress.push(b); }
+  const ceibaT = mergeGeometries([ct.toNonIndexed(), ...buttress.map((b) => b.toNonIndexed())]); ceibaT.computeVertexNormals();
+  const ceibaC = leafCluster(R, 5.5, 170, 0.32, 2.1);
+  // plátano: tallo verde y hojas largas caídas
+  const pS = new THREE.CylinderGeometry(0.12, 0.17, 2.6, 8); pS.translate(0, 1.3, 0);
+  const pl = []; for (let i = 0; i < 8; i++) { const lf = new THREE.PlaneGeometry(0.55, 2.1, 1, 6); const lp = lf.attributes.position; for (let k = 0; k < lp.count; k++) { const yy = lp.getY(k) + 1.05; lp.setY(k, yy); lp.setZ(k, -yy * yy * 0.18); } lf.rotateX(-0.9 + (i % 3) * 0.2); lf.rotateY(i / 8 * Math.PI * 2 + (i % 2) * 0.3); lf.translate(0, 2.5, 0); pl.push(lf); }
+  const platL = mergeGeometries(pl);
+  // yarumo: tronco claro y delgado, copa de hojas plateadas en sombrilla
+  const yT = new THREE.CylinderGeometry(0.1, 0.16, 7, 8); yT.translate(0, 3.5, 0);
+  const yarC = leafCluster(R, 2.6, 60, 0.35, 1.5);
+  // palma de cera: altísima y delgada, con anillos, y un penacho arriba
+  const pcT = new THREE.CylinderGeometry(0.14, 0.2, 16, 8, 8); pcT.translate(0, 8, 0);
+  geos = { trunk, canopies, bush, cafe, pt, frondG, guadua, ft, roseta, rocks, grass, flower, puddle, ceibaT, ceibaC, pS, platL, yT, yarC, pcT };
 }
 // las copas se disuelven con un patrón cuando tapan al jugador (funciona con instancias)
 function addCanopyFade(m, amp = 0.12) {
@@ -152,7 +167,12 @@ function buildMats() {
   // la luz atraviesa un poco las hojas (si no, las copas se ven negras desde abajo)
   const canopy = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, emissive: 0x1a2e10, emissiveIntensity: 1 });
   addCanopyFade(canopy);
-  const frond = new THREE.MeshStandardMaterial({ map: leaf, color: 0x5d8a4a, roughness: 0.85, side: THREE.DoubleSide });
+  // hoja de palma: nervio central con foliolos finos (con transparencia, no una tabla negra)
+  const palmTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    for (let i = 6; i < 250; i += 5) { const t = i / 256, L = 30 * Math.sin(Math.PI * Math.min(1, t * 1.1)) + 3; for (const sd of [-1, 1]) { x.strokeStyle = `hsl(${95 + (i % 3) * 6},45%,${30 + (i % 4) * 4}%)`; x.lineWidth = 3; x.beginPath(); x.moveTo(32, i); x.quadraticCurveTo(32 + sd * L * 0.6, i + 4, 32 + sd * L, i + 14); x.stroke(); } }
+    x.strokeStyle = '#8a9a50'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(32, 0); x.lineTo(32, 256); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const frond = new THREE.MeshStandardMaterial({ map: palmTex, alphaTest: 0.4, color: 0xc8e0a8, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x1a2e10 });
   addCanopyFade(frond);
   const guadua = new THREE.MeshStandardMaterial({ color: 0x6f8a3c, roughness: 0.6 });
   addCanopyFade(guadua);
@@ -167,8 +187,12 @@ function buildMats() {
   const fm = (col) => { const m = new THREE.MeshStandardMaterial({ map: flowerTex(col), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }); m.onBeforeCompile = (sh) => { addWind(sh, 0.07, false); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>' + String.fromCharCode(10) + 'normal = normalize(vNormal);'); }; return m; };
   mats = {
     flowers: [fm('#f4f0e8'), fm('#ffd23a'), fm('#c070e0')],
+    platano: (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); const gr = x.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, '#3a6a24'); gr.addColorStop(0.5, '#5a9a3a'); gr.addColorStop(1, '#3a6a24'); x.fillStyle = gr; x.beginPath(); x.moveTo(32, 0); x.quadraticCurveTo(66, 128, 34, 256); x.lineTo(30, 256); x.quadraticCurveTo(-2, 128, 32, 0); x.fill(); x.strokeStyle = '#c8d890'; x.lineWidth = 2; x.beginPath(); x.moveTo(32, 0); x.lineTo(32, 256); x.stroke(); for (let i = 10; i < 250; i += 9) { x.strokeStyle = 'rgba(30,60,20,0.5)'; x.beginPath(); x.moveTo(32, i); x.lineTo(i % 2 ? 4 : 60, i + 10); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return windMat(new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.7 }), 0.12); })(),
+    stemG: fadeMat(new THREE.MeshStandardMaterial({ color: 0x6a7a3a, roughness: 0.8 }), 1.0),
+    barkLight: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xe8e0d0, roughness: 0.9 }), 1.0),
+    puddle: new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     ground: new THREE.MeshStandardMaterial({ map: dt.map, normalMap: dt.normal, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 0.92 }),
-    trunk: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xc8b8a0, roughness: 0.95, emissive: 0x120d08 }), 1.0),
+    trunk: fadeMat(new THREE.MeshStandardMaterial({ map: bark.map, normalMap: bark.normal, color: 0xf0e0c8, roughness: 0.95, emissive: 0x1e160e }), 1.0),
     canopy, frond, guadua, grass: grassM,
     bush: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0xb0d090, roughness: 0.9, emissive: 0x10200a })),
     cafe: windMat(new THREE.MeshStandardMaterial({ map: atlas, alphaTest: 0.45, side: THREE.DoubleSide, color: 0x80b060, roughness: 0.7, emissive: 0x0c1a08 })),
@@ -197,6 +221,9 @@ function groundColor(xm, ym, h, slope, depth) {
   const lush = fbm2(xm / 23, ym / 23, 2, 31), dry = fbm2(xm / 14 + 40, ym / 14, 2, 17);
   g *= 0.9 + lush * 0.3; r *= 0.92 + dry * 0.22;
   if (dry > 0.68) { const k = (dry - 0.68) * 2.5; r += (0.42 - r) * k; g += (0.36 - g) * k; b += (0.22 - b) * k; }
+  // barro oscuro cerca del agua
+  const wd = W.water(xm, ym), nearQ = wd.dq - wd.hq, nearR = wd.dr - wd.hr, nw = Math.min(nearQ, nearR);
+  if (nw < 4 && nw > -1) { const k = Math.max(0, Math.min(1, (4 - nw) / 4)) * 0.75; r += (0.26 - r) * k; g += (0.2 - g) * k; b += (0.13 - b) * k; }
   // caminos de tierra
   const pd = pathDist(xm, ym);
   if (pd < 2.2) { const k = Math.min(1, (2.2 - pd) / 1.1) * (0.85 + n * 0.15); r += (0.44 - r) * k; g += (0.35 - g) * k; b += (0.25 - b) * k; }
@@ -249,6 +276,10 @@ function buildChunk(cx, cy) {
     const s = o.s || 1;
     const mk = (sx, sy, sz, ry = o.rot || 0, yo = 0) => { V.set(xm, h + yo, ym); Q.setFromAxisAngle(V.clone().set(0, 1, 0), ry); SC.set(sx, sy, sz); return new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()); };
     if (o.type === 'arbol') { const th = 3 + o.v * 2; push('trunk', mk(s, th, s)); push('canopy' + ((o.v * 3) | 0), mk(s * 0.9, s * 0.9, s * 0.9, o.rot, th + 0.3)); }
+    else if (o.type === 'ceiba') { const th = 8 + o.v * 3; push('ceibaT', mk(s * 1.2, th, s * 1.2)); push('ceibaC', mk(s, s, s, o.rot, th)); }
+    else if (o.type === 'platano') push('platS', mk(1, 0.8 + o.v * 0.5, 1)), push('platL', mk(1, 0.8 + o.v * 0.5, 1));
+    else if (o.type === 'yarumo') { push('yarT', mk(1, 0.8 + o.v * 0.4, 1)); push('yarC', mk(1, 1, 1, o.rot, 7 * (0.8 + o.v * 0.4))); }
+    else if (o.type === 'palmacera') { const k = 0.8 + o.v * 0.5; push('pcT', mk(1, k, 1)); push('frond', mk(1.1, 1.1, 1.1, o.rot, 16 * k - 6.2)); }
     else if (o.type === 'palma') { push('pt', mk(1, 0.8 + o.v * 0.5, 1)); push('frond', mk(1, 0.8 + o.v * 0.5, 1)); }
     else if (o.type === 'arbusto') push('bush', mk(s, s, s, o.rot, 0.3));
     else if (o.type === 'cafe') push('cafe', mk(s, s, s, o.rot, 0.55));
@@ -257,7 +288,7 @@ function buildChunk(cx, cy) {
     else if (o.type === 'roca') { const z = o.sz || (o.r / M) * 1.1; push('rock' + ((o.v * 5) | 0), mk(z, z, z, o.rot, -0.05)); }
   }
   // pasto
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 620; i++) {
     const xm = x0 + R() * CH, ym = y0 + R() * CH;
     if (xm >= 360 || ym >= 260) continue;
     const c = W.walk[(ym | 0) * 360 + (xm | 0)];
@@ -269,6 +300,26 @@ function buildChunk(cx, cy) {
     V.set(xm, W.height(xm * M, ym * M), ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, s * (0.7 + R() * 0.6), s);
     push('grass', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
     (lists.grassDry || (lists.grassDry = [])).push(Fire.dry && Fire.isDry(xm * M, ym * M));
+  }
+  // piedritas (sueltas, más cerca de caminos y agua) y charcos en caminos y orillas
+  for (let i = 0; i < 70; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 360 || ym >= 260 || W.walk[(ym | 0) * 360 + (xm | 0)] !== 0) continue;
+    const near = pathDist(xm, ym) < 3 || W.wdepth[(ym | 0) * 360 + (xm | 0)] > 0;
+    if (!near && R() < 0.6) continue;
+    const z = 0.06 + R() * 0.14;
+    V.set(xm, W.height(xm * M, ym * M) - 0.02, ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(z, z * 0.7, z);
+    push('rock' + ((R() * 5) | 0), new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
+  }
+  for (let i = 0; i < 14; i++) {
+    const xm = x0 + R() * CH, ym = y0 + R() * CH;
+    if (xm >= 360 || ym >= 260 || W.walk[(ym | 0) * 360 + (xm | 0)] !== 0) continue;
+    const wd2 = W.water(xm, ym), bank = Math.min(wd2.dq - wd2.hq, wd2.dr - wd2.hr);
+    if (!(pathDist(xm, ym) < 1.6 || (bank > 0.5 && bank < 3.5))) continue;
+    if (fbm2(xm / 5, ym / 5, 2, 91) < 0.55) continue;
+    const s = 0.6 + R() * 1.1;
+    V.set(xm, W.height(xm * M, ym * M) + 0.03, ym); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); SC.set(s, 1, s * (0.6 + R() * 0.5));
+    push('puddle', new THREE.Matrix4().compose(V.clone(), Q.clone(), SC.clone()));
   }
   // flores silvestres (solo cerca, en el detalle)
   for (let i = 0; i < 70; i++) {
@@ -292,6 +343,9 @@ function buildChunk(cx, cy) {
   const defs = {
     trunk: [geos.trunk, mats.trunk, true], canopy0: [geos.canopies[0], mats.canopy, false], canopy1: [geos.canopies[1], mats.canopy, false], canopy2: [geos.canopies[2], mats.canopy, false],
     pt: [geos.pt, mats.trunk, true], frond: [geos.frondG, mats.frond, false], bush: [geos.bush, mats.bush, false], cafe: [geos.cafe, mats.cafe, false],
+    puddle: [geos.puddle, mats.puddle, false],
+    ceibaT: [geos.ceibaT, mats.trunk, true], ceibaC: [geos.ceibaC, mats.canopy, false], platS: [geos.pS, mats.stemG, true], platL: [geos.platL, mats.platano, false],
+    yarT: [geos.yT, mats.barkLight, true], yarC: [geos.yarC, mats.canopy, false], pcT: [geos.pcT, mats.barkLight, true],
     flower0: [geos.flower, mats.flowers[0], false], flower1: [geos.flower, mats.flowers[1], false], flower2: [geos.flower, mats.flowers[2], false],
     guadua: [geos.guadua, mats.guadua, true], ft: [geos.ft, mats.frailT, true], roseta: [geos.roseta, mats.frail, false], grass: [geos.grass, mats.grass, false],
   };
@@ -306,7 +360,9 @@ function buildChunk(cx, cy) {
       lists[k].forEach((m, i) => { const r = R(); CO.setRGB(0.22 + r * 0.12, 0.23 + r * 0.1 + (R() < 0.4 ? 0.06 : 0), 0.21 + r * 0.08); im.setColorAt(i, CO); });
     }
     if (k === 'grassDry') continue;
-    if (k === 'grass' && lists.grassDry) lists[k].forEach((m, i) => { if (lists.grassDry[i]) CO.setRGB(1.5, 1.15, 0.55); else CO.setRGB(1, 1, 1); im.setColorAt(i, CO); });
+    if (k === 'grass' && lists.grassDry) lists[k].forEach((m, i) => { if (lists.grassDry[i]) CO.setRGB(1.5, 1.15, 0.55); else { const r2 = R(); CO.setRGB(0.8 + r2 * 0.45, 0.9 + r2 * 0.3, 0.7 + R() * 0.3); } im.setColorAt(i, CO); });
+    if (k === 'yarC') lists[k].forEach((m, i) => { CO.setRGB(0.75, 0.85, 0.72); im.setColorAt(i, CO); });
+    if (k === 'ceibaC') lists[k].forEach((m, i) => { const r = 0.8 + R() * 0.3; CO.setRGB(0.45 * r, 0.7 * r, 0.35 * r); im.setColorAt(i, CO); });
     if (k.startsWith('canopy')) lists[k].forEach((m, i) => { const r = 0.75 + R() * 0.5; CO.setRGB(0.5 * r, 0.72 * r, 0.4 * r); im.setColorAt(i, CO); });
     im.castShadow = cast; im.receiveShadow = true;
     im.computeBoundingSphere();
@@ -342,7 +398,7 @@ function buildFar() {
 // ---------- pueblo, puente, fogón ----------
 const houseMats = {};
 // junta las mallas fijas por material: muchas piezas, pocas llamadas de dibujo
-function mergeStatic(g, keep) {
+export function mergeStatic(g, keep) {
   g.updateMatrixWorld(true);
   const by = new Map(), out = new THREE.Group(), rest = [];
   g.traverse((o) => {
@@ -471,6 +527,24 @@ function buildWater() {
   const wn = waterNormal();
   const mk = () => new THREE.MeshStandardMaterial({ color: 0x0c1f2a, roughness: 0.12, metalness: 0.35, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45), transparent: true, opacity: 0.9, side: THREE.DoubleSide });
   const qm = mk(), rm = mk();
+  // altura del terreno en una textura: el agua sabe qué tan honda es y pone espuma en la orilla
+  const hh = new Uint16Array(361 * 261); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(W.hgrid[i]);
+  const hTex = new THREE.DataTexture(hh, 361, 261, THREE.RedFormat, THREE.HalfFloatType); hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
+  R3.uTime = R3.uTime || { value: 0 };
+  for (const wm of [qm, rm]) wm.onBeforeCompile = (sh) => {
+    sh.uniforms.tH = { value: hTex }; sh.uniforms.uTime = R3.uTime;
+    sh.vertexShader = 'varying vec3 vWw; varying vec2 vUw;' + String.fromCharCode(10) + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>' + String.fromCharCode(10) + 'vWw = (modelMatrix * vec4(transformed, 1.0)).xyz; vUw = uv;');
+    sh.fragmentShader = 'uniform sampler2D tH; uniform float uTime; varying vec3 vWw; varying vec2 vUw;' + String.fromCharCode(10) +
+      'float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(wh(i), wh(i+vec2(1,0)), f.x), mix(wh(i+vec2(0,1)), wh(i+vec2(1,1)), f.x), f.y); }' + String.fromCharCode(10) +
+      sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float ground = texture2D(tH, (vWw.xz + 0.5) / vec2(361.0, 261.0)).r;
+        float depth = vWw.y - ground;
+        float n1 = wn(vWw.xz * 1.7 + vec2(0.0, -uTime * 0.6)), n2 = wn(vWw.xz * 4.0 + vec2(uTime * 0.3, -uTime * 1.1));
+        float foam = smoothstep(0.55, 0.05, depth) * smoothstep(0.35, 0.7, n1 * 0.6 + n2 * 0.5);
+        float streak = smoothstep(0.78, 0.98, wn(vec2(vUw.x * 3.0, vUw.y * 0.6 - uTime * 0.9))) * 0.35;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 0.97), clamp(foam * 0.9 + streak, 0.0, 1.0));
+        diffuseColor.a = mix(diffuseColor.a, 1.0, foam);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + String.fromCharCode(10) + 'roughnessFactor = mix(roughnessFactor, 0.8, clamp(smoothstep(0.55, 0.05, vWw.y - texture2D(tH, (vWw.xz + 0.5) / vec2(361.0, 261.0)).r), 0.0, 1.0) * 0.7);');
+  };
   const q = new THREE.Mesh(ribbon(densify(W.quebrada), (at) => (at < 120 ? 4 : at < 230 ? 5 : 8), 0.55), qm);
   const r = new THREE.Mesh(ribbon(densify(W.rio), () => 13, 0.9), rm);
   q.receiveShadow = r.receiveShadow = true;
@@ -537,7 +611,7 @@ export function initWorld3d(world) {
 const SKY = {
   day: { bg: 0x6f8fae, top: 0x2f62a8, fog: 0xa9c2d6, low: 0x6a7a6a, cloud: 0xf4f6fa, hemiS: 0xcfe2ff, hemiG: 0x5a4a32, hemi: 1.15, sun: 3.2, sunC: 0xfff0d8, dens: 0.0065 },
   dusk: { bg: 0x3a2a3a, top: 0x232a58, fog: 0xd8865a, low: 0x3a2a2a, cloud: 0xe8a07a, hemiS: 0xa07890, hemiG: 0x2a2018, hemi: 0.9, sun: 1.6, sunC: 0xffa060, dens: 0.011 },
-  night: { bg: 0x05080e, top: 0x01030a, fog: 0x0a1222, low: 0x05070c, cloud: 0x1a2236, hemiS: 0x2a3a60, hemiG: 0x0b0a08, hemi: 1.5, sun: 0.9, sunC: 0x8aa0ff, dens: 0.03 },
+  night: { bg: 0x05080e, top: 0x01030a, fog: 0x0a1222, low: 0x05070c, cloud: 0x1a2236, hemiS: 0x34487a, hemiG: 0x0e0d0c, hemi: 1.6, sun: 1.35, sunC: 0x8aa8ff, dens: 0.026 },
 };
 const CA = new THREE.Color(), CB = new THREE.Color();
 const sunDir = new THREE.Vector3(), moonDir = new THREE.Vector3();
@@ -604,6 +678,9 @@ export function updateWorld3d(dt) {
   R3.moon.color.copy(lerpSky(a, b, t, 'sunC'));
   R3.moon.intensity = (a.sun + (b.sun - a.sun) * t) * (G.fullMoon && G.isNight ? 1.7 : 1) + W.darkBoost * 4;
   if (G.animasNight && G.isNight) R3.scene.fog.color.lerp(CB.set(0x0c2a30), 0.6);
+  // de noche las ventanas del pueblo se prenden (la casa del niño, solo cuando vuelve)
+  const winOn = c > 0.6 || c < 0.03;
+  for (const id in houseMats) { const h = houseMats[id]; if (h.light) continue; const want = winOn && id !== '0'; if (h.on !== want) { h.on = want; h.mat.emissive = new THREE.Color(want ? 0xffa850 : 0); h.mat.emissiveIntensity = want ? 1.2 : 0; } }
   if (env.moonSp && false) {
     const cp = R3.camera.position, s = G.fullMoon ? 22 : 12;
     env.moonSp.position.set(cp.x - 40, cp.y + 45, cp.z - 60);

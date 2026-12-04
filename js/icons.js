@@ -136,8 +136,14 @@ export const Icons = {
     c.fillRect(-s * 0.3, s * 0.45, s * 0.2, s * 0.45); c.fillRect(s * 0.1, s * 0.45, s * 0.2, s * 0.45);
   },
   coin(c, s) {
-    c.beginPath(); c.arc(0, 0, s * 0.8, 0, TAU); c.fill();
-    c.save(); c.globalCompositeOperation = 'destination-out'; c.lineWidth = s * 0.14; c.beginPath(); c.arc(0, 0, s * 0.52, 0, TAU); c.stroke(); c.restore();
+    // dos granos de café (lo que se gana y se cambia en la tienda)
+    for (const [dx, dy, r] of [[-s * 0.32, s * 0.1, -0.5], [s * 0.36, -s * 0.12, 0.45]]) {
+      c.save(); c.translate(dx, dy); c.rotate(r);
+      c.beginPath(); c.ellipse(0, 0, s * 0.38, s * 0.56, 0, 0, TAU); c.fill();
+      c.globalCompositeOperation = 'destination-out'; c.lineWidth = s * 0.11; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -s * 0.42); c.bezierCurveTo(s * 0.18, -s * 0.14, -s * 0.18, s * 0.14, 0, s * 0.42); c.stroke();
+      c.restore();
+    }
   },
   sun(c, s) {
     c.beginPath(); c.arc(0, 0, s * 0.45, 0, TAU); c.fill();

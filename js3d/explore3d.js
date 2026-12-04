@@ -8,6 +8,7 @@ import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
 import { Hen } from './animals3d.js';
+import { mergeStatic } from './world3d.js';
 
 // ---------- objetos en el mundo (una malla instanciada por tipo) ----------
 const meshes = {};
@@ -16,7 +17,7 @@ export function initItems3d() {
   const defs = {
     oil: [new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.2, roughness: 0.3 })],
     herb: [new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x5fd36a, emissive: 0x2a8a30, emissiveIntensity: 1.0, roughness: 0.6 })],
-    coin: [new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08010, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 })],
+    coin: [(() => { const b = new THREE.SphereGeometry(0.1, 10, 8); b.scale(0.75, 1, 0.55); return b; })(), new THREE.MeshStandardMaterial({ color: 0xd8442e, emissive: 0x801a10, emissiveIntensity: 0.7, roughness: 0.35 })],
     vela: [new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xf4ecd8, emissive: 0xffb050, emissiveIntensity: 0.8 })],
     chest: [new THREE.BoxGeometry(0.9, 0.55, 0.6), new THREE.MeshStandardMaterial({ color: 0x6a4424, emissive: 0x403010, emissiveIntensity: 0.6, roughness: 0.7 })],
   };
@@ -41,7 +42,7 @@ export function updateItems3d() {
       v.set(it.x / M, h + (k === 'chest' ? 0.28 : 0.45 + Math.sin(t * 2 + it.id) * 0.08), it.y / M);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k === 'chest' ? 0.6 : t * 2 + it.id);
       const s = gone ? 0 : 1;
-      if (k === 'coin') { q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)); }
+
       sc.set(s, s, s); m4.compose(v, q, sc); im.setMatrixAt(i, m4);
     });
     im.instanceMatrix.needsUpdate = true;
@@ -170,6 +171,62 @@ export function updateProps3d() {
       for (const hy of [0.45, 0.9]) { m.compose(new THREE.Vector3(mx, W.height(mx * M, mz * M) + hy, mz), mq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang), mv); rails.setMatrixAt(ri++, m); }
     });
     rails.count = ri; posts.castShadow = rails.castShadow = true; R3.scene.add(posts, rails);
+    // ---- vida del pueblo: matas en ventanas, cántaros, bultos, ropa colgada, la tienda con mesas, cercas y faroles ----
+    const life = new THREE.Group(), PZ = ZONES.pueblo;
+    const clay = new THREE.MeshStandardMaterial({ color: 0xa8582e, roughness: 0.8 }), sack = new THREE.MeshStandardMaterial({ color: 0xb8a070, roughness: 1 });
+    const leafM = new THREE.MeshStandardMaterial({ color: 0x3a7a32, roughness: 0.9 }), flowR = new THREE.MeshStandardMaterial({ color: 0xd8203a, roughness: 0.7 }), flowY = new THREE.MeshStandardMaterial({ color: 0xf0c020, roughness: 0.7 });
+    const R = (a) => { const v = Math.sin(a * 91.7) * 43758.5; return v - Math.floor(v); };
+    W.houses.forEach((h, hi) => {
+      const hx = h.x / M, hz = h.y / M, rot = Math.atan2(PZ.x - hx, PZ.y - hz), hy = W.height(h.x, h.y), w = h.w, d = h.d;
+      const g = new THREE.Group(); g.position.set(hx, hy, hz); g.rotation.y = rot;
+      for (const sx of [-1, 1]) {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.24), woodB); box.position.set(sx * w * 0.28, 1.0, d / 2 + 0.14); g.add(box);
+        for (let k = 0; k < 4; k++) { const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), leafM); lf.position.set(sx * w * 0.28 - 0.33 + k * 0.22, 1.18, d / 2 + 0.16); g.add(lf); const fl = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), k % 2 ? flowR : flowY); fl.position.set(sx * w * 0.28 - 0.3 + k * 0.22, 1.29, d / 2 + 0.22); g.add(fl); }
+      }
+      // cántaros y bultos junto a la puerta
+      for (let k = 0; k < 2 + (hi % 2); k++) {
+        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), clay); pot.scale.set(1, 1.15, 1); pot.position.set(0.9 + k * 0.45, 0.25, d / 2 + 0.45 + R(hi + k) * 0.3); g.add(pot);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.12, 8), clay); neck.position.set(pot.position.x, 0.53, pot.position.z); g.add(neck);
+      }
+      if (hi % 2 === 0) for (let k = 0; k < 2; k++) { const sk = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), sack); sk.scale.set(1, 0.75, 0.8); sk.position.set(-1.2 - k * 0.55, 0.22, d / 2 + 0.5); g.add(sk); }
+      // cerca de madera a un lado de la casa
+      if (hi % 3 !== 1) for (let k = 0; k < 5; k++) { const pst = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.0, 5), woodB); pst.position.set(w / 2 + 0.6, 0.5, d / 2 - k * 1.3); g.add(pst); if (k) for (const yy of [0.4, 0.8]) { const rl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 1.3), woodB); rl.position.set(w / 2 + 0.6, yy, d / 2 - k * 1.3 + 0.65); g.add(rl); } }
+      // ropa colgada en la casa 6
+      if (hi === 6) {
+        for (const zz of [-1.6, 1.6]) { const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.9, 5), woodB); pp.position.set(-w / 2 - 1.4, 0.95, zz); g.add(pp); }
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 3.2, 3), woodB); rope.rotation.x = Math.PI / 2; rope.position.set(-w / 2 - 1.4, 1.84, 0); g.add(rope);
+        const cols = [0xd84a3a, 0xf0ece0, 0x3a6a9a, 0xe0c040, 0x6a3a7a];
+        cols.forEach((col, k) => { const cl = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.55 + (k % 2) * 0.2), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 1 })); cl.position.set(-w / 2 - 1.4, 1.55 - (k % 2) * 0.1, -1.2 + k * 0.6); cl.rotation.y = Math.PI / 2; cl.userData.cloth = true; g.add(cl); });
+      }
+      // la tienda (casa 1): mesas y bancos afuera, cajones con frutas
+      if (hi === 1) {
+        for (const tx of [-1.6, 1.6]) {
+          const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.8), woodB); top.position.set(tx, 0.75, d / 2 + 2.2); g.add(top);
+          for (const lx of [-0.5, 0.5]) for (const lz of [-0.3, 0.3]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.75, 0.06), woodB); lg.position.set(tx + lx, 0.37, d / 2 + 2.2 + lz); g.add(lg); }
+          for (const bz of [-0.75, 0.75]) { const bn = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.3), woodB); bn.position.set(tx, 0.45, d / 2 + 2.2 + bz); g.add(bn); }
+        }
+        for (let k = 0; k < 3; k++) { const cr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), woodB); cr.position.set(-0.9 + k * 0.6, 0.15, d / 2 + 0.6); g.add(cr); for (let f = 0; f < 4; f++) { const fr = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), k === 0 ? flowY : k === 1 ? flowR : leafM); fr.position.set(-0.9 + k * 0.6 + (f % 2 - 0.5) * 0.18, 0.33, d / 2 + 0.6 + (f > 1 ? 0.1 : -0.1)); g.add(fr); } }
+      }
+      life.add(g);
+    });
+    // faroles de calle alrededor de la plaza (vidrio que brilla; de noche, luz real en los más cercanos)
+    props.lamps = [];
+    const glassL = new THREE.MeshStandardMaterial({ color: 0x806040, emissive: 0xff9a40, emissiveIntensity: 0 });
+    props.lampGlow = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffa050, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + 0.3, lx = PZ.x + Math.cos(a) * 11, lz = PZ.y + Math.sin(a) * 11, ly = W.height(lx * M, lz * M);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3, 6), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.5, roughness: 0.5 })); pole.position.set(lx, ly + 1.5, lz); life.add(pole);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), glassL); lamp.position.set(lx, ly + 3.1, lz); lamp.userData.keep = true; life.add(lamp);
+      props.lamps.push(new THREE.Vector3(lx, ly + 3.0, lz));
+      const gw = new THREE.Sprite(props.lampGlow); gw.position.set(lx, ly + 3.1, lz); gw.scale.set(1.8, 1.8, 1); R3.scene.add(gw);
+    }
+    glassL.userData.keep = true; props.lampGlass = glassL;
+    props.lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 16, 1.4); R3.scene.add(l); return l; });
+    props.clothes = [];
+    life.traverse((o) => { if (o.userData && o.userData.cloth) props.clothes.push(o); if (o.isMesh) o.castShadow = true; });
+    const merged = mergeStatic(life, (m) => m.userData.keep || m.side === THREE.DoubleSide);
+    R3.scene.add(merged);
+    props.clothes = []; merged.traverse((o) => { if (o.isMesh && o.material.side === THREE.DoubleSide && o.geometry.type === 'PlaneGeometry') props.clothes.push(o); });
     // la cueva: bóveda de roca con entrada, cristales que brillan y estalagmitas
     const CV = SPOTS.cueva, ch = W.height(CV.x, CV.y), gap = G.caveGap ?? 2.6;
     const rockT = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.95, side: THREE.DoubleSide, flatShading: true });
@@ -197,6 +254,15 @@ export function updateProps3d() {
     const c = SPOTS.cura, l = new THREE.PointLight(0xffb060, 14, 12, 1.5); l.position.set(c.x / M, W.height(c.x, c.y) + 2, c.y / M - 0.5); R3.scene.add(l);
     const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
     g.position.copy(l.position); g.scale.set(3, 3, 1); R3.scene.add(g); props.church = l;
+  }
+  // ropa que se mece y faroles que se prenden de noche
+  for (const [i, c] of props.clothes.entries()) c.rotation.z = Math.sin(G.realTime * 2 + i) * 0.12;
+  const nightL = G.isNight || (G.clock > 0.55 && G.clock < 0.98);
+  props.lampGlass.emissiveIntensity = nightL ? 1.4 : 0; props.lampGlow.opacity = nightL ? 0.75 : 0;
+  if (G.player) {
+    const pp = new THREE.Vector3(G.player.x / M, 0, G.player.y / M);
+    const near = props.lamps.map((v, i) => [v.distanceTo(pp), i]).sort((a, b) => a[0] - b[0]);
+    props.lampLights.forEach((l, k) => { const v = props.lamps[near[k][1]]; l.position.copy(v); l.intensity = nightL ? 22 : 0; });
   }
   // gallinas: pican, caminan, salen corriendo si te acercas y no se meten en la gente
   const P = G.player, dtH = 0.016;
@@ -255,7 +321,7 @@ export function drawExploreHUD(c) {
   // monedas (el número grande de arriba a la derecha)
   const rx = G.W - L.safe.r - 16 * u, ry = L.safe.t + 22 * u;
   const digitsW = String(R.score).length * 14 * u;
-  ic(c, 'coin', rx - digitsW - 14 * u, ry, 9 * u, '#ffd060');
+  ic(c, 'coin', rx - digitsW - 14 * u, ry, 9 * u, '#e0703a');
   // reloj: sol o luna en un arco
   const cx = G.W / 2, cy = L.safe.t + 20 * u, ang = Math.PI + G.clock * Math.PI * 2;
   c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 2; c.beginPath(); c.arc(cx, cy + 10 * u, 22 * u, Math.PI, 0); c.stroke();

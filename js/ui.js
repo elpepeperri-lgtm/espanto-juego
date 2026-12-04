@@ -216,6 +216,25 @@ function screenBtn(c, id, x, y, r, iconName, col = 'rgba(255,255,255,0.9)', arg)
   btnRects.push({ id, x, y, r });
   return p;
 }
+// logo del título: ESPANTO en letras de hueso, con brasas rojas detrás y un temblor leve
+function drawLogo(c, x, y, u) {
+  const t = G.realTime, fs = Math.round(58 * u);
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = `900 ${fs}px Georgia, 'Times New Roman', serif`;
+  if (c.letterSpacing !== undefined) c.letterSpacing = `${Math.round(10 * u)}px`;
+  const fl = 0.75 + 0.25 * Math.sin(t * 3.1) * Math.sin(t * 1.7);
+  c.shadowColor = `rgba(220,40,20,${0.7 * fl})`; c.shadowBlur = 28 * u;
+  c.fillStyle = 'rgba(40,6,4,0.9)'; c.fillText('ESPANTO', x, y + 3 * u);
+  const g = c.createLinearGradient(0, y - fs / 2, 0, y + fs / 2);
+  g.addColorStop(0, '#f4ead2'); g.addColorStop(0.55, '#c8b48a'); g.addColorStop(1, '#6a3020');
+  c.shadowBlur = 14 * u; c.fillStyle = g; c.fillText('ESPANTO', x + Math.sin(t * 13) * 0.4 * u, y);
+  c.shadowBlur = 0; c.lineWidth = 1.2 * u; c.strokeStyle = 'rgba(20,4,2,0.8)'; c.strokeText('ESPANTO', x, y);
+  // raya de machete bajo el nombre
+  const w = fs * 3.4; const lg = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  lg.addColorStop(0, 'rgba(200,210,220,0)'); lg.addColorStop(0.5, 'rgba(220,228,236,0.85)'); lg.addColorStop(1, 'rgba(200,210,220,0)');
+  c.fillStyle = lg; c.fillRect(x - w / 2, y + fs * 0.62, w, 2 * u);
+  c.restore();
+}
 export function drawScreens(c) {
   btnRects.length = 0;
   const W = G.W, H = G.H, L = G.layout, u = L.u;
@@ -223,8 +242,10 @@ export function drawScreens(c) {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, 'rgba(2,4,10,0.55)'); g.addColorStop(0.6, 'rgba(2,4,10,0.25)'); g.addColorStop(1, 'rgba(2,4,10,0.8)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // emblema: ojos en la oscuridad sobre el sombrero y el machete
     const cx = W / 2, cy = H * 0.36, s = 64 * u;
+    if (G.is3d) drawLogo(c, cx, H * 0.2, u);
+    else {
+    // emblema: ojos en la oscuridad sobre el sombrero y el machete
     const blink = (G.realTime % 4.5) > 4.35 ? 0.1 : 1;
     c.save(); c.globalCompositeOperation = 'lighter';
     drawGlow(c, cx - s * 0.55, cy - s * 0.5, s * 0.9, 'red', 0.5 * blink);
@@ -245,6 +266,7 @@ export function drawScreens(c) {
     c.rotate(0.12);
     Icons.machete(c, s * 0.9);
     c.restore();
+    }
     const bp = screenBtn(c, 'play', cx, H * 0.78, 38 * u, 'play', '#ffe2a8');
     c.strokeStyle = `rgba(255,220,150,${0.25 + 0.3 * bp})`; c.lineWidth = 2;
     c.beginPath(); c.arc(cx, H * 0.78, 38 * u + 6 + bp * 6, 0, TAU); c.stroke();

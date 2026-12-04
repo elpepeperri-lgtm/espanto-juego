@@ -87,7 +87,7 @@ function makeBody(kind, extras = []) {
       const sk = new THREE.Skeleton(bs, o.skeleton.boneInverses);
       const mesh = new THREE.SkinnedMesh(o.geometry, o.material);
       mesh.bind(sk, o.bindMatrix);
-      mesh.castShadow = true; mesh.frustumCulled = false;
+      mesh.castShadow = true; mesh.frustumCulled = false; mesh.userData.part = ex;
       body.parent.add(mesh); meshes.push(mesh);
     });
   }
@@ -359,7 +359,7 @@ export class Campesino extends Char {
     // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
     const on = TL ? !TL.out : p.lanternOn !== false;
     // de día el farol casi no se nota
-    const target = on ? 34 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) : 0;
+    const target = on ? 34 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) * (G.state === 'title' ? 0.35 : 1) : 0;
     this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
     this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0;
@@ -425,18 +425,18 @@ const matCache = {};
 function cloth(key, base, thread, stripes) { return matCache[key] || (matCache[key] = new THREE.MeshStandardMaterial({ map: clothTex(key, base, thread, stripes), roughness: 0.92 })); }
 function plain(col, r = 0.85) { const k = 'p' + col; return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({ color: col, roughness: r })); }
 const DRESS = {
-  // señora con delantal
-  senora: { female: true, skin: 0xb88a68, shirt: ['blusa1', '#c86a5a', '#7a3a30'], skirt: ['falda1', '#3a4a6a', '#20283a'], hem: 0.2, apron: true },
-  cabrera: { female: true, skin: 0xa87a58, shirt: ['blusa2', '#e8d8a8', '#9a8a60'], skirt: ['falda2', '#6a3a2a', '#3a2016'], hem: 0.25, hat: 'aguadeño' },
-  curandera: { female: true, skin: 0x9a6a4a, shirt: ['blusa3', '#5a3a6a', '#2a1a34'], skirt: ['falda3', '#2a2a2a', '#111111'], hem: 0.14, shawl: true },
-  madre: { female: true, skin: 0xc09070, shirt: ['blusa4', '#e8e0d0', '#a09888', [[0.4, 2, 'rgba(60,120,80,0.4)']]], skirt: ['falda4', '#7a5a3a', '#4a3424'], hem: 0.22, apron: true },
-  abuelo: { skin: 0xb08060, shirt: ['camisaA', '#f0ece0', '#a0a090'], pants: ['pantA', '#3a3a3a', '#1a1a1a'], hat: 'aguadeño', beard: true, cane: true, scale: 0.97 },
-  arriero: { skin: 0xa07050, shirt: ['camisaB', '#e8e0cc', '#988f7c'], pants: ['pantB', '#6a5a40', '#3a3024'], hat: 'aguadeño', carriel: true, mulera: true },
-  tendero: { skin: 0xc09474, shirt: ['camisaC', '#7a9ab8', '#4a6a88'], pants: ['pantC', '#4a4032', '#2a2418'], apron: true, hat: 'aguadeño' },
-  herrero: { skin: 0x8a5a3a, shirt: ['camisaD', '#5a5048', '#2a2620'], pants: ['pantD', '#3a3028', '#1a1612'], leather: true, sleeveless: true },
-  minero: { skin: 0x9a6a4a, shirt: ['camisaE', '#7a6a58', '#4a4034'], pants: ['pantE', '#4a3a2a', '#2a2018'], hat: 'negro' },
-  cura: { skin: 0xc09070, robe: true },
-  nino: { kid: true, skin: 0xc49070, shirt: ['camisaN', '#c84a3a', '#7a2a20'], pants: ['pantN', '#4a5a7a', '#2a3448'], short: true },
+  // señora con delantal (ya mayor: canas)
+  senora: { female: true, skin: 0xb88a68, hairC: 0x9a948a, shirt: ['blusa1', '#c86a5a', '#7a3a30'], skirt: ['falda1', '#3a4a6a', '#20283a'], hem: 0.2, apron: true },
+  cabrera: { female: true, skin: 0xd2a482, hairC: 0x0e0a08, shirt: ['blusa2', '#e8d8a8', '#9a8a60'], skirt: ['falda2', '#6a3a2a', '#3a2016'], hem: 0.25, hat: 'aguadeño' },
+  curandera: { female: true, skin: 0x5e3c2a, hairC: 0x161210, shirt: ['blusa3', '#5a3a6a', '#2a1a34'], skirt: ['falda3', '#2a2a2a', '#111111'], hem: 0.14, shawl: true },
+  madre: { female: true, skin: 0xc89a78, hairC: 0x4a2a16, shirt: ['blusa4', '#e8e0d0', '#a09888', [[0.4, 2, 'rgba(60,120,80,0.4)']]], skirt: ['falda4', '#7a5a3a', '#4a3424'], hem: 0.22, apron: true },
+  abuelo: { skin: 0xb48868, hairC: 0xd8d4cc, hair: 'calvo', mustache: 0xd8d4cc, shirt: ['camisaA', '#f0ece0', '#a0a090'], pants: ['pantA', '#3a3a3a', '#1a1a1a'], hat: 'aguadeño', beard: true, cane: true, scale: 0.97 },
+  arriero: { skin: 0xa07050, hairC: 0x1a120c, mustache: 0x1a120c, shirt: ['camisaB', '#e8e0cc', '#988f7c'], pants: ['pantB', '#6a5a40', '#3a3024'], hat: 'aguadeño', carriel: true, mulera: true },
+  tendero: { skin: 0xd4a684, hairC: 0x5a4a3a, hair: 'calvo', mustache: 0x6a5a4a, shirt: ['camisaC', '#7a9ab8', '#4a6a88'], pants: ['pantC', '#4a4032', '#2a2418'], apron: true },
+  herrero: { skin: 0x4e3020, hairC: 0x0c0a08, hair: 'crespo', mustache: 0x0c0a08, shirt: ['camisaD', '#5a5048', '#2a2620'], pants: ['pantD', '#3a3028', '#1a1612'], leather: true, sleeveless: true },
+  minero: { skin: 0x7a5038, hairC: 0x1a120c, shirt: ['camisaE', '#7a6a58', '#4a4034'], pants: ['pantE', '#4a3a2a', '#2a2018'], hat: 'negro' },
+  cura: { skin: 0xc09070, hairC: 0x6a6660, hair: 'calvo', robe: true },
+  nino: { kid: true, skin: 0x8a5a3e, hairC: 0x120e0a, hair: 'crespo', shirt: ['camisaN', '#c84a3a', '#7a2a20'], pants: ['pantN', '#4a5a7a', '#2a3448'], short: true },
 };
 const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(), _dv = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 export class Villager extends Char {
@@ -464,7 +464,25 @@ export class Villager extends Char {
       if (D.leather) shell(B, (x, y, z) => y > 0.45 && y < 1.4 && Math.abs(x) < 0.19 && z > 0.02, (x, y) => 0.036 + Math.max(0, 1.0 - y) * 0.05, plain(0x4a2e1a, 0.6), 4);
       if (!D.kid) shell(B, (x, y) => y < 0.12, () => 0.012, cloth('fique', '#d8c8a0', '#6a5030', [[0.85, 30, '#3a2a1a']]), 6);
     }
-    if (female) for (const m of this.meshes) if (m.geometry && m !== B.body && m.material && m.material.color && m.name !== 'Eyes') { /* pelo: color natural */ }
+    // pelo: color propio (negro, castaño, canas) y estilo (corto, calvo arriba, crespo)
+    const hc = D.hairC ?? 0x1a120c;
+    for (const m of this.meshes) if (m.userData.part === 'pelo_largo' || m.userData.part === 'cejas') { m.material = m.material.clone(); m.material.color = new THREE.Color(hc); if (m.material.map && m.userData.part === 'pelo_largo') m.material.color.multiplyScalar(2.2); this.extras.push(m.material); }
+    if (!female) {
+      const hm = new THREE.MeshStandardMaterial({ color: hc, roughness: D.hair === 'crespo' ? 1 : 0.8 });
+      const style = D.hair || 'corto';
+      const test = style === 'calvo' ? (x, y, z) => y > 1.62 && y < 1.75 && z < 0.035 : (x, y, z) => y > 1.67 && (z < 0.02 || y > 1.78);
+      shell(B, test, () => (style === 'crespo' ? 0.026 : 0.011), hm, 8); this.extras.push(hm);
+    }
+    if (D.mustache) {
+      // bigote: arco bajo la nariz
+      const bp = B.body.geometry.attributes.position; let nz = -1, ny = 1.66;
+      for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); if (y > 1.58 && y < 1.74 && Math.abs(bp.getX(i)) < 0.015 && bp.getZ(i) > nz) { nz = bp.getZ(i); ny = y; } }
+      const mg = new THREE.CapsuleGeometry(0.009, 0.06, 3, 6); mg.rotateZ(Math.PI / 2);
+      const mp = mg.attributes.position; for (let i = 0; i < mp.count; i++) { const x = mp.getX(i); mp.setY(i, mp.getY(i) - x * x * 9); mp.setZ(i, mp.getZ(i) - x * x * 4); }
+      mg.computeVertexNormals();
+      const mu = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ color: D.mustache, roughness: 0.9 }));
+      attachAt(this.model, this.bones.Head, mu, [0, ny - 0.03, nz - 0.012]); this.extras.push(mu.material);
+    }
     const head = bonePosM(B, 'Head');
     if (D.hat) { const h = sombrero(D.hat); attachAt(this.model, this.bones.Head, h, [head.x, B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
     if (D.shawl) { const sh = new THREE.MeshStandardMaterial({ map: woolWeave('chal', '#5a2a4a', '#2a1020', '#a06a8a'), roughness: 1, side: THREE.DoubleSide }); sh.userData.fringe = 0x4a2038; this.play('Idle_Loop'); this.mixer.update(0.01); this.model.updateMatrixWorld(true); ruana(B, sh, { half: 0.52 }); }
