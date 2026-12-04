@@ -336,11 +336,12 @@ export class Campesino extends Char {
     }
     // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
     const on = TL ? !TL.out : p.lanternOn !== false;
-    const target = on ? 45 * p.lanternFlick : 0;
+    // de día el farol casi no se nota
+    const target = on ? 45 * p.lanternFlick * (G.daylight ? 0.12 : 1) : 0;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
-    this.light.castShadow = on && (R3.quality ?? 1) > 0;
+    this.light.castShadow = on && !G.daylight && (R3.quality ?? 1) > 0;
     this.lantern.userData.glass.emissiveIntensity = on ? 2.2 : 0.05;
-    this.lantern.userData.halo.visible = on;
+    this.lantern.userData.halo.visible = on && !G.daylight;
   }
   dispose() { super.dispose(); R3.scene.remove(this.lantern); }
 }

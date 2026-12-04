@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from '../js/state.js';
 import { Icons } from '../js/icons.js';
-import { M, ZONES } from '../js/vereda.js';
+import { M, ZONES, PATHS } from '../js/vereda.js';
 import { Explore, SPOTS } from '../js/explore.js';
 import { S, R3 } from './scene3d.js';
 import { CAM, toScreen } from './camera3d.js';
@@ -260,6 +260,8 @@ function buildBase() {
     const o = (j * 360 + i) * 4; img.data[o] = col[0]; img.data[o + 1] = col[1]; img.data[o + 2] = col[2]; img.data[o + 3] = 255;
   }
   x.putImageData(img, 0, 0);
+  x.strokeStyle = '#b89a6a'; x.lineWidth = 1.6; x.lineCap = 'round';
+  for (const P of PATHS) { x.beginPath(); P.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); }
   for (const o of W.objs) if (o.type === 'casa' || o.type === 'iglesia') { x.fillStyle = '#c9a070'; x.fillRect(o.x / M - 2, o.y / M - 2, 4, 4); }
   base = cv;
 }

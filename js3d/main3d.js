@@ -143,7 +143,13 @@ function frame(now) {
   render(simDt, rdt);
 }
 
-let lastP = null, houseLit = false;
+let lastP = null, houseLit = false, vig = null;
+function makeVignette(w, h) {
+  const c = document.createElement('canvas'); c.width = Math.max(2, w >> 1); c.height = Math.max(2, h >> 1);
+  const x = c.getContext('2d'), g = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.35, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * 0.6);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  return { c, w, h };
+}
 function render(simDt, rdt) {
   if (G.player !== lastP) { lastP = G.player; Fire.lantern = null; G.thrownLantern = null; }
   if (G.world && G.world !== R3.world) { if (Fire.world !== G.world) Fire.init(G.world); if (VEREDA) { initWorld3d(G.world); houseLit = false; } else buildEnv(G.world); }
@@ -171,6 +177,9 @@ function render(simDt, rdt) {
     const p = 0.5 + 0.5 * Math.sin(G.realTime * 6);
     hx.globalAlpha = 0.25 + 0.2 * p; hx.strokeStyle = '#a00010'; hx.lineWidth = 40; hx.strokeRect(0, 0, G.W, G.H); hx.globalAlpha = 1;
   }
+  // viñeta de cine (se dibuja una vez por tamaño de pantalla)
+  if (!vig || vig.w !== G.W || vig.h !== G.H) vig = makeVignette(G.W, G.H);
+  hx.globalAlpha = G.state === 'title' ? 1 : 0.55 + (R3.darkK || 0) * 0.35; hx.drawImage(vig.c, 0, 0, G.W, G.H); hx.globalAlpha = 1;
   FX.drawScreen(hx, G.W, G.H);
   if (G.run && G.run.phase === 'bossIntro' && G.state === 'play') {
     const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);

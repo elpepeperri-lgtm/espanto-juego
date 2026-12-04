@@ -98,10 +98,13 @@ export function updateStorm(dt) {
   R3.hemi.intensity += flash * 2.2;
   R3.scene.fog.density *= 1 - flash * 0.75;
   // el cielo se aclara con el rayo (sin pisar el color del día o la noche)
-  if (!R3.skyBase) R3.skyBase = R3.scene.background.clone();
+  if (R3.sky) R3.sky.u.uFlash.value = flash * 0.6;
+  if (R3.scene.background && !R3.skyBase) R3.skyBase = R3.scene.background.clone();
+  if (!R3.scene.background) { /* cielo en shader */ } else {
   if (!R3.skyOwned) R3.skyBase.copy(R3.scene.background);
   if (flash > 0) { R3.scene.background.copy(R3.skyBase).lerp(FLASH_SKY, flash * 0.45); R3.skyOwned = true; }
   else if (R3.skyOwned) { R3.scene.background.copy(R3.skyBase); R3.skyOwned = false; }
+  }
   bolt.visible = flash > 0.5 && flashT > 0.75;
   bolt.material.opacity = flash;
   for (const L of lurkers) {

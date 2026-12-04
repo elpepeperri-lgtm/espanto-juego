@@ -32,6 +32,20 @@ export const ZONES = {
 const QUEBRADA = [[150, -6], [141, 30], [123, 58], [112, 95], [117, 128], [128, 160], [141, 198], [166, 221], [210, 231], [258, 236], [300, 234]];
 const RIO = [[300, -6], [306, 40], [298, 90], [310, 140], [303, 190], [300, 234], [312, 266]];
 export const BRIDGE = { x: 129, y: 164, len: 16 };
+// caminos de tierra (en metros): unen el pueblo con todo
+export const PATHS = [
+  [[180, 186], [160, 178], [146, 168], [137, 164]],
+  [[121, 164], [104, 172], [82, 186], [62, 194], [52, 199]],
+  [[104, 172], [98, 145], [94, 118], [92, 100]],
+  [[180, 186], [184, 166], [190, 150], [196, 132], [204, 110]],
+  [[180, 186], [205, 184], [240, 180], [270, 176], [287, 175]],
+  [[180, 186], [184, 204], [190, 218], [194, 224]],
+];
+export function pathDist(xm, ym) {
+  let best = 1e9;
+  for (const P of PATHS) for (let i = 0; i < P.length - 1; i++) { const d = distSeg(xm, ym, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < best) best = d; }
+  return best;
+}
 
 function polyDist(P, x, y) {
   let best = 1e9, t = 0, acc = 0, at = 0;
@@ -175,7 +189,7 @@ export class Vereda {
       const dens = fbm2(xm / 30, ym / 30, 2, this.seed + 3);
       const w = this.water(xm, ym);
       // camino del pueblo al puente y hacia el monte
-      const onPath = distSeg(xm, ym, P.x - P.r, P.y - 6, BRIDGE.x + 9, BRIDGE.y) < 3.5 || distSeg(xm, ym, BRIDGE.x - 9, BRIDGE.y, 55, 185) < 3;
+      const onPath = pathDist(xm, ym) < 3;
       if (onPath) continue;
       let type = null, r = 0;
       if (z === 'monte' || z === 'niebla') { if (R() < 0.55 + dens * 0.4) { type = R() < 0.25 ? 'palma' : 'arbol'; } else if (R() < 0.4) type = 'arbusto'; }
