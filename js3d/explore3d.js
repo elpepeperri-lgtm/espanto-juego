@@ -283,14 +283,15 @@ export function updateProps3d() {
   }
   // ropa que se mece y faroles que se prenden de noche
   for (const [i, c] of props.clothes.entries()) c.rotation.z = Math.sin(G.realTime * 2 + i) * 0.12;
-  const nightL = G.isNight || (G.clock > 0.55 && G.clock < 0.98);
-  props.lampGlass.emissiveIntensity = nightL ? 0.9 : 0; props.lampGlow.opacity = nightL ? 0.45 : 0;
-  props.lampFlame.color.setRGB(nightL ? 4 : 0.05, nightL ? 2.2 : 0.04, nightL ? 0.8 : 0.03);
-  props.poolMat.opacity += ((nightL ? 0.55 : 0) - props.poolMat.opacity) * 0.05;
+  // G.lampK: el viento del inicio los apaga (parpadean y se van)
+  const nightL = G.isNight || (G.clock > 0.55 && G.clock < 0.98), lk = nightL ? (Number.isFinite(G.lampK) ? G.lampK : 1) : 0;
+  props.lampGlass.emissiveIntensity = 0.9 * lk; props.lampGlow.opacity = 0.45 * lk;
+  props.lampFlame.color.setRGB(Math.max(0.05, 4 * lk), Math.max(0.04, 2.2 * lk), Math.max(0.03, 0.8 * lk));
+  props.poolMat.opacity += (0.55 * lk - props.poolMat.opacity) * (lk < 1 ? 0.5 : 0.05);
   if (G.player) {
     const pp = new THREE.Vector3(G.player.x / M, 0, G.player.y / M);
     const near = props.lamps.map((v, i) => [v.distanceTo(pp), i]).sort((a, b) => a[0] - b[0]);
-    props.lampLights.forEach((l, k) => { const v = props.lamps[near[k][1]]; l.position.copy(v); l.intensity = nightL ? 9 : 0; });
+    props.lampLights.forEach((l, k) => { const v = props.lamps[near[k][1]]; l.position.copy(v); l.intensity = 9 * lk; });
   }
   // gallinas: pican, caminan, salen corriendo si te acercas y no se meten en la gente
   const P = G.player, dtH = 0.016;
@@ -471,7 +472,7 @@ export function drawMap(c) {
   if (!q.chest2 && seen(SPOTS.chest2.x, SPOTS.chest2.y)) { [x, y] = at(SPOTS.chest2.x, SPOTS.chest2.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   if (seen(SPOTS.cueva.x, SPOTS.cueva.y)) { [x, y] = at(SPOTS.cueva.x, SPOTS.cueva.y); ic(c, q.chest5 ? 'eye' : 'star', x, y, 6 * u, q.chest5 ? 'rgba(140,200,255,0.6)' : '#9fd8ff'); }
   if (!q.chest4 && seen(SPOTS.santuario.x, SPOTS.santuario.y)) { [x, y] = at(SPOTS.santuario.x, SPOTS.santuario.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
-  if (!q.madre && seen(SPOTS.madre.x, SPOTS.madre.y)) { [x, y] = at(SPOTS.madre.x, SPOTS.madre.y); ic(c, 'roots', x, y, 7 * u, '#7aff5a'); }
+  if (!q.madre && seen(SPOTS.madremonte.x, SPOTS.madremonte.y)) { [x, y] = at(SPOTS.madremonte.x, SPOTS.madremonte.y); ic(c, 'roots', x, y, 7 * u, '#7aff5a'); }
   if (!q.caiman && seen(SPOTS.caiman.x, SPOTS.caiman.y)) { [x, y] = at(SPOTS.caiman.x, SPOTS.caiman.y); ic(c, 'jaw', x, y, 7 * u, '#d0e060'); }
   if (seen(SPOTS.cementerio.x, SPOTS.cementerio.y)) { [x, y] = at(SPOTS.cementerio.x, SPOTS.cementerio.y); ic(c, 'skull', x, y, 7 * u, q.final ? 'rgba(255,255,255,0.4)' : '#c080ff'); }
   // la cabra (cuando la cabrera ya te la pidió) y velas vistas
@@ -529,6 +530,7 @@ export function updateWalkers(dt) {
     }));
   }
   const c = G.clock ?? 0.42, P = G.player, sp = 42;
+  if (G.intro && G.intro.walk) { introWalkers(dt, G.intro, P0, D); return; }
   const wpPos = (k) => ({ x: (P0.x + Math.cos(RUTA[k][0] * DEG) * RUTA[k][1]) * M, y: (P0.y + Math.sin(RUTA[k][0] * DEG) * RUTA[k][1]) * M });
   const exitPos = (w) => ({ x: (P0.x + Math.cos(w.exitA) * 11.5) * M, y: (P0.y + Math.sin(w.exitA) * 11.5) * M });
   for (const w of G.walkers) {
@@ -579,4 +581,24 @@ export function updateWalkers(dt) {
     const dx = P.x - w.x, dy = P.y - w.y, d = Math.hypot(dx, dy);
     if (d < 22 && d > 0.01) { P.x = w.x + dx / d * 22; P.y = w.y + dy / d * 22; }
   }
+}
+
+function introWalkers(dt, I, P0, D) {
+  G.walkers.forEach((w, i) => {
+    if (I.walk === 'baila' || I.walk === 'quieto') {
+      if (w.hidden) { w.hidden = false; w.mode = 'baile'; }
+      const a = i * Math.PI / 2 + 0.4 + (I.walk === 'baila' ? I.T * 0.18 : I.danceA || 0), tx = (P0.x + Math.cos(a) * 6.2) * M, ty = (P0.y + Math.sin(a) * 6.2) * M;
+      if (I.walk === 'baila') I.danceA = I.T * 0.18;
+      const k = w.mode === 'baile' && !w.placed ? 1 : Math.min(1, dt * 3);
+      w.placed = true; w.x += (tx - w.x) * k; w.y += (ty - w.y) * k; w.vx = w.vy = 0;
+      w.face = I.walk === 'baila' ? Math.atan2(P0.y * M - w.y, P0.x * M - w.x) + Math.sin(I.T * 2 + i) * 0.4 : Math.atan2(I.kid.y - w.y, I.kid.x - w.x);
+      w.anim = I.walk === 'baila' ? 'Dance_Loop' : 'Idle_Loop';
+    } else if (I.walk === 'huye') {
+      if (w.hidden) return;
+      // corre a la casa
+      const T = w.door, dx = T.x - w.x, dy = T.y - w.y, d = Math.hypot(dx, dy);
+      if (d < 14) { w.hidden = true; w.mode = 'casa'; w.delayT = 0; w.placed = false; return; }
+      const sp = 190; w.anim = null; w.vx = dx / d * sp; w.vy = dy / d * sp; w.x += w.vx * dt; w.y += w.vy * dt; w.face = Math.atan2(dy, dx);
+    }
+  });
 }

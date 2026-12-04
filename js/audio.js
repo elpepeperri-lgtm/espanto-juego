@@ -175,6 +175,14 @@ const SFX = {
     const g = (o.g ?? 0.5) * 0.18;
     [523, 587, 659, 698, 784, 880, 988].forEach((f, i) => tn(t + i * 0.16, 0.2, { f, f2: f * 1.02, type: 'sine', g, pan: p, a: 0.03 }));
   },
+  volador(t, p) { tn(t, 0.85, { f: 900, f2: 2900, g: 0.045, pan: p, a: 0.05 }); nz(t, 0.8, { f: 3500, f2: 6000, q: 3, g: 0.05, pan: p, a: 0.05 }); },
+  gust(t) { nz(t, 3.2, { f: 180, f2: 900, q: 0.6, g: 0.5, a: 1.2 }); nz(t + 0.4, 2.6, { f: 1400, f2: 500, q: 1.5, g: 0.12, a: 0.8 }); },
+  grito(t, p) {
+    // grito de la mamá: sube, se quiebra y baja
+    for (let i = 0; i < 2; i++) { tn(t, 0.32, { f: 620 + i * 37, f2: 1250 + i * 50, type: 'sawtooth', lp: 3400, g: 0.06, pan: p, a: 0.03, det: rand(-20, 20) }); tn(t + 0.3, 1.0, { f: 1250 + i * 50, f2: 700, type: 'sawtooth', lp: 3000, g: 0.06, pan: p, a: 0.02, det: rand(-20, 20) }); }
+    nz(t, 1.2, { f: 2400, f2: 1300, q: 3, g: 0.08, pan: p, a: 0.05 });
+  },
+  llanto(t, p) { for (let i = 0; i < 3; i++) tn(t + i * 0.42, 0.34, { f: 640 - i * 20, f2: 470, type: 'triangle', lp: 2500, g: 0.05, pan: p, a: 0.04 }); },
   victory(t) { [440, 523, 659, 880, 1047].forEach((f, i) => tn(t + i * 0.13, 1.4, { f, type: 'triangle', g: 0.12, a: 0.02 })); },
   gameover(t) { [330, 262, 220, 165].forEach((f, i) => tn(t + i * 0.28, 1.1, { f, type: 'triangle', g: 0.13, a: 0.02 })); },
 };
@@ -206,6 +214,16 @@ function schedStep(s, t) {
   const i = s % 16;
   const sd = 60 / bpm / 4;
   if (mode === 'none') return;
+  if (mode === 'fiesta') {
+    // fiesta del pueblo: bombo, llamador, maracas, tiple rasgueado y gaita alegre
+    if (i === 0 || i === 6 || i === 8 || i === 14) drum(t, 'bombo', 0.75);
+    if (i === 4 || i === 12) drum(t, 'llamador', 0.75);
+    drum(t, 'maraca', i % 2 === 0 ? 0.9 : 0.45);
+    if ((i === 3 || i === 11 || i === 15) && Math.random() < 0.7) drum(t, 'alegre', 0.6);
+    if (i % 4 === 0 || i === 10) tiple(t, ((s >> 4) % 4), sd * 1.8, i % 8 === 0 ? 0.05 : 0.035);
+    melody(s, t, sd, 0.85, 0.1);
+    return;
+  }
   if (mode === 'title') {
     if (i === 0) drum(t, 'bombo', 0.45);
     if (i === 10 && s % 32 === 10) drum(t, 'llamador', 0.35);
@@ -227,6 +245,9 @@ function schedStep(s, t) {
     melody(s, t, sd, 0.18 + intensity * 0.2, 0.08);
   }
 }
+// tiple: acorde rasgueado (I, IV, V, I) con las cuerdas una tras otra
+const CHORDS = [[196, 246.9, 293.7, 392], [261.6, 329.6, 392, 523.3], [293.7, 370, 440, 587.3], [196, 246.9, 293.7, 392]];
+function tiple(t, k, dur, v) { CHORDS[k].forEach((f, j) => tn(t + j * 0.012, dur, { f, type: 'triangle', lp: 2600, g: v, bus: mus, a: 0.005 })); }
 function melody(s, t, sd, density, vol) {
   if (s % 2) return;
   if (rest > 0) { rest -= 2; if (rest <= 0) phrase = randi(12, 28); return; }
@@ -294,7 +315,7 @@ export const Audio = {
   setMode(m) {
     if (m === mode) return;
     mode = m;
-    bpm = m === 'boss' ? 118 : m === 'title' ? 84 : 96;
+    bpm = m === 'boss' ? 118 : m === 'title' ? 84 : m === 'fiesta' ? 124 : 96;
     if (droneG) droneG.gain.setTargetAtTime(droneLevel(m), ac.currentTime, 0.8);
   },
   setIntensity(v) { intensity = clamp(v, 0, 1); },

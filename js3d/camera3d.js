@@ -73,6 +73,10 @@ export function updateCamera3p(dt) {
   // modo foto (solo desde la consola, para revisar desde cualquier ángulo)
   if (G.photo) { const S2 = 1 / 40, T = G.photo.at || P, h0 = gh(T.x, T.y); c.position.set(T.x * S2 + G.photo.x, h0 + G.photo.y, T.y * S2 + G.photo.z); c.lookAt(T.x * S2, h0 + (G.photo.ly ?? 1.1), T.y * S2); G.camYaw = CAM.yaw; return; }
   dt = Math.min(dt, 0.05);
+  // inicio de cine: tomas fijas mientras el jugador no se mueve
+  const IN = G.intro;
+  if (IN && IN.shot) { cineShot(c, IN, dt); G.camYaw = CAM.yaw; return; }
+  if (CAM.lastShot) { CAM.lastShot = null; const pt = IN && IN.pat; if (pt) CAM.tyaw = CAM.yaw = yawFor(pt.x - P.x, pt.y - P.y); else CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.26; CAM.ready = false; }
   // giro con el dedo (multitouch: no frena el joystick ni los botones)
   const k = 0.0016 + CAM.sens * 0.0011;
   const dx = Input.camDX, dy = Input.camDY; Input.camDX = Input.camDY = 0;
@@ -94,6 +98,10 @@ export function updateCamera3p(dt) {
   if (G.endT > 0.8 && G.endT < 15) { CAM.tyaw += dt * 0.22; CAM.tpitch = 0.28; CAM.idle = 0; }
   if (G.state === 'title') {
     CAM.tyaw += dt * 0.12; CAM.tpitch = 0.3;
+  } else if (IN && IN.phase === 'caza' && IN.pat && CAM.idle > 1) {
+    // persecución: la cámara busca sola a la Patasola
+    const want = yawFor(IN.pat.x - P.x, IN.pat.y - P.y);
+    CAM.tyaw += angDiff(CAM.tyaw, want) * Math.min(1, dt * 1.2);
   } else if (CAM.lock) {
     const want = yawFor(CAM.lock.x - P.x, CAM.lock.y - P.y);
     CAM.tyaw += angDiff(CAM.tyaw, want) * Math.min(1, dt * 5);
@@ -176,4 +184,25 @@ export function toScreen(x, y, h = 1) {
   _v.set(x * S, gh(x, y) + h, y * S).project(R3.camera);
   if (_v.z > 1) return null;
   return { x: (_v.x * 0.5 + 0.5) * G.W, y: (-_v.y * 0.5 + 0.5) * G.H, on: Math.abs(_v.x) < 1 && Math.abs(_v.y) < 1 };
+}
+
+// tomas del inicio: vuelta alta por la fiesta, el niño cuando se apagan los faroles y la llegada de la Patasola
+const _cp = new THREE.Vector3(), _cl = new THREE.Vector3();
+function cineShot(c, I, dt) {
+  const S2 = 1 / 40, kid = I.kid, pat = I.pat;
+  if (I.shot === 'orbita') {
+    const cx = 180, cz = 186, a = 0.9 + I.T * 0.11, h = gh(cx * 40, cz * 40);
+    _cp.set(cx + Math.cos(a) * 15, h + 6.2 - I.T * 0.25, cz + Math.sin(a) * 15); _cl.set(cx, h + 1.0, cz);
+  } else if (I.shot === 'nino') {
+    // desde el oeste: el niño con la fuente, la fogata, los faroles y las casas detrás
+    const kx = kid.x * S2, kz = kid.y * S2, h = gh(kid.x, kid.y), d = 5.4 - Math.min(1, I.t / 8) * 1.6;
+    _cp.set(kx - 0.98 * d, h + 1.5, kz - 0.2 * d); _cl.set(kx, h + 1.0, kz);
+  } else {
+    const kx = kid.x * S2, kz = kid.y * S2, h = gh(kid.x, kid.y), px = pat ? pat.x * S2 : kx - 10, pz = pat ? pat.y * S2 : kz;
+    // detrás del niño (lado del pueblo, lejos del humo), mirando al monte por donde llega ella
+    _cp.set(kx + 0.8 * 3.4, h + 1.6, kz + 0.6 * 3.4); _cl.set((kx * 3 + px) / 4, h + 1.0, (kz * 3 + pz) / 4);
+  }
+  if (CAM.lastShot !== I.shot) { CAM.lastShot = I.shot; c.position.copy(_cp); CAM.cl = _cl.clone(); }
+  else { const k = 1 - Math.exp(-dt * 2.5); c.position.lerp(_cp, k); CAM.cl.lerp(_cl, k); }
+  c.lookAt(CAM.cl);
 }

@@ -30,6 +30,8 @@ class Boss extends Enemy {
   }
   update(dt) {
     if (this.dead) { this.deathT += dt; return; }
+    // la mueve el inicio de cine (no ataca ni recibe golpes)
+    if (this.scripted) { this.anim += dt; return; }
     if (this.introT > 0) {
       this.introT -= dt; this.anim += dt;
       if (this.D.intro) this.D.intro(this, dt);

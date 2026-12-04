@@ -415,6 +415,7 @@ export class Patasola extends Char {
     const a = e.atk, d = a && a.def;
     if (e.dead) this.play('Death01', { once: true, fade: 0.2 });
     else if (e.state === 'stun') this.play('Hit_Head', { once: true, fade: 0.1, ts: 0.7, key: 'stun' + e.stunT });
+    else if (e.scriptAnim) this.play(e.scriptAnim, { once: true, fade: 0.1, ts: 1.6 });
     else if (e.introT > 0) this.play('Spell_Simple_Shoot', { once: true, ts: 0.6 });
     else if (d) {
       const tag = d.color + d.wind + a.phase;
@@ -435,7 +436,7 @@ export class Patasola extends Char {
     this.setOpacity(op);
     const ea = e.hidden ? 0.25 + 0.25 * Math.sin(G.realTime * 2.3) : 1;
     for (const g of this.eyes) g.material.opacity = ea;
-    this.hair.update(dt, 1 + Math.hypot(e.vx, e.vy) * 0.02);
+    this.hair.update(dt, Math.min(4, 1 + Math.hypot(e.vx, e.vy) * 0.02));
   }
 }
 
@@ -538,7 +539,7 @@ export class Villager extends Char {
     this.calm = /Sitting|Fixing|Push|Kneel/.test(e.anim || '');
   }
   sync(e, dt) {
-    this.place(e.x, e.y, e.face);
+    this.place(e.x, e.y, e.face, e.h || 0);
     if (e.anim) this.play(e.anim, { fade: 0.3 }); else this.locomotion(e, 50, 110, 200);
 
     this.mixer.update(dt);

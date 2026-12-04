@@ -234,6 +234,8 @@ function render(simDt, rdt) {
   Sparks.update(rdt * (G.timeScale || 1));
   updateFire3d(simDt);
   updateBranches(simDt);
+  if (VEREDA) { voladores(rdt); introLight(rdt); }
+  if (G.boltReq !== undefined) { strike(G.boltReq); Audio.play('thunder', { delay: 0.35 }); G.boltReq = undefined; }
   // voladores del final: estallidos de colores sobre la plaza
   if (VEREDA && G.endT > 1 && G.endT < 16 && Math.random() < rdt * 2.2) {
     const P = G.player, cols = ['gold', 'red', 'cyan', 'purple', 'white', 'orange'];
@@ -266,13 +268,56 @@ function render(simDt, rdt) {
     const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
-  const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo;
+  // inicio: franjas de cine y botón para saltarlo
+  const IN = G.intro;
+  if (IN && IN.bars > 0.01) { const bh = G.H * 0.11 * IN.bars; hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, bh); hx.fillRect(0, G.H - bh, G.W, bh); }
+  const cine = (VEREDA && G.endT > 0 && G.endT < 14) || !!G.photo || !!(IN && IN.shot);
+  if (IN && IN.phase !== 'guarida' && G.state === 'play') drawSkip(hx, IN);
   if (!cine && G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
   if (!cine && R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);
   if (VEREDA && G.run && G.state === 'play') drawEnding(hx);
   drawScreens(hx);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
+}
+
+// voladores de la fiesta del inicio: suben silbando con estela y estallan en colores
+const rockets = [];
+function voladores(rdt) {
+  const IN = G.intro, W = R3.world;
+  if (IN && IN.fireworks && Math.random() < rdt * 0.75 && W && W.height) {
+    const a = Math.random() * 6.28, r = 9 + Math.random() * 6, x = (180 + Math.cos(a) * r) * 40, y = (186 + Math.sin(a) * r) * 40;
+    rockets.push({ x, y, h: W.height(x, y) + 0.5, t: 0, T: 0.8 + Math.random() * 0.35, dx: (Math.random() - 0.5) * 40, col: ['gold', 'red', 'cyan', 'purple', 'white', 'orange'][(Math.random() * 6) | 0] });
+    Audio.at('volador', { x, y });
+  }
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const k = rockets[i]; k.t += rdt; k.x += k.dx * rdt;
+    const h = k.h + k.t * 24 - k.t * k.t * 3;
+    Sparks.burst(k.x, k.y, h, 1, { col: 'orange', speed: 0.5, up: -1, grav: 2, life: 0.4, len: 0.03 });
+    if (k.t >= k.T) {
+      Sparks.burst(k.x, k.y, h, 60, { col: k.col, speed: 7, up: 0, grav: 2.5, life: 1.6, len: 0.06 });
+      Audio.at('boom', k, { delay: 0.25 }); Audio.at('crackle', k, { delay: 0.45 });
+      rockets.splice(i, 1);
+    }
+  }
+}
+// resplandor de la fogata sobre el niño cuando se apagan los faroles (para que el rapto se lea en lo oscuro)
+let introL = null;
+function introLight(rdt) {
+  const IN = G.intro, on = !!(IN && (IN.phase === 'apagon' || IN.phase === 'grito') && IN.kid), W = R3.world;
+  if (!introL) { if (!on) return; introL = new THREE.PointLight(0xff9a55, 0, 11, 1.6); R3.scene.add(introL); }
+  const t = G.realTime, tgt = on ? 7 * (0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 7.3)) : 0;
+  introL.intensity += (tgt - introL.intensity) * Math.min(1, rdt * 3);
+  introL.visible = introL.intensity > 0.02;
+  if (on && W && W.height) { const k = IN.kid, fx = 182 * 40, fy = 188 * 40, x = k.x + (fx - k.x) * 0.4, y = k.y + (fy - k.y) * 0.4; introL.position.set(x / 40, W.height(x, y) + 1.4, y / 40); }
+}
+function drawSkip(c, IN) {
+  const L = G.layout, u = L.u, s = L.safe || { r: 0, t: 0 };
+  const B = IN.skipBtn = { x: G.W - (s.r || 0) - 30 * u, y: (s.t || 0) + 30 * u, r: 18 * u };
+  c.save(); c.globalAlpha = 0.55; c.fillStyle = 'rgba(12,16,26,0.5)'; c.beginPath(); c.arc(B.x, B.y, B.r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#fff'; const w = B.r * 0.42;
+  for (const ox of [-w * 0.95, 0.05 * w]) { c.beginPath(); c.moveTo(B.x + ox, B.y - w); c.lineTo(B.x + ox + w, B.y); c.lineTo(B.x + ox, B.y + w); c.closePath(); c.fill(); }
+  c.restore();
 }
 
 // botón de fijar objetivo y la mira sobre el enemigo fijado

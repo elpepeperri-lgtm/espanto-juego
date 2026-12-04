@@ -64,6 +64,8 @@ function down(id, x, y) {
   Input.lastUse = G.realTime;
   if (G.state !== 'play') { Input.taps.push({ x, y }); return; }
   const L = G.layout;
+  // saltar el inicio (botón de dos flechas arriba a la derecha)
+  if (G.intro && G.intro.skipBtn && hitC(G.intro.skipBtn, x, y, 1.4)) { G.intro.skipReq = true; return; }
   if (hitC(L.pause, x, y, 1.5)) { Input.taps.push({ x, y, pause: true }); return; }
   // botón más cercano dentro de su radio ampliado
   let best = null, bd = 1e9;

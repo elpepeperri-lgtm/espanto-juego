@@ -10,6 +10,7 @@ import { Game } from './game.js';
 import { Vereda, M, ZONES, BRIDGE } from './vereda.js';
 import { Fire } from './fire.js';
 import { Nights } from './nights.js';
+import { Intro, introDone } from './intro.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -18,7 +19,7 @@ const P0 = ZONES.pueblo;
 export const SPOTS = {
   fogon: { x: (P0.x + 2) * M, y: (P0.y + 2) * M },
   spawn: { x: (P0.x + 2) * M, y: (P0.y + 6) * M },
-  madre: { x: (P0.x - 15) * M, y: (P0.y - 8) * M },
+  madre: { x: (P0.x - 15) * M, y: (P0.y - 8) * M, face: 0.49 },
   tendero: { x: (P0.x - 3) * M, y: (P0.y - 15) * M },
   lair: { x: 50 * M, y: 200 * M },
   kid: { x: 44 * M, y: 206 * M },
@@ -31,7 +32,7 @@ export const SPOTS = {
   tunda: { x: 205 * M, y: 95 * M },
   plates: { x: 228 * M, y: 104 * M },
   chest3: { x: 228 * M, y: 113 * M },
-  madre: { x: 105 * M, y: 22 * M },
+  madremonte: { x: 105 * M, y: 22 * M },
   santuario: { x: 240 * M, y: 25 * M },
   caiman: { x: 322 * M, y: 62 * M },
   minero: { x: 340 * M, y: 62 * M },
@@ -265,6 +266,9 @@ export const Explore = {
     G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
     Input.clearAll();
     Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
+    G.intro = null; G.lampK = 1;
+    // partida nueva por primera vez: el inicio con la fiesta y la Patasola
+    if (!s && !introDone() && !G.noIntro) { G.run.weatherT = 240; Intro.start(this, { lair: SPOTS.lair, kid: SPOTS.kid }); }
   },
 
   makeNpcs() {
@@ -350,6 +354,8 @@ export const Explore = {
     if (night && !R.wasNight) { Audio.play('creak'); Nights.start(R); }
     if (!night && R.wasNight) { Nights.end(R); R.nights++; R.day++; Audio.play('victory'); for (const e of G.enemies) if (!e.dead && !e.boss) { e.dead = true; e.deathT = 0; } }
     R.wasNight = night; G.isNight = night; G.daylight = G.clock > 0.03 && G.clock < 0.58;
+    // el inicio de cine manda sobre el reloj y a ratos sobre el jugador
+    const locked = G.intro ? Intro.update(dt, P, R) : false;
 
     // clima: llovizna, aguacero con rayos o despejado
     R.weatherT -= dt;
@@ -371,7 +377,8 @@ export const Explore = {
     if (P.oil <= 0 && P.lanternOn) P.lanternOn = false;
 
     // salto de exploración
-    if (P.xleap) this.updateLeap(P, dt);
+    if (locked) { P.vx = P.vy = 0; }
+    else if (P.xleap) this.updateLeap(P, dt);
     else {
       const free = !P.riding && P.state === 'move' && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15);
       if (free && P.abilities.remolino && this.tryFord(P)) { Input.buffered('stolen'); P.update(dt); }
@@ -515,7 +522,7 @@ export const Explore = {
   updateSpawns(P, dt, night, inPueblo) {
     const R = G.run, W = this.world;
     for (const e of G.enemies) if (!e.dead && !e.boss && !e.hunter && !e.secret && Math.hypot(e.x - P.x, e.y - P.y) > 55 * M) { e.dead = true; e.deathT = 9; }
-    if (!night || G.boss) return;
+    if (!night || G.boss || G.intro) return;
     R.spawnT -= dt;
     // pasos de la Patasola a lo lejos: guían hacia su guarida
     R.hopT -= dt;
@@ -564,7 +571,7 @@ export const Explore = {
   // la Patasola cuida al niño en su guarida
   updateBoss(P, dt) {
     const R = G.run, q = R.quest;
-    if (q.kid < 2 && !G.boss && Math.hypot(P.x - SPOTS.lair.x, P.y - SPOTS.lair.y) < 22 * M) {
+    if (q.kid < 2 && !G.boss && !G.intro && Math.hypot(P.x - SPOTS.lair.x, P.y - SPOTS.lair.y) < 22 * M) {
       const b = BOSSES.patasola.create(SPOTS.lair.x - 6 * M, SPOTS.lair.y - 4 * M, this.lv());
       G.enemies.push(b); G.boss = b; b.introT = 3;
       Audio.setMode('boss'); R.phase = 'bossIntro'; R.timer = 3;
@@ -580,7 +587,7 @@ export const Explore = {
     // la Madremonte: se enoja si cortas y quemas el monte; con mucho enojo aparece donde estés (o en la niebla de noche)
     const zone = this.world.zoneAt(P.x, P.y);
     const forest = zone === 'monte' || zone === 'niebla' || zone === 'cafetal' || zone === 'orilla';
-    if (!q.madre && !G.boss && forest && ((R.anger || 0) >= 6 || (G.isNight && Math.hypot(P.x - SPOTS.madre.x, P.y - SPOTS.madre.y) < 16 * M))) {
+    if (!q.madre && !G.boss && forest && ((R.anger || 0) >= 6 || (G.isNight && Math.hypot(P.x - SPOTS.madremonte.x, P.y - SPOTS.madremonte.y) < 16 * M))) {
       const a = Math.random() * 6.28, x = P.x + Math.cos(a) * 9 * M, y = P.y + Math.sin(a) * 9 * M;
       this.spawnBossAt('madremonte', this.world.walkable(x, y) ? x : P.x + 6 * M, this.world.walkable(x, y) ? y : P.y);
     }
@@ -633,7 +640,7 @@ export const Explore = {
   // mitos que se pelean: lleva a un jefe al territorio de otro mito vivo y se atacan entre ellos
   updateRival(P, dt) {
     const R = G.run, q = R.quest, B = G.boss;
-    const lairs = { patasola: [SPOTS.lair, q.kid >= 2], mohan: [SPOTS.mohan, q.mohan], tunda: [SPOTS.tunda, q.tunda], madremonte: [SPOTS.madre, q.madre], caiman: [SPOTS.caiman, q.caiman] };
+    const lairs = { patasola: [SPOTS.lair, q.kid >= 2], mohan: [SPOTS.mohan, q.mohan], tunda: [SPOTS.tunda, q.tunda], madremonte: [SPOTS.madremonte, q.madre], caiman: [SPOTS.caiman, q.caiman] };
     R.rivalDone = R.rivalDone || {};
     if (B && !B.dead && B.introT <= 0 && !R.rival && lairs[B.kind]) {
       for (const k in lairs) {

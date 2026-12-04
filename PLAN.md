@@ -1,3 +1,17 @@
+# >>> MENSAJE NUEVO DE ANDRÉS (04:51): lee MENSAJE_ANDRES.md ANTES de seguir <<<
+Andrés pide una RENOVACIÓN GRÁFICA COMPLETA y después las sorpresas. El Bloque R va ANTES del Bloque D, y el Bloque D queda reemplazado por R9 (con el orden nuevo de MENSAJE_ANDRES.md, sección 9). Presupuesto de descarga: 200 MB (reemplaza el límite de 50 MB y el "no descargues nada"); juego publicado < 40 MB, con KTX2/Basis y meshopt/Draco; solo licencias claras (CC0 primero), todo en CREDITOS.md. Criterio de terminado: el del final de MENSAJE_ANDRES.md.
+
+## Bloque R: renovación gráfica (detalle en MENSAJE_ANDRES.md)
+- [ ] R1. Prueba A/B de estilo (HACER PRIMERO): plaza al atardecer y bosque de noche en A) realista PBR+HDRI y B) estilizado pintado tipo Genshin/Sable. Capturas lado a lado en capturas/estilo_AB/. Elegir la más profesional (si están parejas, la A) y explicarlo en el reporte.
+- [ ] R2. Iluminación y posproceso: ACES/AgX, exposición adaptable, HDRI/IBL por hora, sol con CSM y sombras de contacto, SSAO/GTAO, bloom moderado, LUT por hora, viñeta, SMAA/TAA, niebla por altura, noche azul con farol y ventanas, calidad Alta/Media/Baja automática.
+- [ ] R3. Materiales y texturas PBR (suelo, rocas, corteza, paredes encaladas, tejas, madera, empedrado, tela); terreno mezclado por altura y pendiente sin repetición; paredes con suciedad, desconchado y humedad; tejas con relieve.
+- [ ] R4. Vegetación: ceiba con contrafuertes, guadua, yarumo, plátano, palma de cera, helechos arbóreos; copas con varias capas; viento con ráfagas; pasto verde natural (nada de amarillo neón); impostores/LOD; corregir los palos negros delgados del bosque.
+- [ ] R5. Agua: mapas de flujo, normales animadas, color por profundidad, refracción, reflejo sin quemarse a blanco, espuma; orillas en pendiente con barro, juncos y raíces; salpicaduras al caminar.
+- [ ] R6. Personajes y animación: evaluar humanos CC0 (p. ej. MakeHuman) dentro del presupuesto; piel con subsurface ligero, telas, ruana, sombrero vueltiao fiel; IK de pies, cabeza que mira, reposos variados; Patasola, Mohán y Madremonte más aterradores; nada atraviesa nada.
+- [ ] R7. VFX: lluvia con salpicaduras, superficies mojadas, charcos con reflejo; fuego con chispas y humo; luciérnagas, polvo en rayos, niebla móvil; chispas de golpe, rastro del machete, tierra al rodar, destello del parry.
+- [ ] R8. Cámara y presentación: FOV cómodo, movimiento suave, DOF sutil en cinemáticas; interfaz pulida con íconos del mismo estilo; corregir el círculo negro en el borde de la pantalla.
+- [ ] R9. Sorpresas en el orden de MENSAJE_ANDRES.md, sección 9 (inicio inolvidable, apagar/lanzar farol, ondas de ruido, tormenta, sustos, fusión y entorno, abuela, tejo, música, mitos que pelean/amanecer/noches especiales, álbum/fiestas/miradores/mula, mitos secretos y El Espanto). Tras las primeras 6, jugar 20 minutos y arreglar lo aburrido.
+
 # PLAN de la noche (en orden; marcar [x] al terminar cada tarea con commit)
 
 Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (mapa, mitos, progresión) está en DISENO.md. Capturas antes/después en capturas/noche/.
@@ -14,8 +28,8 @@ Criterio de "quedó bien" en NOCHE.md (Parte B). El diseño completo del juego (
 - [x] C9. Rendimiento: medir; instancing, LOD, culling; calidad automática baja primero sombras y resolución, nunca personajes. Publicar bloque C (git push).
 
 ## Bloque D: sorpresas (sin texto)
-- [ ] D0. En REPORTE_MAÑANA.md: estado de las sorpresas pedidas antes (apagar el farol, ondas de sonido, tormenta con rayos, lanzar el farol, fusión de ataques, entorno como arma, mitos que se pelean, persecución al amanecer, noches especiales, mula, mitos secretos, clima).
-- [ ] D1. Inicio inolvidable: fiesta al atardecer (música, voladores, gente bailando) → cae la noche, se apagan los faroles, grito, la Patasola se lleva a un niño → persecución por el bosque con cámara de cine. Enganchado en 3 minutos.
+- [x] D0. En REPORTE_MAÑANA.md: estado de las sorpresas pedidas antes (apagar el farol, ondas de sonido, tormenta con rayos, lanzar el farol, fusión de ataques, entorno como arma, mitos que se pelean, persecución al amanecer, noches especiales, mula, mitos secretos, clima).
+- [x] D1. Inicio inolvidable: fiesta al atardecer (música, voladores, gente bailando) → cae la noche, se apagan los faroles, grito, la Patasola se lleva a un niño → persecución por el bosque con cámara de cine. Enganchado en 3 minutos.
 - [ ] D2. Abuela junto al fogón: sombras chinescas animadas en la pared con la pista del siguiente mito.
 - [ ] D3. Tejo en la tienda: minijuego con mechas que explotan; recompensas.
 - [ ] D4. Sustos bien medidos: farol que parpadea, sombras entre árboles, huellas que aparecen, silbido que se acerca (raros, no constantes).

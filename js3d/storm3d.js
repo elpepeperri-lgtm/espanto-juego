@@ -70,7 +70,7 @@ export function strike(ang) {
   shapeBolt(P.x * S + Math.cos(a) * 30, P.y * S + Math.sin(a) * 30);
   // ¿alguna silueta cercana se vuelve real? (emboscada)
   const run = G.run;
-  if (run && run.phase === 'fight' && G.state === 'play' && !G.boss && G.enemies.filter((e) => !e.dead).length < 4) {
+  if (run && run.phase === 'fight' && G.state === 'play' && !G.boss && !G.intro && G.enemies.filter((e) => !e.dead).length < 4) {
     const near = lurkers.filter((L) => Math.hypot(L.x - P.x, L.y - P.y) < 12 / S);
     if (near.length && Math.random() < 0.45) {
       const L = near[0];
