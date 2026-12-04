@@ -91,6 +91,7 @@ export const Post = {
     this.qs = new THREE.Scene(); this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   },
   setSize(w, h) {
+    this.bloomCleared = false;
     if (!this.r) return;
     this.rt.setSize(w, h);
     this.a1.setSize(w >> 1, h >> 1); this.b1.setSize(w >> 1, h >> 1);
@@ -110,10 +111,17 @@ export const Post = {
     const tm = r.toneMapping; r.toneMapping = THREE.NoToneMapping;
     r.setRenderTarget(this.rt); r.render(scene, camera);
     // brillo: lo más claro, a media y cuarta resolución, difuminado
-    this.mBright.uniforms.tSrc.value = this.rt.texture; this.pass(this.mBright, this.a1);
-    this.blur(this.a1, this.b1, this.a1, this.a1.width, this.a1.height);
-    this.mBlur.uniforms.tSrc.value = this.a1.texture; this.mBlur.uniforms.uDir.value.set(0, 0); this.pass(this.mBlur, this.a2);
-    this.blur(this.a2, this.b2, this.a2, this.a2.width, this.a2.height);
+    if (this.bloomOn !== false) {
+      this.mBright.uniforms.tSrc.value = this.rt.texture; this.pass(this.mBright, this.a1);
+      this.blur(this.a1, this.b1, this.a1, this.a1.width, this.a1.height);
+      this.mBlur.uniforms.tSrc.value = this.a1.texture; this.mBlur.uniforms.uDir.value.set(0, 0); this.pass(this.mBlur, this.a2);
+      this.blur(this.a2, this.b2, this.a2, this.a2.width, this.a2.height);
+    } else if (!this.bloomCleared) {
+      // sin brillo: se vacían una vez sus texturas y ya no se calculan
+      this.bloomCleared = true; const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(); r.setClearColor(0x000000, 1);
+      for (const t of [this.a1, this.a2]) { r.setRenderTarget(t); r.clear(); }
+      r.setClearColor(cc, ca);
+    }
     // oclusión a media resolución, suavizada
     if (this.aoOn) {
       const a = this.mAO.uniforms; a.tDepth.value = this.rt.depthTexture; a.uProj.value.copy(camera.projectionMatrix); a.uProjInv.value.copy(camera.projectionMatrixInverse);

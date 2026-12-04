@@ -1,6 +1,7 @@
 // Efectos 3D: chispas en el aire (parry, golpes), brasas y destellos
 import * as THREE from 'three';
 import { S, R3 } from './scene3d.js';
+import { VLight } from './lights3d.js';
 
 const N = 420;
 const COLS = { white: [1, 0.97, 0.9], gold: [1, 0.78, 0.3], red: [1, 0.3, 0.15], orange: [1, 0.55, 0.15], purple: [0.75, 0.5, 1], cyan: [0.5, 0.9, 1], green: [0.6, 1, 0.5] };
@@ -95,7 +96,7 @@ export class Flame3D {
       }
       this.root.add(b); this.balls.push(b);
     }
-    this.light = new THREE.PointLight(0xff8a30, big ? 30 : 7, big ? 14 : 7, 1.6); this.root.add(this.light);
+    this.light = new VLight(0xff8a30, big ? 30 : 7, big ? 14 : 7, 1.6); this.root.add(this.light);
     R3.scene.add(this.root); this.t = Math.random() * 9;
   }
   sync(e, dt) {

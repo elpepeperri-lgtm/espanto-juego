@@ -7,6 +7,7 @@ import { clone as skClone } from '../lib/three/examples/jsm/utils/SkeletonUtils.
 import { G } from '../js/state.js';
 import { S, R3 } from './scene3d.js';
 import { woolTexture, hatTexture, glowTexture } from './tex.js';
+import { VLight } from './lights3d.js';
 
 const A = {}; const clips = {};
 export async function loadCharAssets() {
@@ -389,7 +390,10 @@ export class Campesino extends Char {
     const target = on ? 15 * p.lanternFlick * (G.daylight && !G.inCave ? 0 : 1) * (G.crystalLantern ? 1.35 : 1) * (G.state === 'title' ? 0.3 : 1) : 0;
     this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
-    this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0 && R3.lanternShadow !== false;
+    // la sombra del farol no se prende y apaga (eso recompila todo en el iPhone): queda fija según la calidad,
+    // y de día o con el farol apagado simplemente no se vuelve a dibujar
+    this.light.castShadow = (R3.quality ?? 1) > 0 && R3.lanternShadow !== false;
+    this.light.shadow.autoUpdate = on && (!G.daylight || G.inCave);
     this.lantern.userData.glass.emissiveIntensity = on ? 2.2 : 0.05;
     this.lantern.userData.halo.visible = on && (!G.daylight || G.inCave);
   }
@@ -724,7 +728,7 @@ export class Anima extends Char {
     super(e.female ? 'mujer' : 'hombre', { ghost: 0x2a8ab0, tint: 0xa8d8ff }, e.female ? ['pelo_largo'] : []);
     for (const m of this.meshes) { if (m !== this.B.body) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.35; m.material.depthWrite = false; } m.castShadow = false; }
     this.eyes = glowEyes(this.B, 0x8fe8ff, 0.12);
-    this.glow = new THREE.PointLight(0x6fd0ff, 4, 5, 2); this.glow.position.y = 1.2; this.root.add(this.glow);
+    this.glow = new VLight(0x6fd0ff, 4, 5, 2); this.glow.position.y = 1.2; this.root.add(this.glow);
   }
   sync(e, dt) {
     this.place(e.x, e.y, e.face, 0.25 + Math.sin(G.realTime * 2 + e.x) * 0.08);

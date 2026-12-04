@@ -16,6 +16,7 @@ import { Viaje } from '../js/viaje.js';
 import { Sparks } from './fx3d.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
+import { VLight } from './lights3d.js';
 
 // ---------- objetos en el mundo (una malla instanciada por tipo) ----------
 const meshes = {};
@@ -253,7 +254,7 @@ export function updateProps3d() {
     glassL.userData.keep = true; props.lampGlass = glassL; props.lampFlame = flameL;
     props.poolMat = groundLightMat('pool', 0xffb46a);
     const poolMesh = new THREE.Mesh(mergeGeometries(pools), props.poolMat); poolMesh.renderOrder = 1; poolMesh.frustumCulled = false; R3.scene.add(poolMesh);
-    props.lampLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa050, 0, 12, 2); R3.scene.add(l); return l; });
+    props.lampLights = [0, 1, 2].map(() => { const l = new VLight(0xffa050, 0, 12, 2); R3.scene.add(l); return l; });
     props.clothes = [];
     life.traverse((o) => { if (o.userData && o.userData.cloth) props.clothes.push(o); if (o.isMesh) o.castShadow = true; });
     const merged = mergeStatic(life, (m) => m.userData.keep || m.side === THREE.DoubleSide);
@@ -279,11 +280,11 @@ export function updateProps3d() {
     for (let i = 0; i < 16; i++) { const a = i * 2.39, r = 3 + (i % 5) * 1.1; m.compose(new THREE.Vector3(CV.x / M + Math.cos(a) * r, ch + 0.2, CV.y / M + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * (i % 3), a, 0.2)), new THREE.Vector3(0.7, 1.4 + (i % 3) * 0.6, 0.7)); cry.setMatrixAt(i, m); }
     for (let i = 0; i < 14; i++) { const a = i * 1.7 + 0.5, r = 2 + (i % 6) * 1.2; m.compose(new THREE.Vector3(CV.x / M + Math.cos(a) * r, ch + 0.7, CV.y / M + Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(1, 0.7 + (i % 4) * 0.35, 1)); stal.setMatrixAt(i, m); }
     stal.castShadow = true; R3.scene.add(cry, stal);
-    for (const [col, k] of [[0x3a90ff, 0], [0xa060ff, 2.5]]) { const l = new THREE.PointLight(col, 8, 9, 1.6); l.position.set(CV.x / M + Math.cos(k) * 3.5, ch + 1.2, CV.y / M + Math.sin(k) * 3.5); R3.scene.add(l); }
+    for (const [col, k] of [[0x3a90ff, 0], [0xa060ff, 2.5]]) { const l = new VLight(col, 8, 9, 1.6); l.position.set(CV.x / M + Math.cos(k) * 3.5, ch + 1.2, CV.y / M + Math.sin(k) * 3.5); R3.scene.add(l); }
   }
   // la iglesia se ilumina con las velas del cura
   if (G.run && G.run.quest.cura && !props.church) {
-    const c = SPOTS.cura, l = new THREE.PointLight(0xffb060, 14, 12, 1.5); l.position.set(c.x / M, W.height(c.x, c.y) + 2, c.y / M - 0.5); R3.scene.add(l);
+    const c = SPOTS.cura, l = new VLight(0xffb060, 14, 12, 1.5); l.position.set(c.x / M, W.height(c.x, c.y) + 2, c.y / M - 0.5); R3.scene.add(l);
     const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
     g.position.copy(l.position); g.scale.set(3, 3, 1); R3.scene.add(g); props.church = l;
   }
@@ -681,7 +682,7 @@ function buildTejo3d() {
   const tri = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.02, 3), new THREE.MeshStandardMaterial({ color: 0xc83a2a, roughness: 0.8 })); tri.rotation.x = Math.PI / 2; tri.position.set(O.x / M + 0.2, ho + 0.92, O.y / M - 0.94); g.add(tri);
   // el tejo que vuela
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 0.028, 14), new THREE.MeshStandardMaterial({ color: 0x4a4744, metalness: 0.75, roughness: 0.35 })); disc.castShadow = true; disc.visible = false; g.add(disc);
-  const flash = new THREE.PointLight(0xffb060, 0, 7, 1.6); g.add(flash);
+  const flash = new VLight(0xffb060, 0, 7, 1.6); g.add(flash);
   R3.scene.add(g);
   tejo3d = { g, mechas, disc, flash, v: new THREE.Vector3(), v2: new THREE.Vector3() };
 }

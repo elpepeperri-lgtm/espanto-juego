@@ -27,6 +27,8 @@ import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Ca
 import { updateCuento3d, updateTejo3d, drawTejoHUD, updateSustos3d, updateFiesta3d, updateMir3d, updateFog3d } from './explore3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
 import { Viaje } from '../js/viaje.js';
+import { VLight, initLightPool, updateLightPool } from './lights3d.js';
+const _lf = new THREE.Vector3();
 
 const glc = document.getElementById('gl');
 const hud = document.getElementById('hud');
@@ -75,15 +77,16 @@ let dprCap = Math.min(window.devicePixelRatio || 1, 2);
 function applyQ(L) {
   if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
   else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
-  else if (L === 3) R3.renderer.shadowMap.enabled = false;               // sin sombras
+  else if (L === 3) { const sh = R3.moon.shadow; sh.mapSize.set(512, 512); if (sh.map) { sh.map.dispose(); sh.map = null; } }   // sombras más gruesas (apagarlas recompilaba todo)
   else if (L === 4 && dprCap > 1.25) { dprCap = 1.25; resize(); }
   else if (L === 5) Post.aoOn = false;                                   // sin oclusión
   else if (L === 6) R3.quality = 0;                                      // menos pasto y sotobosque en lo que se construya
   else if (L === 7 && dprCap > 1) { dprCap = 1; resize(); }
-  else if (L === 8) Post.on = false;
+  else if (L === 8) Post.bloomOn = false;                               // sin brillo (apagar todo el post recompilaba cada material)
 }
 
 initRenderer(glc);
+initLightPool(R3.scene);
 Post.init(R3.renderer);
 if (params.has('nopost')) Post.on = false;
 // el teléfono recuerda el nivel de calidad que le funcionó (arranca un nivel más arriba para volver a probar)
@@ -263,6 +266,8 @@ function render(simDt, rdt) {
   if (G.isNight || G.inCave) RIM.value.set(0.45, 0.6, 1.0, 0.35); else if (dusk) RIM.value.set(1.0, 0.65, 0.35, 0.25); else RIM.value.set(1.0, 0.95, 0.85, 0.12);
   // personajes: relleno del cielo (de día la cara a contraluz no queda negra) y tope de brillo de noche (el farol no quema)
   if (G.isNight || G.inCave) { FILL.value.set(0.55, 0.65, 1.0, 0.05); CAP.value.set(0.13, 0.13); } else if (dusk) { FILL.value.set(1.0, 0.8, 0.65, 0.12); CAP.value.set(0.8, 0.8); } else { FILL.value.set(0.75, 0.85, 1.0, 0.22); CAP.value.set(1.6, 1.5); }
+  // las 6 luces reales toman las fuentes de luz más cercanas a la cámara (número fijo: no se recompila nada)
+  _lf.copy(R3.camera.position).lerp(CAM.cl || R3.camera.position, 0.6); updateLightPool(R3.scene, _lf, rdt);
   Post.render(R3.scene, R3.camera, rdt);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
@@ -317,7 +322,7 @@ function voladores(rdt) {
 let introL = null;
 function introLight(rdt) {
   const IN = G.intro, on = !!(IN && (IN.phase === 'apagon' || IN.phase === 'grito') && IN.kid), W = R3.world;
-  if (!introL) { if (!on) return; introL = new THREE.PointLight(0xff9a55, 0, 11, 1.6); R3.scene.add(introL); }
+  if (!introL) { if (!on) return; introL = new VLight(0xff9a55, 0, 11, 1.6); R3.scene.add(introL); }
   const t = G.realTime, tgt = on ? 7 * (0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 7.3)) : 0;
   introL.intensity += (tgt - introL.intensity) * Math.min(1, rdt * 3);
   introL.visible = introL.intensity > 0.02;

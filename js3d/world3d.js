@@ -8,6 +8,7 @@ import { Fire } from '../js/fire.js';
 import { Sky } from './sky3d.js';
 import { S, R3 } from './scene3d.js';
 import { detailTextures, barkTextures, leafTexture, softSprite, glowTexture, waterNormal, grassBlade, fbm, woolTexture } from './tex.js';
+import { VLight } from './lights3d.js';
 
 const CH = 32; // metros por trozo
 const FLOWER_COLS = [0xf4f0e8, 0xffd23a, 0xc070e0, 0xe8462e, 0x5a86e8];
@@ -729,7 +730,7 @@ function buildPueblo() {
       const stoneM = new THREE.MeshStandardMaterial({ color: 0x55504a, roughness: 0.9 });
       for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), stoneM); const a = (i / 9) * 6.28; s.position.set(Math.cos(a) * 0.55, 0.1, Math.sin(a) * 0.55); c.add(s); }
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.9, 6), wood); l.rotation.z = Math.PI / 2; l.rotation.y = i * 0.8; l.position.y = 0.12; c.add(l); }
-      const fire = new THREE.PointLight(0xff8a3a, 26, 14, 2); fire.position.y = 0.6; c.add(fire);
+      const fire = new VLight(0xff8a3a, 26, 14, 2); fire.position.y = 0.6; c.add(fire);
       const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       fl.scale.set(1.4, 1.8, 1); fl.position.y = 0.6; c.add(fl);
       c.position.set(x, h, z); g.add(c);
@@ -846,7 +847,7 @@ function buildPueblo() {
 export function setHouseLit(id, lit) {
   const h = houseMats[id]; if (!h) return;
   h.mat.emissive = new THREE.Color(lit ? 0xffa850 : 0x000000); h.mat.emissiveIntensity = lit ? 1.6 : 0;
-  if (lit && !h.light) { h.light = new THREE.PointLight(0xffa04a, 6, 9, 1.6); h.light.position.copy(h.pos).add(new THREE.Vector3(0, 0, 0)); root.add(h.light); }
+  if (lit && !h.light) { h.light = new VLight(0xffa04a, 6, 9, 1.6); h.light.position.copy(h.pos).add(new THREE.Vector3(0, 0, 0)); root.add(h.light); }
 }
 
 // ---------- agua ----------

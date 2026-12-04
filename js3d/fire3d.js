@@ -5,6 +5,7 @@ import { FX } from '../js/fx.js';
 import { Fire } from '../js/fire.js';
 import { S, R3 } from './scene3d.js';
 import { Sparks } from './fx3d.js';
+import { VLight } from './lights3d.js';
 
 const MAX = 500;
 let flames, lights = [], t = 0;
@@ -33,7 +34,7 @@ export function initFire3d() {
   flames = new THREE.InstancedMesh(geo, mat, MAX);
   flames.count = 0; flames.frustumCulled = false; flames.renderOrder = 4;
   R3.scene.add(flames);
-  for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xff8a30, 0, 12, 1.6); R3.scene.add(l); lights.push(l); }
+  for (let i = 0; i < 2; i++) { const l = new VLight(0xff8a30, 0, 12, 1.6); R3.scene.add(l); lights.push(l); }
   G.onAsh = (k) => {
     const c = Fire.cellXY(k);
     FX.decal(c.x, c.y, 26, 'rgba(10,8,6,0.55)', 10);

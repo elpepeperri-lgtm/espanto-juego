@@ -5,6 +5,7 @@ import { FX, rgba } from '../js/fx.js';
 import { drawTelegraphAdd } from '../js/combat.js';
 import { Icons } from '../js/icons.js';
 import { S, R3 } from './scene3d.js';
+import { VLight } from './lights3d.js';
 
 const SIZE = 512, SPAN_M = 24;
 export class GroundOverlay {
@@ -69,7 +70,7 @@ export class GroundOverlay {
 export class FlashLights {
   constructor(n = 3) {
     this.pool = [];
-    for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 6, 2); R3.scene.add(l); this.pool.push(l); }
+    for (let i = 0; i < n; i++) { const l = new VLight(0xffffff, 0, 6, 2); R3.scene.add(l); this.pool.push(l); }
   }
   update() {
     const L = FX.lights.slice(-this.pool.length);
