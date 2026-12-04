@@ -14,6 +14,7 @@ import { Intro, introDone } from './intro.js';
 import { Cuento, CUENTO_POS } from './cuento.js';
 import { Tejo } from './tejo.js';
 import { Sustos } from './sustos.js';
+import { Album } from './album.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -409,7 +410,7 @@ export const Explore = {
     Nights.update(dt, R, P, W, inPueblo, night, this.lv());
     Sustos.update(dt, P, R, W, inPueblo, night);
     // D5: la música sigue la luz del día y al mito más cercano
-    { let dn = 1e9; for (const e of G.enemies) if (!e.dead && !e.untouchable) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < dn) dn = d; }
+    { let dn = 1e9; for (const e of G.enemies) if (!e.dead && !e.untouchable) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < dn) dn = d; if (d < 14 * M && e.spawnT <= 0 && !Album.d.seen[e.kind]) Album.seen(e.kind); }
       const day = Math.max(0, Math.min(1, Math.min((G.clock - 0.02) / 0.08, (0.6 - G.clock) / 0.07)));
       Audio.setScene(G.inCave ? 0 : day, Math.max(0, Math.min(1, (28 * M - dn) / (20 * M))), dt); }
     if (!R.quest.madre) {
@@ -643,6 +644,7 @@ export const Explore = {
     else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
     else if (B.kind === 'sombreron') { q.sombreron = 1; P.armorMul = 0.85; R.score += 80; }
     else if (B.kind === 'silbon') { q.silbon = 1; P.speedMul = 1.15; R.score += 80; }
+    Album.beat(B.kind);
     if (B.kind !== 'elespanto') this.makeNpcs();
     R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
     if (!ab) { P.hp = P.maxHp; this.write(); }

@@ -138,6 +138,7 @@ export function initInput(canvas) {
     if (e.code === 'Escape' || e.code === 'KeyP') { Input.taps.push({ key: 'pause' }); return; }
     if (e.code === 'Enter') { Input.taps.push({ key: 'enter' }); }
     if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) Input.taps.push({ key: e.code });
+    if (G.state === 'album' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) Input.taps.push({ key: e.code });
     if (!e.repeat && e.code === 'KeyF') Input.toggles.push('lantern');
     if (!e.repeat && e.code === 'KeyT') Input.toggles.push('lock');
     if (!e.repeat && e.code === 'KeyG') Input.toggles.push('throw');

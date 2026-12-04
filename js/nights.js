@@ -5,6 +5,7 @@ import { FX } from './fx.js';
 import { spawnEnemy } from './enemies.js';
 import { Fire } from './fire.js';
 import { rand } from './util.js';
+import { Album } from './album.js';
 
 const M = 40;
 function spotAround(W, P, dmin, dmax) {
@@ -67,7 +68,7 @@ export const Nights = {
       Audio.setMode('boss');
     }
     if (R.candi && R.candi.dead) {
-      R.candi = null; R.quest.candileja = 1;
+      R.candi = null; R.quest.candileja = 1; Album.beat('candileja');
       P.abilities.fireproof = true; R.score += 60;
       Audio.play('victory'); Audio.setMode('explore'); FX.ring(P.x, P.y, 10, 130, 0.8, 'orange', 6);
       G.onSecret && G.onSecret('candileja');

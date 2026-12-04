@@ -6,6 +6,7 @@ import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, clamp, angDiff, turnToward, rand, angTo } from './util.js';
 import { nearestEnemy, hitEnemy, useStolen, STOLEN } from './combat.js';
 import { KICK, tryBranch, finishable, doFinisher } from './envweapons.js';
+import { Album } from './album.js';
 
 const WALK = 128, RUN = 205, BLOCK_SPEED = 52;
 const DODGE_COST = 22, DODGE_T = 0.3;
@@ -94,10 +95,11 @@ export class Player {
     else {
       // fusión: si ya tenías otro ataque cargado, los dos se combinan en uno
       this.fusion = this.stolen && this.charges > 0 ? [this.stolen, id] : null;
-      if (this.fusion) { FX.ring(this.x, this.y, 10, 130, 0.8, 'purple', 6); Audio.play('steal', { delay: 0.12 }); G.tut.fusion = true; }
+      if (this.fusion) { G.run && G.run.explore && Album.fusion(this.fusion[0], this.fusion[1]); FX.ring(this.x, this.y, 10, 130, 0.8, 'purple', 6); Audio.play('steal', { delay: 0.12 }); G.tut.fusion = true; }
       this.stolen = id; this.charges = 1;
     }
     this.stolenReady = 1;
+    G.run && G.run.explore && Album.attack(id);
     G.layout && (G.layout.btn.stolen.pt = G.realTime);
     Audio.play('steal');
     FX.ring(this.x, this.y, 10, 90, 0.6, 'gold', 5);

@@ -265,4 +265,17 @@ export const Icons = {
       c.stroke();
     }
   },
+  // D6 · álbum: libro abierto, flecha y cerrar
+  book(c, s) {
+    c.lineWidth = s * 0.1; c.lineJoin = 'round';
+    for (const k of [-1, 1]) {
+      c.beginPath(); c.moveTo(0, -s * 0.5); c.quadraticCurveTo(k * s * 0.45, -s * 0.72, k * s * 0.95, -s * 0.55);
+      c.lineTo(k * s * 0.95, s * 0.55); c.quadraticCurveTo(k * s * 0.45, s * 0.38, 0, s * 0.62); c.closePath(); c.globalAlpha *= 0.35; c.fill(); c.globalAlpha /= 0.35; c.stroke();
+    }
+    c.beginPath(); c.arc(-s * 0.48, -s * 0.05, s * 0.16, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(-s * 0.62, s * 0.3); c.lineTo(-s * 0.48, s * 0.08); c.lineTo(-s * 0.34, s * 0.3); c.fill();
+    for (let i = 0; i < 3; i++) c.fillRect(s * 0.22, -s * 0.28 + i * s * 0.24, s * 0.5, s * 0.07);
+  },
+  arrow(c, s) { c.beginPath(); c.moveTo(s * 0.55, 0); c.lineTo(-s * 0.35, -s * 0.62); c.lineTo(-s * 0.15, 0); c.lineTo(-s * 0.35, s * 0.62); c.closePath(); c.fill(); },
+  close(c, s) { c.save(); c.rotate(Math.PI / 4); c.fillRect(-s * 0.13, -s * 0.7, s * 0.26, s * 1.4); c.fillRect(-s * 0.7, -s * 0.13, s * 1.4, s * 0.26); c.restore(); },
 };

@@ -100,7 +100,7 @@ function campesino(c, x, gy, H, t, guard, walking) {
   c.beginPath(); c.moveTo(-10, -70); c.lineTo(-20, -52); c.stroke(); c.fillRect(-26, -52, 12, 14);
   c.restore();
 }
-function myth(c, x, gy, h, k, t) {
+export function myth(c, x, gy, h, k, t) {
   const s = h * 0.36 / 100;
   c.save(); c.translate(x, gy); c.scale(s, s);
   if (k === 'patasola') {
@@ -138,6 +138,25 @@ function myth(c, x, gy, h, k, t) {
     c.beginPath(); c.moveTo(-8, -88); c.lineTo(-48, -84 + jaw * 12); c.lineTo(-8, -80); c.fill();
     c.beginPath(); c.arc(0, -94, 11, 0, Math.PI * 2); c.fill();
     c.beginPath(); c.moveTo(14, -50); c.quadraticCurveTo(46, -30, 60, -6 + Math.sin(t * 3) * 4); c.lineTo(54, -2); c.quadraticCurveTo(36, -24, 10, -36); c.fill(); // cola
+  } else if (k === 'sombreron') {
+    // el Sombrerón: jinete con sombrero enorme sobre un caballo negro
+    c.beginPath(); c.ellipse(0, -46, 40, 16, 0, 0, Math.PI * 2); c.fill();
+    c.lineWidth = 6; c.lineCap = 'round'; for (const lx of [-30, -20, 22, 32]) { c.beginPath(); c.moveTo(lx, -38); c.lineTo(lx + Math.sin(t * 5 + lx) * 4, 0); c.stroke(); }
+    c.beginPath(); c.moveTo(-34, -54); c.lineTo(-56, -82); c.lineTo(-48, -86); c.lineTo(-26, -60); c.fill(); c.beginPath(); c.ellipse(-56, -82, 10, 6, -0.5, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-8, -60); c.lineTo(-12, -98); c.lineTo(12, -98); c.lineTo(8, -60); c.fill();
+    c.beginPath(); c.arc(0, -104, 8, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(0, -110, 46, 9, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(0, -122, 18, 16, 0, Math.PI, 0); c.fill();
+  } else if (k === 'silbon') {
+    // el Silbón: flaco, altísimo, con el costal de huesos al hombro
+    c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4, -70); c.lineTo(-8, 0); c.moveTo(4, -70); c.lineTo(8, 0); c.stroke();
+    c.beginPath(); c.moveTo(-10, -128); c.lineTo(-8, -70); c.lineTo(8, -70); c.lineTo(10, -128); c.fill();
+    c.beginPath(); c.arc(0, -136, 8, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(0, -140, 18, 4, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(20, -120, 16, 20, 0.3, 0, Math.PI * 2); c.fill(); c.lineWidth = 3; c.beginPath(); c.moveTo(8, -126); c.lineTo(20, -140); c.stroke();
+    c.lineWidth = 3; c.beginPath(); c.moveTo(-10, -122); c.lineTo(-22, -96); c.lineTo(-20, -80); c.stroke();
+  } else if (k === 'candileja') {
+    // la Candileja: cabeza de vieja envuelta en llamas
+    for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.33, L2 = 44 + Math.sin(t * 9 + i * 1.7) * 10; c.beginPath(); c.moveTo(Math.cos(a - 0.2) * 22, -60 + Math.sin(a - 0.2) * 22); c.quadraticCurveTo(Math.cos(a) * L2 * 0.8, -60 + Math.sin(a) * L2 * 0.8, Math.cos(a) * L2, -60 + Math.sin(a) * L2); c.lineTo(Math.cos(a + 0.2) * 22, -60 + Math.sin(a + 0.2) * 22); c.fill(); }
+    c.beginPath(); c.arc(0, -60, 24, 0, Math.PI * 2); c.fill();
   } else {
     // El Espanto: gigante con sombrerón
     const S2 = 1.7; c.scale(S2, S2);
@@ -148,16 +167,16 @@ function myth(c, x, gy, h, k, t) {
   }
   c.restore();
 }
-function eyes(c, x, gy, h, k) {
-  const s = h * 0.36 / 100, col = { patasola: '#ff4a1a', mohan: '#ffd040', tunda: '#c070ff', madremonte: '#6aff4a', caiman: '#ffd040', elespanto: '#ffcc33' }[k] || '#ff4a1a';
-  const yk = { patasola: -100, mohan: -110, tunda: -98, madremonte: -150, caiman: -97, elespanto: -168 }[k] ?? -100;
-  const xk = { madremonte: -6, elespanto: -8, caiman: -6 }[k] ?? -4;
+export function eyes(c, x, gy, h, k) {
+  const s = h * 0.36 / 100, col = { patasola: '#ff4a1a', mohan: '#ffd040', tunda: '#c070ff', madremonte: '#6aff4a', caiman: '#ffd040', elespanto: '#ffcc33', sombreron: '#ff3030', silbon: '#a0e0ff', candileja: '#fff0a0' }[k] || '#ff4a1a';
+  const yk = { patasola: -100, mohan: -110, tunda: -98, madremonte: -150, caiman: -97, elespanto: -168, sombreron: -105, silbon: -137, candileja: -64 }[k] ?? -100;
+  const xk = { madremonte: -6, elespanto: -8, caiman: -6, candileja: -6 }[k] ?? -4;
   c.save(); c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 10;
   for (const dx of [0, 7]) { c.beginPath(); c.arc(x + (xk + dx) * s * (k === 'madremonte' ? 1.5 : k === 'elespanto' ? 1.7 : 1), gy + yk * s, 2.2, 0, Math.PI * 2); c.fill(); }
   c.restore();
 }
 // el lugar donde vive el mito (la pista)
-function land(c, w, h, gy, k, t) {
+export function land(c, w, h, gy, k, t) {
   const tree = (x, H, wd) => { c.fillRect(x - wd * 0.08, gy - H * 0.55, wd * 0.16, H * 0.55); c.beginPath(); c.ellipse(x, gy - H * 0.7, wd * 0.5, H * 0.32, 0, 0, Math.PI * 2); c.fill(); };
   if (k === 'patasola' || k === 'madremonte') {
     for (let i = 0; i < 7; i++) tree(w * (0.42 + i * 0.1), h * (0.5 + (i % 3) * 0.12) * (k === 'madremonte' ? 1.3 : 1), w * 0.1);

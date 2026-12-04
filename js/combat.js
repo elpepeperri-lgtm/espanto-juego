@@ -4,6 +4,7 @@ import { Audio } from './audio.js';
 import { FX, drawGlow, rgba } from './fx.js';
 import { TAU, clamp, angDiff, angTo, dist, rand, turnToward } from './util.js';
 import { sneakBonus } from './stealth.js';
+import { Album } from './album.js';
 
 // ---------- utilidades ----------
 export function nearestEnemy(p, range, prefAng = 0, cone = Math.PI) {
@@ -129,6 +130,7 @@ export function killEnemy(e, ang = 0) {
   FX.burst(e.x, e.y, 10, { type: 'spark', col: e.boss ? 'gold' : 'white', smin: 100, smax: 300, lmin: 0.2, lmax: 0.5 });
   if (!e.ghost) FX.decal(e.x, e.y, e.r * 1.4, 'rgba(60,5,10,0.5)', 16);
   FX.shake(e.boss ? 0.8 : 0.2);
+  if (G.run && G.run.explore && !e.boss) Album.kill(e.kind);
   if (G.run) { G.run.kills++; G.run.score += G.run.explore ? Math.ceil((e.score || 100) / 45) * (G.run.coinMul || 1) : e.score || 100; }
   e.onDeath && e.onDeath(e);
 }

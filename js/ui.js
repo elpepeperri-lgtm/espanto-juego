@@ -7,6 +7,7 @@ import { STOLEN } from './combat.js';
 import { drawGlow, rgba } from './fx.js';
 import { clamp, TAU, lerp } from './util.js';
 import { Game as Game2D, UPGRADES } from './game.js';
+import { Album } from './album.js';
 // el modo de juego activo (arena 2D/3D o mundo abierto)
 const Game = new Proxy({}, { get: (_, k) => { const t = G.Game || Game2D, v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
 
@@ -134,6 +135,7 @@ function drawControls(c) {
   // botón de pausa
   circleBtn(c, L.pause.x, L.pause.y, L.pause.r, 0.85);
   icon(c, 'pause', L.pause.x, L.pause.y, 8 * u);
+  Album.drawNote(c, L);
   // joystick
   const s = Input.stick;
   if (s.active) {
@@ -282,12 +284,20 @@ export function drawScreens(c) {
     screenBtn(c, 'restart', W / 2 - g * 0.5, y, 30 * u, 'replay');
     screenBtn(c, 'home', W / 2 + g * 0.5, y, 30 * u, 'home');
     screenBtn(c, 'mute', W / 2 + g * 1.5, y, 30 * u, 'sound', undefined, !G.muted);
+    // D6: el álbum de espantos (brilla si hay algo nuevo)
+    if (G.run && G.run.explore) {
+      const ay = y - 86 * u, nw = G.realTime - Album.newT < 30;
+      screenBtn(c, 'album', W / 2, ay, 26 * u, 'book', nw ? '#ffd27a' : '#ffe2a8');
+      if (nw) { c.strokeStyle = `rgba(255,210,120,${0.4 + 0.4 * Math.sin(G.realTime * 5)})`; c.lineWidth = 2; c.beginPath(); c.arc(W / 2, ay, 32 * u, 0, TAU); c.stroke(); }
+    }
     // sensibilidad de la cámara (3D): ícono de giro + puntos de nivel
     if (G.camCfg) {
       const sy = y + 86 * u;
       screenBtn(c, 'sens', W / 2, sy, 24 * u, 'orbit');
       for (let k = 1; k <= 5; k++) { c.fillStyle = k <= G.camCfg.sens ? '#ffe2a8' : 'rgba(255,255,255,0.2)'; c.beginPath(); c.arc(W / 2 + 40 * u + k * 13 * u, sy, (3 + k * 0.6) * u, 0, TAU); c.fill(); }
     }
+  } else if (G.state === 'album') {
+    Album.draw(c, W, H, u);
   } else if (G.state === 'upgrade') {
     c.fillStyle = 'rgba(2,4,10,0.7)'; c.fillRect(0, 0, W, H);
     const ch = G.run.choices || [];
@@ -350,6 +360,7 @@ export function drawScreens(c) {
 export function handleTaps() {
   const taps = Input.taps.splice(0);
   for (const t of taps) {
+    if (G.state === 'album') { Album.tap(t); continue; }
     if (t.key === 'pause' || t.pause) {
       if (G.state === 'play') { Game.pause(); Audio.play('ui'); }
       else if (G.state === 'pause') { Game.resume(); Audio.play('ui'); }
@@ -373,6 +384,7 @@ export function handleTaps() {
       if (id === 'resume') Game.resume();
       else if (id === 'restart') Game.newRun();
       else if (id === 'home') Game.toTitle();
+      else if (id === 'album') { Album.open(); }
     } else if (G.state === 'dead' && G.run.deadT > 1.2) {
       Audio.play('ui');
       if (id === 'restart') Game.newRun();
