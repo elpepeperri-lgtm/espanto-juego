@@ -28,6 +28,9 @@ import { updateCuento3d, updateTejo3d, drawTejoHUD, updateSustos3d, updateFiesta
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, updateWalkers, drawEnding } from './explore3d.js';
 import { Viaje } from '../js/viaje.js';
 import { VLight, initLightPool, updateLightPool } from './lights3d.js';
+import { Diag } from './diag.js';
+window.__ver = 'v24';
+Diag.boot('mod');
 const _lf = new THREE.Vector3();
 
 const glc = document.getElementById('gl');
@@ -75,6 +78,7 @@ G.Game = GameX;
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
 // calidad automática por niveles: primero sombras y resolución, después oclusión y detalle; nunca los personajes
 function applyQ(L) {
+  Diag.quality(L);
   if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
   else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
   else if (L === 3) { const sh = R3.moon.shadow; sh.mapSize.set(512, 512); if (sh.map) { sh.map.dispose(); sh.map = null; } }   // sombras más gruesas (apagarlas recompilaba todo)
@@ -87,6 +91,10 @@ function applyQ(L) {
 
 initRenderer(glc);
 initLightPool(R3.scene);
+Diag.init(R3.renderer, R3, () => ({ level: G.qLevel || 0, dpr: +R3.renderer.getPixelRatio().toFixed(2), lanternShadow: R3.lanternShadow !== false && (R3.quality ?? 1) > 0, ao: Post.aoOn !== false, bloom: Post.bloomOn !== false, moonMap: R3.moon.shadow.mapSize.x }));
+Diag.wrapAudio(Audio);
+G.diagTap = (t) => Diag.tap(t);
+G.onChunk = (ms) => Diag.chunk(ms);
 Post.init(R3.renderer);
 if (params.has('nopost')) Post.on = false;
 // el teléfono recuerda el nivel de calidad que le funcionó (arranca un nivel más arriba para volver a probar)
@@ -166,6 +174,7 @@ let overlay, flashes;
 let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0, playT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  Diag.begin(now);
   let rdt = (now - last) / 1000; last = now;
   if (rdt > 0.25) rdt = 0.016;
   const dt = Math.min(rdt, 1 / 30);
@@ -202,13 +211,16 @@ function frame(now) {
     else {
       // con menos de 30 cuadros por segundo se simula en pasos de 1/30 (hasta 3) para que el juego no vaya en cámara lenta
       const tot = Math.min(rdt, 0.1), n = Math.max(1, Math.ceil(tot / (1 / 30 + 1e-4))), st = tot / n;
+      const ts0 = performance.now();
       for (let k = 0; k < n && G.state === 'play'; k++) { const sd = st * G.timeScale; simDt += sd; G.time += sd; if (G.god && G.player) G.player.hp = G.player.maxHp; GameX.update(sd); Fire.update(sd); }
+      Diag.t('sim', performance.now() - ts0);
     }
   } else if (G.state === 'title' || G.state === 'dead') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
-    simDt = dt * G.timeScale; G.time += simDt; GameX.update(simDt);
+    const ts0 = performance.now(); simDt = dt * G.timeScale; G.time += simDt; GameX.update(simDt); Diag.t('sim', performance.now() - ts0);
   } else { simDt = 0; }
   render(simDt, rdt);
+  Diag.end();
 }
 
 let lastP = null, houseLit = false, vig = null, titleBolt = 3.5;
@@ -231,6 +243,7 @@ function render(simDt, rdt) {
     titleBolt -= rdt;
     if (titleBolt <= 0) { titleBolt = 7 + Math.random() * 8; strike(-CAM.yaw - Math.PI / 2 + (Math.random() - 0.5) * 0.9); Audio.play('thunder', { delay: 0.5 + Math.random() * 0.6 }); }
   } else titleBolt = 3.5;
+  let tq = performance.now();
   if (VEREDA) { updateWorld3d(rdt); updateItems3d(); updateFord3d(rdt); updateTrapiche3d(); updateProps3d(); updateWalkers(simDt); } else { updateEnv(rdt); R3.hemi.intensity = 1.5; }
   // farol apagado: casi no se ve nada (pero los ojos de los mitos sí)
   const dk = dark() && G.state !== 'title';
@@ -240,8 +253,10 @@ function render(simDt, rdt) {
   // dentro de la cueva casi no entra luz de afuera
   R3.caveK = (R3.caveK || 0) + ((G.inCave ? 1 : 0) - (R3.caveK || 0)) * Math.min(1, rdt * 3);
   if (R3.caveK > 0.01) { R3.hemi.intensity *= 1 - R3.caveK * 0.82; R3.moon.intensity *= 1 - R3.caveK * 0.92; R3.scene.fog.color.lerp(CAVE_FOG, R3.caveK * 0.8); }
+  Diag.t('mundo', performance.now() - tq); tq = performance.now();
   updateStorm(rdt);
   syncChars(simDt);
+  Diag.t('personajes', performance.now() - tq); tq = performance.now();
   overlay.update();
   flashes.update();
   Sparks.update(rdt * (G.timeScale || 1));
@@ -268,7 +283,9 @@ function render(simDt, rdt) {
   if (G.isNight || G.inCave) { FILL.value.set(0.55, 0.65, 1.0, 0.05); CAP.value.set(0.13, 0.13); } else if (dusk) { FILL.value.set(1.0, 0.8, 0.65, 0.12); CAP.value.set(0.8, 0.8); } else { FILL.value.set(0.75, 0.85, 1.0, 0.22); CAP.value.set(1.6, 1.5); }
   // las 6 luces reales toman las fuentes de luz más cercanas a la cámara (número fijo: no se recompila nada)
   _lf.copy(R3.camera.position).lerp(CAM.cl || R3.camera.position, 0.6); updateLightPool(R3.scene, _lf, rdt);
+  Diag.t('efectos', performance.now() - tq); tq = performance.now();
   Post.render(R3.scene, R3.camera, rdt);
+  Diag.t('dibujo', performance.now() - tq); tq = performance.now();
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   hx.clearRect(0, 0, G.W, G.H);
@@ -295,6 +312,7 @@ function render(simDt, rdt) {
   if (G.state === 'map' && G.run) drawMap(hx);
   if (VEREDA && G.run && G.state === 'play') drawEnding(hx);
   drawScreens(hx);
+  Diag.t('hud', performance.now() - tq);
   if (G.debug) { hx.font = '12px monospace'; hx.fillStyle = '#0f0'; hx.textAlign = 'left'; hx.textBaseline = 'top'; hx.fillText(`${G.fps.toFixed(0)} fps  dpr ${dprCap}  calls ${R3.renderer.info.render.calls} tris ${R3.renderer.info.render.triangles}`, 60, G.H - 18); }
 }
 
@@ -403,7 +421,9 @@ async function start() {
   initInput(hud);
   resize();
   await loadCharAssets();
+  Diag.boot('assets');
   GameX.init();
+  Diag.boot('init');
   // vibración de verdad en la app del iPhone (Capacitor); en la web no hace nada
   const Hap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
   if (Hap) {

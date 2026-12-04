@@ -361,6 +361,7 @@ export function handleTaps() {
   const taps = Input.taps.splice(0);
   for (const t of taps) {
     if (G.state === 'album') { Album.tap(t); continue; }
+    if (G.state === 'title' && t.x !== undefined && G.diagTap && G.diagTap(t)) continue;
     if (t.key === 'pause' || t.pause) {
       if (G.state === 'play') { Game.pause(); Audio.play('ui'); }
       else if (G.state === 'pause') { Game.resume(); Audio.play('ui'); }

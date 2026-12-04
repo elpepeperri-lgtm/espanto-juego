@@ -1030,7 +1030,7 @@ export function updateWorld3d(dt) {
     const k = x + ',' + y; need.add(k);
   }
   let built = 0;
-  for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; }
+  for (const k of need) if (!chunks.has(k) && built < 2) { const [x, y] = k.split(',').map(Number); const t0 = performance.now(); const c = buildChunk(x, y); root.add(c); chunks.set(k, c); built++; G.onChunk && G.onChunk(performance.now() - t0); }
   for (const [k, c] of chunks) { const [x, y] = k.split(',').map(Number), dd = Math.max(Math.abs(x - cx), Math.abs(y - cy)); c.userData.detail.visible = dd <= 1; c.userData.mid.visible = dd <= 2; }
   for (const [k, c] of chunks) if (!need.has(k)) { root.remove(c); c.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && o.geometry !== geos.grass && o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); chunks.delete(k); }
   if (P) R3.uP.value.set(P.x / M, W.height(P.x, P.y) + 1.3, P.y / M);
