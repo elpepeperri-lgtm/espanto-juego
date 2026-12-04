@@ -153,6 +153,16 @@ export const Icons = {
     c.save(); c.globalCompositeOperation = 'destination-out'; c.lineWidth = s * 0.1;
     c.beginPath(); c.moveTo(-s * 0.3, -s * 0.8); c.lineTo(-s * 0.3, s * 0.6); c.moveTo(s * 0.3, -s * 0.6); c.lineTo(s * 0.3, s * 0.8); c.stroke(); c.restore();
   },
+  goat(c, s) {
+    c.beginPath(); c.ellipse(-s * 0.05, s * 0.1, s * 0.55, s * 0.32, 0, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(s * 0.55, -s * 0.2, s * 0.22, s * 0.18, -0.4, 0, TAU); c.fill();
+    c.fillRect(-s * 0.45, s * 0.3, s * 0.1, s * 0.5); c.fillRect(-s * 0.15, s * 0.3, s * 0.1, s * 0.5); c.fillRect(s * 0.2, s * 0.3, s * 0.1, s * 0.5);
+    c.lineWidth = s * 0.1; c.beginPath(); c.moveTo(s * 0.5, -s * 0.35); c.quadraticCurveTo(s * 0.35, -s * 0.8, s * 0.1, -s * 0.7); c.stroke();
+  },
+  candle(c, s) {
+    c.fillRect(-s * 0.2, -s * 0.2, s * 0.4, s * 1.0);
+    c.beginPath(); c.moveTo(0, -s * 0.85); c.quadraticCurveTo(s * 0.22, -s * 0.45, 0, -s * 0.28); c.quadraticCurveTo(-s * 0.22, -s * 0.45, 0, -s * 0.85); c.fill();
+  },
   plus(c, s) { c.fillRect(-s * 0.18, -s * 0.7, s * 0.36, s * 1.4); c.fillRect(-s * 0.7, -s * 0.18, s * 1.4, s * 0.36); },
   eye(c, s) {
     c.beginPath(); c.moveTo(-s * 0.95, 0); c.quadraticCurveTo(0, -s * 0.85, s * 0.95, 0); c.quadraticCurveTo(0, s * 0.85, -s * 0.95, 0); c.fill();

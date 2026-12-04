@@ -77,6 +77,20 @@
   - **La mula:** en el establo del pueblo. Quedarse a su lado un segundo la monta; corre el doble. Si hay un mito cerca se asusta, te tumba y vuelve sola al establo. Atacar, bloquear o esquivar te bajan.
   - **Pistas sin texto:** cuando un poder de exploración sirve donde estás (río, losas, muro, barricada o barranco), el botón robado se ilumina con su ícono.
 - 2026-12-04 · El link principal (`/`) ahora abre el juego 3D. La versión 2D quedó en `clasico.html`.
+- 2026-12-04 · **Mejora de calidad:**
+  - **Cielo de verdad** (shader, sin texturas): degradado según la hora, sol con resplandor, nubes que se mueven (más con lluvia), estrellas que titilan y luna (más grande en luna llena). Los rayos aclaran el cielo.
+  - **Sombras del sol** de día; de noche, las del farol. De día el farol casi no alumbra.
+  - **El agua ahora se ve:** sus caras miraban hacia abajo. Tiene reflejos del cielo.
+  - **Suelo:** caminos de tierra que unen el pueblo con todo (también en el mapa), manchas de pasto y flores silvestres de tres colores.
+  - **Casas de pueblo:** pared blanca, zócalo y marcos de color, rejas en las ventanas, techo de teja y corredor con postes.
+  - Copas de los árboles con luz que las atraviesa, y viñeta de cine.
+  - **Rendimiento:** el pueblo se junta por material (254 → 154 llamadas de dibujo).
+  - **Misiones nuevas:**
+    - la cabrera perdió su cabra en el monte; la encuentras, te sigue y da vida;
+    - el cura pide 5 velas repartidas por la vereda; la iglesia se ilumina y el agua bendita hace que las ánimas reciban doble daño.
+  - **La cueva por dentro:** bóveda de roca con entrada, oscura, con cristales que brillan, estalagmitas, murciélagos (enemigo nuevo) y el farol de cristal (más luz y menos gasto).
+  - **Final:** todo el pueblo baila en la plaza alrededor del fogón, con voladores de colores en el cielo, la cámara girando y la interfaz oculta.
+  - Capturas 23–27.
 - 2026-12-04 · **.ipa para iPhone:** `.github/workflows/ipa.yml` arma la app en un Mac de GitHub, con Capacitor 6, horizontal, pantalla completa y vibración nativa. Comprueba que el juego va adentro y lo publica en Releases (`ipa-3`, 4 MB). Para instalarla, ver `INSTALAR-IPHONE.md`. Aún no se ha probado en un iPhone de verdad.
 
 ## Pendiente (en este orden)

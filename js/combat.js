@@ -95,6 +95,7 @@ export function hitEnemy(e, dmg, ang, kb, o = {}) {
   if (crit) dmg *= 1.7;
   else if (P.riposte > 0 && o.melee !== false) dmg *= 1.25;
   dmg *= sneakBonus(e);
+  if (e.ghost && G.holyWater) dmg *= 2; // agua bendita del cura
   e.hp -= dmg; e.hitFlash = 0.12;
   const heavy = o.heavy || crit;
   const mass = e.mass || 1;

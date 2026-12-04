@@ -37,6 +37,10 @@ export const SPOTS = {
   minero: { x: 340 * M, y: 62 * M },
   cementerio: { x: 200 * M, y: 250 * M },
   establo: { x: (P0.x - 12) * M, y: (P0.y + 12) * M },
+  cabrera: { x: (P0.x - 20) * M, y: (P0.y + 7) * M },
+  cura: { x: P0.x * M, y: (P0.y - 19.5) * M },
+  cabra: { x: 72 * M, y: 150 * M },
+  cueva: { x: 350 * M, y: 56 * M },
   puente: { x: BRIDGE.x * M, y: BRIDGE.y * M },
 };
 const CLIMB = 6.2, LEAP_MAX = 9.5;
@@ -52,6 +56,7 @@ export const Explore = {
     this.world = new Vereda(7);
     this.buildTrapiche();
     this.buildGates();
+    this.buildCave();
     this.makeItems();
     this.makeFootprints();
     this.toTitle();
@@ -79,6 +84,10 @@ export const Explore = {
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest2.x, y: SPOTS.chest2.y, n: 2 });
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest3.x, y: SPOTS.chest3.y, n: 3 });
     out.push({ id: out.length, type: 'chest', x: SPOTS.santuario.x, y: SPOTS.santuario.y, n: 4 });
+    out.push({ id: out.length, type: 'chest', x: SPOTS.cueva.x, y: SPOTS.cueva.y, n: 5 });
+    // velas para el cura: repartidas por la vereda
+    const snap = (xm, ym) => { for (let r = 0; r < 12; r++) for (let a = 0; a < 8; a++) { const x = (xm + Math.cos(a * 0.785) * r) * M, y = (ym + Math.sin(a * 0.785) * r) * M; if (walkFree(W, x, y)) return { x, y }; } return { x: xm * M, y: ym * M }; };
+    for (const [xm, ym] of [[75, 178], [90, 74], [215, 122], [283, 160], [205, 244]]) { const s = snap(xm, ym); out.push({ id: out.length, type: 'vela', x: s.x, y: s.y }); }
     this.items = out;
   },
   // huellas de una sola pata: del puente hasta la guarida (se ven con el farol)
@@ -115,6 +124,21 @@ export const Explore = {
     ];
     W.gates.push({ x: g1.x, y: g1.y, need: 'raices' });
     G.gates2 = this.gates2;
+  },
+  // la cueva: bóveda de piedra con entrada hacia el río
+  buildCave() {
+    const W = this.world, c = SPOTS.cueva, n = 22, gap = 2.6;
+    // adentro no crecen árboles
+    const inside = (o) => Math.hypot(o.x - c.x, o.y - c.y) < 10.5 * M;
+    W.objs = W.objs.filter((o) => !inside(o));
+    for (const [k, arr] of W.grid) W.grid.set(k, arr.filter((o) => !inside(o)));
+    W.trees = W.trees.filter((o) => !inside(o));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, da = Math.atan2(Math.sin(a - gap), Math.cos(a - gap));
+      if (Math.abs(da) < 0.32) continue;
+      W.add({ type: 'cuevaRoca', x: c.x + Math.cos(a) * 9 * M, y: c.y + Math.sin(a) * 9 * M, r: 1.4 * M });
+    }
+    G.caveGap = gap;
   },
   openGate(g, silent) {
     if (g.open) return;
@@ -207,6 +231,9 @@ export const Explore = {
     if (G.run.quest.trapiche) this.openDoor(true);
     for (const g of this.gates2) { if (G.run.quest[g.q]) this.openGate(g, true); }
     G.goldMachete = !!G.run.quest.chest3;
+    const qq = G.run.quest;
+    G.goat = { x: qq.cabra === 2 ? SPOTS.cabrera.x + 50 : qq.cabra === 1 ? P.x + 40 : SPOTS.cabra.x, y: qq.cabra === 2 ? SPOTS.cabrera.y + 20 : qq.cabra === 1 ? P.y + 40 : SPOTS.cabra.y, vx: 0, vy: 0, face: 0, r: 10, goat: true };
+    G.holyWater = !!qq.cura; G.crystalLantern = !!qq.chest5;
     G.mule = { x: SPOTS.establo.x, y: SPOTS.establo.y, face: 0, vx: 0, vy: 0, state: 'idle', r: 20 };
     if (G.run.quest.sombreron) P.armorMul = 0.85;
     if (G.run.quest.silbon) P.speedMul = 1.15;
@@ -225,6 +252,8 @@ export const Explore = {
     const q = G.run.quest;
     const mk = (o) => ({ npc: true, vx: 0, vy: 0, face: Math.PI / 2, r: 12, ...o });
     this.npcs = [
+      mk({ id: 'cabrera', female: true, look: 1, x: SPOTS.cabrera.x, y: SPOTS.cabrera.y, anim: q.cabra >= 2 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
+      mk({ id: 'cura', look: 0, x: SPOTS.cura.x, y: SPOTS.cura.y, anim: 'Idle_Loop', priest: true }),
       mk({ id: 'madre', female: true, look: 0, x: SPOTS.madre.x, y: SPOTS.madre.y, anim: q.kid >= 3 ? 'Idle_Talking_Loop' : 'Idle_Loop' }),
       mk({ id: 'tendero', look: 1, x: SPOTS.tendero.x, y: SPOTS.tendero.y, anim: 'Idle_Loop' }),
     ];
@@ -312,7 +341,7 @@ export const Explore = {
 
     // farol: gasta aceite (más con lluvia)
     if (P.lanternOn !== false && !P.lanternLost) {
-      P.oil = Math.max(0, P.oil - dt * (night ? 0.3 : 0.12) * (1 + W.rainAmt * 0.6) * (R.quest.minero ? 0.65 : 1));
+      P.oil = Math.max(0, P.oil - dt * (night ? 0.3 : 0.12) * (1 + W.rainAmt * 0.6) * (R.quest.minero ? 0.65 : 1) * (G.crystalLantern ? 0.8 : 1));
       if (P.oil <= 0) { P.lanternOn = false; Audio.play('lanternOff'); }
     }
     if (P.oil <= 0 && P.lanternOn) P.lanternOn = false;
@@ -342,6 +371,17 @@ export const Explore = {
     if (G.endT > 0) G.endT += dt;
     this.updateRest(P, dt, night);
     this.updateMule(P, dt);
+    this.updateQuests(P, dt);
+    // dentro de la cueva: oscuro y con murciélagos
+    G.inCave = Math.hypot(P.x - SPOTS.cueva.x, P.y - SPOTS.cueva.y) < 8.6 * M;
+    if (G.inCave && !G.boss) {
+      R.batT = (R.batT ?? 2) - dt;
+      if (R.batT <= 0 && G.enemies.filter((e) => !e.dead && e.kind === 'murcielago').length < 5) {
+        R.batT = rand(3, 6);
+        for (let i = 0; i < 2; i++) { const a = rand(0, 6.28); spawnEnemy('murcielago', SPOTS.cueva.x + Math.cos(a) * 5 * M, SPOTS.cueva.y + Math.sin(a) * 5 * M, this.lv(), { spawnT: 0.4 }); }
+        Audio.play('creak');
+      }
+    }
     this.updateHint(P);
     this.updateFord(P, dt);
     this.updateSmith(P, dt);
@@ -382,9 +422,11 @@ export const Explore = {
       if (it.type === 'oil') { P.oil = Math.min(100, P.oil + 35); Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'orange', 3); }
       else if (it.type === 'herb') { P.hp = Math.min(P.maxHp, P.hp + 25); Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'green', 3); }
       else if (it.type === 'coin') { R.score += 5; Audio.play('pickup'); FX.ring(P.x, P.y, 6, 30, 0.3, 'gold', 2); }
+      else if (it.type === 'vela') { R.quest.velas = (R.quest.velas || 0) + 1; Audio.play('pickup'); FX.ring(P.x, P.y, 6, 40, 0.4, 'gold', 3); this.write(); }
       else if (it.type === 'chest') {
         // secreto de la orilla alta: más vida y monedas
         if (it.n === 2) { R.quest.chest2 = 1; P.maxCharges += 1; R.score += 80; }
+        else if (it.n === 5) { R.quest.chest5 = 1; G.crystalLantern = true; R.score += 80; }
         else if (it.n === 4) { R.quest.chest4 = 1; P.maxSt += 30; P.stRegen += 10; P.st = P.maxSt; R.score += 100; }
         else if (it.n === 3) { R.quest.chest3 = 1; P.dmgMul += 0.3; R.score += 100; G.goldMachete = true; }
         else { R.quest.chest = 1; P.maxHp += 25; P.hp = P.maxHp; R.score += 60; }
@@ -546,7 +588,7 @@ export const Explore = {
     else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
     else if (B.kind === 'sombreron') { q.sombreron = 1; P.armorMul = 0.85; R.score += 80; }
     else if (B.kind === 'silbon') { q.silbon = 1; P.speedMul = 1.15; R.score += 80; }
-    this.makeNpcs();
+    if (B.kind !== 'elespanto') this.makeNpcs();
     R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
     if (!ab) { P.hp = P.maxHp; this.write(); }
     else {
@@ -804,6 +846,33 @@ export const Explore = {
     }
     G.hintAb = h;
   },
+  // misiones del pueblo: la cabra perdida y las velas del cura
+  updateQuests(P, dt) {
+    const R = G.run, q = R.quest, W = this.world;
+    const cab = this.npc('cabrera'), cura = this.npc('cura');
+    if (cab && cab.near && !q.cabraAsk) { q.cabraAsk = 1; Audio.play('ui'); }
+    const g = G.goat;
+    if (g && q.cabra === 1) {
+      // te sigue de cerca
+      const d = Math.hypot(P.x - g.x, P.y - g.y), a = Math.atan2(P.y - g.y, P.x - g.x), sp = d > 2.5 * M ? (d > 8 * M ? 230 : 150) : 0;
+      g.vx += (Math.cos(a) * sp - g.vx) * Math.min(1, dt * 6); g.vy += (Math.sin(a) * sp - g.vy) * Math.min(1, dt * 6);
+      const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt; if (W.walkable(nx, ny)) { g.x = nx; g.y = ny; }
+      if (sp) g.face = a;
+      if (d > 30 * M) { g.x = P.x + 30; g.y = P.y + 30; }
+      if (Math.random() < dt * 0.3) Audio.at('growl', g, { g: 0.1 });
+      if (cab && Math.hypot(g.x - cab.x, g.y - cab.y) < 5 * M) {
+        q.cabra = 2; g.vx = g.vy = 0; cab.anim = 'Idle_Talking_Loop';
+        R.score += 30; P.maxHp += 10; P.hp = P.maxHp;
+        Audio.play('victory'); FX.ring(cab.x, cab.y, 10, 110, 0.7, 'gold', 5); this.write();
+      }
+    } else if (g && !q.cabra && q.cabraAsk && Math.hypot(P.x - g.x, P.y - g.y) < 3 * M) { q.cabra = 1; Audio.play('select'); }
+    else if (g && q.cabra === 2) { g.vx = g.vy = 0; }
+    // el cura: 5 velas iluminan la iglesia y bendicen el agua (ánimas con doble daño)
+    if (cura && cura.near && (q.velas || 0) >= 5 && !q.cura) {
+      q.cura = 1; G.holyWater = true; R.score += 40;
+      Audio.play('steal'); Audio.play('victory'); FX.ring(cura.x, cura.y, 10, 130, 0.8, 'white', 6); FX.flash('255,240,200', 0.25); this.write();
+    }
+  },
   spawnBossAt(kind, x, y) {
     const R = G.run;
     const b = BOSSES[kind].create(x, y, this.lv());
@@ -818,6 +887,13 @@ export const Explore = {
     for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 0; }
     Audio.play('victory'); FX.flash('255,240,200', 0.9); FX.slow(0.15, 2);
     G.world.rainTarget = 0; G.world.fogTarget = 0.6;
+    // fiesta: todos a la plaza a bailar, y tú en el medio
+    this.makeNpcs();
+    const ring = this.npcs.filter((n) => !n.falsa);
+    ring.forEach((n, i) => { const a = (i / ring.length) * Math.PI * 2; n.x = SPOTS.fogon.x + Math.cos(a) * 5 * M; n.y = SPOTS.fogon.y + Math.sin(a) * 5 * M; n.anim = 'Dance_Loop'; n.face = a + Math.PI; });
+    const P = G.player; P.x = SPOTS.fogon.x; P.y = SPOTS.fogon.y + 2 * M; P.px = P.x; P.py = P.y; P.riding = false;
+    if (G.goat) { G.goat.x = SPOTS.fogon.x + 3 * M; G.goat.y = SPOTS.fogon.y - 3 * M; }
+    G.fade = 1.2;
   },
   removeFake() { const i = this.npcs.findIndex((n) => n.id === 'falsa'); if (i >= 0) { this.npcs.splice(i, 1); G.npcs = this.npcs; } },
   spawnTunda(x, y, early) {

@@ -16,6 +16,7 @@ export function initItems3d() {
     oil: [new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a10, emissiveIntensity: 1.2, roughness: 0.3 })],
     herb: [new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x5fd36a, emissive: 0x2a8a30, emissiveIntensity: 1.0, roughness: 0.6 })],
     coin: [new THREE.CylinderGeometry(0.13, 0.13, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08010, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 })],
+    vela: [new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xf4ecd8, emissive: 0xffb050, emissiveIntensity: 0.8 })],
     chest: [new THREE.BoxGeometry(0.9, 0.55, 0.6), new THREE.MeshStandardMaterial({ color: 0x6a4424, emissive: 0x403010, emissiveIntensity: 0.6, roughness: 0.7 })],
   };
   for (const k in defs) {
@@ -31,7 +32,7 @@ export function initItems3d() {
 }
 export function updateItems3d() {
   const R = G.run, W = G.world, t = G.realTime;
-  for (const k of ['oil', 'herb', 'coin', 'chest']) {
+  for (const k of ['oil', 'herb', 'coin', 'chest', 'vela']) {
     const { im, list } = meshes[k];
     list.forEach((it, i) => {
       const gone = R && R.picked.has(it.id);
@@ -138,11 +139,33 @@ export function updateProps3d() {
       m.compose(new THREE.Vector3(x / M, h - 0.05, y / M), q2, new THREE.Vector3(0.9, 0.5, 1.4)); mound.setMatrixAt(i, m);
     });
     vert.castShadow = hor.castShadow = true; R3.scene.add(vert, hor, mound);
-    // boca de la cueva
-    const cv = SPOTS.minero, arch = new THREE.Group();
-    for (let i = 0; i <= 8; i++) { const a = Math.PI * (i / 8), r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), stone); r.position.set(Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0); r.castShadow = true; arch.add(r); }
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(2.1, 16, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x020202 })); hole.position.z = -0.3; arch.add(hole);
-    arch.position.set(cv.x / M + 3, W.height(cv.x, cv.y), cv.y / M - 3); arch.rotation.y = -0.6; R3.scene.add(arch);
+    // la cueva: bóveda de roca con entrada, cristales que brillan y estalagmitas
+    const CV = SPOTS.cueva, ch = W.height(CV.x, CV.y), gap = G.caveGap ?? 2.6;
+    const rockT = new THREE.MeshStandardMaterial({ color: 0x3a3632, roughness: 0.95, side: THREE.DoubleSide, flatShading: true });
+    const domeG = new THREE.SphereGeometry(9.6, 22, 10, 0.36, Math.PI * 2 - 0.72, 0, Math.PI / 2);
+    const dp = domeG.attributes.position;
+    for (let i = 0; i < dp.count; i++) { const k = 1 + (Math.sin(i * 12.9898) * 43758.5453 % 1) * 0.12; dp.setXYZ(i, dp.getX(i) * k, dp.getY(i) * k, dp.getZ(i) * k); }
+    domeG.computeVertexNormals();
+    const dome = new THREE.Mesh(domeG, rockT); dome.scale.set(1, 0.58, 1);
+    dome.position.set(CV.x / M, ch - 0.3, CV.y / M);
+    dome.rotation.y = Math.atan2(Math.sin(gap), -Math.cos(gap)); dome.castShadow = true; dome.receiveShadow = true;
+    R3.scene.add(dome);
+    const ring = W.objs.filter((o) => o.type === 'cuevaRoca');
+    const boulders = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.5, 0), rockT, Math.max(1, ring.length));
+    ring.forEach((o, i) => { m.compose(new THREE.Vector3(o.x / M, W.height(o.x, o.y) + 0.5, o.y / M), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, 0)), new THREE.Vector3(1.1, 1.3, 1.1)); boulders.setMatrixAt(i, m); });
+    boulders.castShadow = true; R3.scene.add(boulders);
+    const cry = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.35, 0), new THREE.MeshStandardMaterial({ color: 0x80d8ff, emissive: 0x3080ff, emissiveIntensity: 1.6, roughness: 0.2 }), 16);
+    const stal = new THREE.InstancedMesh(new THREE.ConeGeometry(0.35, 1.6, 6), rockT, 14);
+    for (let i = 0; i < 16; i++) { const a = i * 2.39, r = 3 + (i % 5) * 1.1; m.compose(new THREE.Vector3(CV.x / M + Math.cos(a) * r, ch + 0.2, CV.y / M + Math.sin(a) * r), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3 * (i % 3), a, 0.2)), new THREE.Vector3(0.7, 1.4 + (i % 3) * 0.6, 0.7)); cry.setMatrixAt(i, m); }
+    for (let i = 0; i < 14; i++) { const a = i * 1.7 + 0.5, r = 2 + (i % 6) * 1.2; m.compose(new THREE.Vector3(CV.x / M + Math.cos(a) * r, ch + 0.7, CV.y / M + Math.sin(a) * r), new THREE.Quaternion(), new THREE.Vector3(1, 0.7 + (i % 4) * 0.35, 1)); stal.setMatrixAt(i, m); }
+    stal.castShadow = true; R3.scene.add(cry, stal);
+    for (const [col, k] of [[0x3a90ff, 0], [0xa060ff, 2.5]]) { const l = new THREE.PointLight(col, 8, 9, 1.6); l.position.set(CV.x / M + Math.cos(k) * 3.5, ch + 1.2, CV.y / M + Math.sin(k) * 3.5); R3.scene.add(l); }
+  }
+  // la iglesia se ilumina con las velas del cura
+  if (G.run && G.run.quest.cura && !props.church) {
+    const c = SPOTS.cura, l = new THREE.PointLight(0xffb060, 14, 12, 1.5); l.position.set(c.x / M, W.height(c.x, c.y) + 2, c.y / M - 0.5); R3.scene.add(l);
+    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffc070, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 }));
+    g.position.copy(l.position); g.scale.set(3, 3, 1); R3.scene.add(g); props.church = l;
   }
   for (const p of props.gates) { const t = p.g.open ? p.y0 - 3 : p.y0; p.grp.position.y += (t - p.grp.position.y) * 0.06; p.grp.visible = p.grp.position.y > p.y0 - 2.8; }
 }
@@ -214,6 +237,12 @@ export function drawExploreHUD(c) {
     if (n.id === 'herrero' && n.offer) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, n.offer.which === 'filo' ? 'machete' : 'heart', x - 5 * u, y, 6 * u, n.offer.which === 'filo' ? '#e8eef8' : '#ff6070'); ic(c, 'coin', x + 6 * u, y, 5 * u, R.score >= n.offer.cost ? '#ffd060' : 'rgba(255,208,96,0.35)'); });
     if (n.id === 'curandera' && n.offer) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, n.offer.which === 'reflejo' ? 'eye' : 'drop', x - 5 * u, y, 6 * u, n.offer.which === 'reflejo' ? '#8fe8ff' : '#70e080'); ic(c, 'coin', x + 6 * u, y, 5 * u, R.score >= n.offer.cost ? '#ffd060' : 'rgba(255,208,96,0.35)'); });
     if (n.id === 'falsa' && Math.hypot(n.x - P.x, n.y - P.y) < 20 * M) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'kid', x, y, 8 * u, '#ffe2a8'); });
+    if (n.id === 'cabrera') bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, (q.cabra || 0) >= 2 ? 'heart' : 'goat', x, y, 7 * u, (q.cabra || 0) >= 2 ? '#ff6070' : '#f0e8d8'); });
+    if (n.id === 'cura') bubble(c, p.x, p.y - 10 * u, u, (x, y) => {
+      if (q.cura) { ic(c, 'heart', x, y, 7 * u, '#ff6070'); return; }
+      ic(c, 'candle', x, y - 2 * u, 6 * u, '#ffe2a8');
+      for (let k = 0; k < 5; k++) { c.fillStyle = k < (q.velas || 0) ? '#ffd27a' : 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(x + (k - 2) * 5 * u, y + 9 * u, 1.6 * u, 0, Math.PI * 2); c.fill(); }
+    });
     if (n.id === 'tendero') bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'drop', x - 5 * u, y, 6 * u, '#ffa848'); ic(c, 'coin', x + 6 * u, y, 5 * u, '#ffd060'); });
   }
   // enojo de la Madremonte: hoja que se pone roja
@@ -299,10 +328,14 @@ export function drawMap(c) {
   if (!q.chest && seen(SPOTS.chest.x, SPOTS.chest.y)) { [x, y] = at(SPOTS.chest.x, SPOTS.chest.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   if (!q.chest3 && seen(SPOTS.chest3.x, SPOTS.chest3.y)) { [x, y] = at(SPOTS.chest3.x, SPOTS.chest3.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   if (!q.chest2 && seen(SPOTS.chest2.x, SPOTS.chest2.y)) { [x, y] = at(SPOTS.chest2.x, SPOTS.chest2.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
+  if (seen(SPOTS.cueva.x, SPOTS.cueva.y)) { [x, y] = at(SPOTS.cueva.x, SPOTS.cueva.y); ic(c, q.chest5 ? 'eye' : 'star', x, y, 6 * u, q.chest5 ? 'rgba(140,200,255,0.6)' : '#9fd8ff'); }
   if (!q.chest4 && seen(SPOTS.santuario.x, SPOTS.santuario.y)) { [x, y] = at(SPOTS.santuario.x, SPOTS.santuario.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   if (!q.madre && seen(SPOTS.madre.x, SPOTS.madre.y)) { [x, y] = at(SPOTS.madre.x, SPOTS.madre.y); ic(c, 'roots', x, y, 7 * u, '#7aff5a'); }
   if (!q.caiman && seen(SPOTS.caiman.x, SPOTS.caiman.y)) { [x, y] = at(SPOTS.caiman.x, SPOTS.caiman.y); ic(c, 'jaw', x, y, 7 * u, '#d0e060'); }
   if (seen(SPOTS.cementerio.x, SPOTS.cementerio.y)) { [x, y] = at(SPOTS.cementerio.x, SPOTS.cementerio.y); ic(c, 'skull', x, y, 7 * u, q.final ? 'rgba(255,255,255,0.4)' : '#c080ff'); }
+  // la cabra (cuando la cabrera ya te la pidió) y velas vistas
+  if (q.cabraAsk && (q.cabra || 0) < 2 && G.goat) { [x, y] = at(G.goat.x, G.goat.y); ic(c, 'goat', x, y, 6 * u, '#f0e8d8'); }
+  for (const it of Explore.items) if (it.type === 'vela' && !R.picked.has(it.id) && seen(it.x, it.y)) { [x, y] = at(it.x, it.y); ic(c, 'candle', x, y, 5 * u, '#ffd27a'); }
   // recodo del Mohán
   if (!q.mohan && seen(SPOTS.mohan.x, SPOTS.mohan.y)) { [x, y] = at(SPOTS.mohan.x, SPOTS.mohan.y); ic(c, 'wave', x, y, 7 * u, '#7fc8ff'); }
   // tú (flecha hacia donde mira la cámara)
@@ -321,8 +354,9 @@ export function drawEnding(c) {
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(10,6,20,${0.6 * a})`); g.addColorStop(1, `rgba(60,30,10,${0.4 * a})`); c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.globalAlpha = a;
   // sol que sale
-  const sy = H * 0.62 - Math.min(1, t / 6) * H * 0.22;
-  c.fillStyle = '#ffd27a'; c.beginPath(); c.arc(W / 2, sy, 40 * u, 0, Math.PI * 2); c.fill();
+  const sy = H * 0.3 - Math.min(1, t / 6) * H * 0.18, sx = W * 0.78;
+  const sg = c.createRadialGradient(sx, sy, 0, sx, sy, 70 * u); sg.addColorStop(0, 'rgba(255,230,160,0.95)'); sg.addColorStop(0.35, 'rgba(255,200,110,0.5)'); sg.addColorStop(1, 'rgba(255,180,90,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, 70 * u, 0, Math.PI * 2); c.fill();
   // los seis vencidos en fila, cada uno con su ícono
   const icons = ['leap', 'wave', 'twins', 'roots', 'jaw', 'skull'];
   icons.forEach((n, i) => {
@@ -333,7 +367,7 @@ export function drawEnding(c) {
     ic(c, n, x, y, 9 * u, '#ffe2a8');
   });
   c.globalAlpha = a * Math.max(0, Math.min(1, (t - 6) / 1));
-  ic(c, 'trophy', W / 2, H * 0.3, 18 * u, '#ffd76a');
-  ic(c, 'home', W / 2 - 60 * u, H * 0.3, 10 * u, '#ffe2a8'); ic(c, 'heart', W / 2 + 60 * u, H * 0.3, 10 * u, '#ff7080');
+  ic(c, 'trophy', W / 2, H * 0.16, 16 * u, '#ffd76a');
+  ic(c, 'home', W / 2 - 52 * u, H * 0.16, 9 * u, '#ffe2a8'); ic(c, 'heart', W / 2 + 52 * u, H * 0.16, 9 * u, '#ff7080');
   c.globalAlpha = 1;
 }

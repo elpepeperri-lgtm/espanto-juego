@@ -337,11 +337,12 @@ export class Campesino extends Char {
     // farol: se apaga sin aceite o de día (tirado sigue prendido salvo si cayó al agua)
     const on = TL ? !TL.out : p.lanternOn !== false;
     // de día el farol casi no se nota
-    const target = on ? 45 * p.lanternFlick * (G.daylight ? 0.12 : 1) : 0;
+    const target = on ? 45 * p.lanternFlick * (G.daylight && !G.inCave ? 0.12 : 1) * (G.crystalLantern ? 1.35 : 1) : 0;
+    this.light.distance = G.crystalLantern ? 24 : 16;
     this.light.intensity += (target - this.light.intensity) * Math.min(1, dt * 10 + 0.05);
-    this.light.castShadow = on && !G.daylight && (R3.quality ?? 1) > 0;
+    this.light.castShadow = on && (!G.daylight || G.inCave) && (R3.quality ?? 1) > 0;
     this.lantern.userData.glass.emissiveIntensity = on ? 2.2 : 0.05;
-    this.lantern.userData.halo.visible = on && !G.daylight;
+    this.lantern.userData.halo.visible = on && (!G.daylight || G.inCave);
   }
   dispose() { super.dispose(); R3.scene.remove(this.lantern); }
 }
@@ -399,9 +400,9 @@ const VILLAGER_PALS = [
 ];
 export class Villager extends Char {
   constructor(e) {
-    const female = e.female, pal = VILLAGER_PALS[(e.look || 0) % 2 + (female ? 2 : 0)];
+    const female = e.female, pal = e.priest ? { mode: 1, shirt: 0x121212, pants: 0x121212, shoes: 0x0a0a0a, sleeve: 0.62, tint: 0xb08060 } : VILLAGER_PALS[(e.look || 0) % 2 + (female ? 2 : 0)];
     super(female ? 'mujer' : 'hombre', pal, female ? ['pelo_largo'] : ['cejas'], e.kid ? 0.62 : 1);
-    if (!female && !e.kid) { const head = bonePosM(this.B, 'Head'); const h = sombrero('aguadeño'); attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
+    if (!female && !e.kid && !e.priest) { const head = bonePosM(this.B, 'Head'); const h = sombrero('aguadeño'); attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.06, head.z], [-0.05, 0, 0]); this.extras.push(h.material); }
     this.eyesOn = false;
   }
   sync(e, dt) {
@@ -680,4 +681,18 @@ export class Mula extends Perro {
     this.root.scale.setScalar(1.9);
     this.root.visible = true;
   }
+}
+
+// ---------- la cabra perdida ----------
+export class Cabra extends Perro {
+  constructor() {
+    super();
+    const fur = new THREE.MeshStandardMaterial({ color: 0xe8e2d4, roughness: 0.95 }), horn = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.6 });
+    this.root.traverse((o) => { if (o.isMesh) o.material = fur; });
+    this.mat = fur;
+    for (const g of this.eyes) g.visible = false;
+    for (const z of [0.05, -0.05]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.2, 5), horn); h.position.set(-0.05, 0.16, z); h.rotation.z = 0.7; this.head.add(h); }
+    const beard = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 4), fur); beard.position.set(0.15, -0.1, 0); beard.rotation.z = Math.PI; this.head.add(beard);
+  }
+  sync(e, dt) { super.sync(e, dt); this.root.scale.setScalar(0.85); this.root.visible = true; }
 }

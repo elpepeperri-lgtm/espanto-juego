@@ -114,3 +114,28 @@ export class Flame3D {
   }
   dispose() { R3.scene.remove(this.root); }
 }
+
+// murciélago: cuerpo negro con alas que aletean y ojitos rojos
+export class Bat {
+  constructor() {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0c0a0c, roughness: 0.9, side: THREE.DoubleSide });
+    this.mat = mat; this.root = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat); body.scale.set(1, 0.9, 1.4); this.root.add(body);
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.06, 0.42, 0.02, -0.02, 0.32, -0.02, 0.12, 0, 0, 0.08], 3)); wg.setIndex([0, 1, 2, 0, 2, 3]); wg.computeVertexNormals();
+    this.wl = new THREE.Mesh(wg, mat); this.wr = new THREE.Mesh(wg, mat); this.wr.scale.x = -1;
+    this.root.add(this.wl, this.wr);
+    for (const x of [0.03, -0.03]) { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT(), color: 0xff2020, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); e.scale.set(0.06, 0.06, 1); e.position.set(x, 0.03, 0.12); this.root.add(e); }
+    R3.scene.add(this.root); this.t = Math.random() * 6;
+  }
+  sync(e, dt) {
+    this.t += dt * 22;
+    const gh = R3.world && R3.world.height ? R3.world.height(e.x, e.y) : 0;
+    this.root.position.set(e.x * S, gh + 1.6 + Math.sin(this.t * 0.15) * 0.25, e.y * S);
+    this.root.rotation.y = Math.PI / 2 - e.face;
+    const f = Math.sin(this.t) * 0.9; this.wl.rotation.z = f; this.wr.rotation.z = -f;
+    this.mat.emissive.setHex(e.hitFlash > 0 ? 0x666666 : 0);
+    this.root.visible = !e.dead || e.deathT < 0.3;
+    this.root.scale.setScalar(1.6);
+  }
+  dispose() { R3.scene.remove(this.root); }
+}

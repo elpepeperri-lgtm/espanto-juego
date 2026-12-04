@@ -85,6 +85,8 @@ export function updateCamera3p(dt) {
   // al empezar, la cámara arranca detrás del campesino
   if (G.state === 'play' && CAM.lastState === 'title') { CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.36; }
   CAM.lastState = G.state;
+  // final: la cámara gira alrededor de la fiesta
+  if (G.endT > 0.8 && G.endT < 15) { CAM.tyaw += dt * 0.22; CAM.tpitch = 0.28; CAM.idle = 0; }
   if (G.state === 'title') {
     CAM.tyaw += dt * 0.12; CAM.tpitch = 0.3;
   } else if (CAM.lock) {
@@ -116,7 +118,8 @@ export function updateCamera3p(dt) {
   const sh = 0.6 + CAM.lockT * 0.15;
   const ax = CAM.pv.x + cy * sh, ay = CAM.pv.y, az = CAM.pv.z - sy * sh;
   const zoom = R3.camZoom || 1;
-  const want = CAM.dist * zoom * (1 + CAM.lockT * 0.15) * (1 + Math.max(0, CAM.pitch - 0.6) * 0.5);
+  let want = CAM.dist * zoom * (1 + CAM.lockT * 0.15) * (1 + Math.max(0, CAM.pitch - 0.6) * 0.5);
+  if (G.inCave) want = Math.min(want, 3.4);
   let bx = ax + sy * cp * want, by = ay + sp * want, bz = az + cy * cp * want;
   // dos rayos: desde el hombro y desde la cabeza (que nada quede entre la cámara y el cuerpo)
   const t = Math.min(hitDist(ax, ay, az, bx, by, bz), hitDist(CAM.pv.x, ay, CAM.pv.z, bx - cy * sh, by, bz + sy * sh));
@@ -125,6 +128,8 @@ export function updateCamera3p(dt) {
   bx = ax + sy * cp * CAM.cur; by = ay + sp * CAM.cur; bz = az + cy * cp * CAM.cur;
   // muy pegada (árboles o rocas detrás): sube para mirar por encima del hombro
   by += Math.max(0, 1.7 - CAM.cur) * 0.9;
+  // en la cueva no se sale por el techo
+  if (G.inCave) by = Math.min(by, gh(bx / S, bz / S) + 3.6);
   // nunca debajo del suelo
   const fl = gh(bx / S, bz / S) + 0.35;
   if (by < fl) by = fl;

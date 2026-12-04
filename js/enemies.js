@@ -280,6 +280,25 @@ KINDS.fatuo = {
   },
 };
 
+// ================= MURCIÉLAGO (cueva) =================
+const MORDISCO = {
+  color: 'white', wind: 0.38, act: 0.2, rec: 0.4, dmg: 6, kb: 90, track: 9,
+  shape: { type: 'line', len: 90, w: 18 },
+  act_(e, a) { e.vx = Math.cos(a.ang) * 380; e.vy = Math.sin(a.ang) * 380; Audio.at('dodge', e); },
+  hits: (e, a, P) => Math.hypot(P.x - e.x, P.y - e.y) < e.r + P.r + 4,
+};
+KINDS.murcielago = {
+  r: 8, hp: 12, speed: 170, fly: true, mass: 0.4, score: 40, cd: [0.7, 1.4], actFriction: 2.5, parryStun: 1.2,
+  init(e) { e.wob = Math.random() * 6; },
+  ai(e, dt) {
+    e.wob += dt * 6;
+    const d = steer(e, dt, e.cd > 0.3 ? 70 + Math.sin(e.wob) * 30 : 30, e.speed, 1.1);
+    if (e.cd <= 0 && d < 110) beginAttack(e, MORDISCO);
+  },
+  draw() {},
+  drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'red', 2, 0.6, 1.2, a); },
+};
+
 // ================= LA CANDILEJA (mito secreto) =================
 const EMBESTIDA_FUEGO = {
   color: 'white', wind: 0.75, act: 0.5, rec: 0.95, dmg: 16, kb: 300, track: 4,

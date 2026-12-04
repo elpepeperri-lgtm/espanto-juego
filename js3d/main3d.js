@@ -13,14 +13,14 @@ import { CAM, updateCamera3p, toggleLock, toScreen, saveCamCfg } from './camera3
 import { Icons } from '../js/icons.js';
 import { toggleLantern, dark } from '../js/stealth.js';
 import { initRadar, drawRadar } from './radar3d.js';
-import { Sparks, addBranch3d, updateBranches, Flame3D } from './fx3d.js';
+import { Sparks, addBranch3d, updateBranches, Flame3D, Bat } from './fx3d.js';
 import { finishable } from '../js/envweapons.js';
 import { initStorm, updateStorm, strike } from './storm3d.js';
 import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula } from './chars3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula, Cabra } from './chars3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
@@ -77,6 +77,8 @@ function charFor(e) {
   else if (e.kind === 'sombreron') c = new Sombreron();
   else if (e.kind === 'silbon') c = new Silbon();
   else if (e === G.mule) c = new Mula();
+  else if (e.goat) c = new Cabra();
+  else if (e.kind === 'murcielago') c = new Bat();
   else if (e.kind === 'caiman') c = new Caiman();
   else if (e.kind === 'elespanto') { c = new Espanto(); c.root.scale.setScalar(1.75); }
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
@@ -94,6 +96,7 @@ function syncChars(dt) {
   for (const e of G.enemies) alive.add(e);
   if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
   if (VEREDA && G.mule && G.state !== 'title') alive.add(G.mule);
+  if (VEREDA && G.goat && G.state !== 'title') alive.add(G.goat);
   for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
   for (const e of alive) charFor(e).sync(e, dt);
 }
@@ -144,6 +147,7 @@ function frame(now) {
 }
 
 let lastP = null, houseLit = false, vig = null;
+const CAVE_FOG = new (R3.hemi.color.constructor)(0x05060a);
 function makeVignette(w, h) {
   const c = document.createElement('canvas'); c.width = Math.max(2, w >> 1); c.height = Math.max(2, h >> 1);
   const x = c.getContext('2d'), g = x.createRadialGradient(c.width / 2, c.height / 2, Math.min(c.width, c.height) * 0.35, c.width / 2, c.height / 2, Math.hypot(c.width, c.height) * 0.6);
@@ -162,6 +166,9 @@ function render(simDt, rdt) {
   R3.darkK = (R3.darkK || 0) + ((dk ? 1 : 0) - (R3.darkK || 0)) * Math.min(1, rdt * 4);
   R3.hemi.intensity *= 1 - R3.darkK * 0.72;
   R3.moon.intensity *= 1 - R3.darkK * 0.6;
+  // dentro de la cueva casi no entra luz de afuera
+  R3.caveK = (R3.caveK || 0) + ((G.inCave ? 1 : 0) - (R3.caveK || 0)) * Math.min(1, rdt * 3);
+  if (R3.caveK > 0.01) { R3.hemi.intensity *= 1 - R3.caveK * 0.82; R3.moon.intensity *= 1 - R3.caveK * 0.92; R3.scene.fog.color.lerp(CAVE_FOG, R3.caveK * 0.8); }
   updateStorm(rdt);
   syncChars(simDt);
   overlay.update();
@@ -169,6 +176,13 @@ function render(simDt, rdt) {
   Sparks.update(rdt * (G.timeScale || 1));
   updateFire3d(simDt);
   updateBranches(simDt);
+  // voladores del final: estallidos de colores sobre la plaza
+  if (VEREDA && G.endT > 1 && G.endT < 16 && Math.random() < rdt * 2.2) {
+    const P = G.player, cols = ['gold', 'red', 'cyan', 'purple', 'white', 'orange'];
+    const x = P.x + (Math.random() - 0.5) * 30 * 40, y = P.y + (Math.random() - 0.5) * 30 * 40, h = (R3.world && R3.world.height ? R3.world.height(P.x, P.y) : 0) + 16 + Math.random() * 10;
+    Sparks.burst(x, y, h, 70, { col: cols[(Math.random() * cols.length) | 0], speed: 8, up: 0, grav: 3, life: 1.8, len: 0.06 });
+    Audio.play('boom', { delay: 0.3 }); Audio.play('crackle', { delay: 0.5 });
+  }
   R3.renderer.render(R3.scene, R3.camera);
   // HUD 2D
   hx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
@@ -185,8 +199,9 @@ function render(simDt, rdt) {
     const k = clamp((3 - G.run.timer) / 0.5, 0, 1) * clamp(G.run.timer / 0.4, 0, 1);
     hx.fillStyle = '#000'; hx.fillRect(0, 0, G.W, G.H * 0.12 * k); hx.fillRect(0, G.H - G.H * 0.12 * k, G.W, G.H * 0.12 * k);
   }
-  if (G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
-  if (R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
+  const cine = VEREDA && G.endT > 0 && G.endT < 14;
+  if (!cine && G.run && (G.state === 'play' || G.state === 'pause' || G.state === 'upgrade') && G.run.phase !== 'bossIntro') drawHUD(hx);
+  if (!cine && R3.thirdPerson && G.run && G.state === 'play' && G.run.phase !== 'bossIntro') { drawRadar(hx, rdt); drawCamHUD(hx); if (VEREDA) drawExploreHUD(hx); }
   if (G.state === 'map' && G.run) drawMap(hx);
   if (VEREDA && G.run && G.state === 'play') drawEnding(hx);
   drawScreens(hx);

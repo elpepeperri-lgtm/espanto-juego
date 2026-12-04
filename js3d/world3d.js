@@ -523,7 +523,7 @@ export function updateWorld3d(dt) {
   for (const { f, sp } of env.fog) { sp.position.set(f.x / M, W.height(f.x, f.y) + 0.8 + (f.a - 0.5), f.y / M); sp.material.opacity = Math.min(0.3, 0.07 * f.a * W.fogDen * (0.5 + night * 0.5)); }
   const sh = env.rain.material.userData.sh;
   if (sh) { sh.uniforms.uT.value = env.t; sh.uniforms.uC.value.set(G.cam.x / M, W.height(G.cam.x, G.cam.y), G.cam.y / M); }
-  env.rain.visible = W.rainAmt > 0.05; env.rain.material.opacity = Math.min(0.26, 0.06 + W.rainAmt * 0.12);
+  env.rain.visible = W.rainAmt > 0.05 && !G.inCave; env.rain.material.opacity = Math.min(0.26, 0.06 + W.rainAmt * 0.12);
   mats.canopy.emissiveIntensity = dayK ? 1 : 0.06;
   const ek = G.isNight ? 'night' : c > 0.52 || c < 0.04 ? 'dusk' : 'day';
   if (env.envKey !== ek) { env.envKey = ek; const tex = skyEnv(ek); for (const m of env.water) { m.envMap = tex; m.envMapIntensity = ek === 'night' ? 0.6 : 1.1; m.needsUpdate = true; } }
