@@ -71,10 +71,23 @@ function titleEyes(dt) {
 const GameX = VEREDA ? Explore : Game;
 G.Game = GameX;
 let dprCap = Math.min(window.devicePixelRatio || 1, 2);
+// calidad automática por niveles: primero sombras y resolución, después oclusión y detalle; nunca los personajes
+function applyQ(L) {
+  if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
+  else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
+  else if (L === 3) R3.renderer.shadowMap.enabled = false;               // sin sombras
+  else if (L === 4 && dprCap > 1.25) { dprCap = 1.25; resize(); }
+  else if (L === 5) Post.aoOn = false;                                   // sin oclusión
+  else if (L === 6) R3.quality = 0;                                      // menos pasto y sotobosque en lo que se construya
+  else if (L === 7 && dprCap > 1) { dprCap = 1; resize(); }
+  else if (L === 8) Post.on = false;
+}
 
 initRenderer(glc);
 Post.init(R3.renderer);
 if (params.has('nopost')) Post.on = false;
+// el teléfono recuerda el nivel de calidad que le funcionó (arranca un nivel más arriba para volver a probar)
+try { const q0 = params.has('god') ? 0 : Math.min(8, (+localStorage.getItem('esp_q') || 0) - 1); if (q0 > 0 && !params.has('q')) setTimeout(() => { for (let l = 1; l <= q0; l++) applyQ(l); G.qLevel = q0; }, 0); } catch (e) { /* */ }
 // cámara libre en tercera persona (?top = vista vieja desde arriba)
 R3.thirdPerson = !params.has('top');
 if (R3.thirdPerson) G.camCfg = { get sens() { return CAM.sens; }, cycle() { CAM.sens = CAM.sens % 5 + 1; saveCamCfg(); } };
@@ -147,7 +160,7 @@ function syncChars(dt) {
 }
 
 let overlay, flashes;
-let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, slow = 0, playT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let rdt = (now - last) / 1000; last = now;
@@ -155,23 +168,13 @@ function frame(now) {
   const dt = Math.min(rdt, 1 / 30);
   G.realTime += rdt;
   fpsAcc += rdt; fpsN++;
+  playT = G.state === 'play' ? playT + rdt : 0;   // los primeros segundos (cargando y compilando) no cuentan
   if (fpsAcc > 0.5) {
     G.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-    if (G.fps < 52 && G.state === 'play' && !G.fixedQ) {
-      if (++slow >= 4) {
+    if (G.fps < 52 && G.state === 'play' && !G.fixedQ && playT > 5) {
+      if (++slow >= 2) {
         slow = 0;
-        // calidad automática por niveles: primero sombras y resolución, después oclusión y detalle; nunca los personajes
-        G.qLevel = (G.qLevel || 0) + 1;
-        const L = G.qLevel;
-        if (L === 1) R3.lanternShadow = false;                                  // sombra del farol (6 pasadas)
-        else if (L === 2 && dprCap > 1.5) { dprCap = 1.5; resize(); }
-        else if (L === 3) R3.renderer.shadowMap.enabled = false;               // sin sombras
-        else if (L === 4 && dprCap > 1.25) { dprCap = 1.25; resize(); }
-        else if (L === 5) Post.aoOn = false;                                   // sin oclusión
-        else if (L === 6) R3.quality = 0;                                      // menos pasto y sotobosque en lo que se construya
-        else if (L === 7 && dprCap > 1) { dprCap = 1; resize(); }
-        else if (L === 8) Post.on = false;
-        else if (L > 8) G.qLevel = 8;
+        if ((G.qLevel || 0) < 8) { G.qLevel = (G.qLevel || 0) + 1; applyQ(G.qLevel); try { localStorage.setItem('esp_q', String(G.qLevel)); } catch (e) { /* */ } }
       }
     } else slow = 0;
   }
@@ -193,7 +196,11 @@ function frame(now) {
   if (G.state === 'play') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     if (G.hitstop > 0) { G.hitstop -= rdt; FX.update(dt * 0.25); }
-    else { simDt = dt * G.timeScale; G.time += simDt; if (G.god && G.player) G.player.hp = G.player.maxHp; GameX.update(simDt); Fire.update(simDt); }
+    else {
+      // con menos de 30 cuadros por segundo se simula en pasos de 1/30 (hasta 3) para que el juego no vaya en cámara lenta
+      const tot = Math.min(rdt, 0.1), n = Math.max(1, Math.ceil(tot / (1 / 30 + 1e-4))), st = tot / n;
+      for (let k = 0; k < n && G.state === 'play'; k++) { const sd = st * G.timeScale; simDt += sd; G.time += sd; if (G.god && G.player) G.player.hp = G.player.maxHp; GameX.update(sd); Fire.update(sd); }
+    }
   } else if (G.state === 'title' || G.state === 'dead') {
     if (G.slowT > 0) { G.slowT -= rdt; if (G.slowT <= 0) G.timeScale = 1; }
     simDt = dt * G.timeScale; G.time += simDt; GameX.update(simDt);

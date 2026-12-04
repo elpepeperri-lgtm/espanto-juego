@@ -891,7 +891,7 @@ function buildFog3d() {
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 7), new THREE.MeshBasicMaterial({ color: 0xffb040 })); flame.position.y = 0.38; f.add(flame);
     return { p, f, glow, flame };
   });
-  const light = new THREE.PointLight(0xff9040, 0, 9, 1.6); g.add(light);
+  const light = null;
   const guia = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffe08a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b0, fog: false }));
   g.add(guia); g.add(core);
@@ -912,10 +912,7 @@ export function updateFog3d() {
     it.flame.scale.set(1, fl * 1.1, 1); it.glow.material.opacity = 0.75 * fl;
     const d = Math.hypot(P.x - it.p.x, P.y - it.p.y); if (d < bd) { bd = d; best = it; }
   }
-  // una sola luz de verdad, en la fogata prendida más cercana
-  const L = fog3d.light, tgt = best ? (G.daylight ? 1.5 : 6) * (0.85 + 0.15 * Math.sin(t * 13)) : 0;
-  if (best) L.position.set(best.p.x / M, G.world.height(best.p.x, best.p.y) + 0.8, best.p.y / M);
-  L.intensity += (tgt - L.intensity) * 0.1; L.visible = L.intensity > 0.05;
+  // sin luz real (cada luz cuesta en todo lo que se dibuja y obliga a recompilar al prenderse): basta el brillo
   // la lucecita que guía (dorada; si es un fuego fatuo, un poco verdosa)
   const Gd = G.guia, on = !!Gd;
   fog3d.guia.visible = fog3d.core.visible = on;
