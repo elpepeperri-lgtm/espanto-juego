@@ -9,6 +9,8 @@ import { CAM, toScreen } from './camera3d.js';
 import { glowTexture } from './tex.js';
 import { Hen } from './animals3d.js';
 import { CUENTO_POS, Cuento } from '../js/cuento.js';
+import { TEJO } from '../js/tejo.js';
+import { Sparks } from './fx3d.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -630,4 +632,99 @@ export function updateCuento3d() {
   // se redibuja seguido solo durante el cuento; si no, de vez en cuando (la candela titila)
   const P = G.player, near = P && Math.hypot(P.x - CUENTO_POS.screen.x, P.y - CUENTO_POS.screen.y) < 30 * M;
   if (G.cuento || (near && (cuento3d.n++ % 6 === 0))) { Cuento.draw(cuento3d.x, 512, 358, G.cuento); cuento3d.tex.needsUpdate = true; }
+}
+
+// ---------- cancha de tejo: caja de barro inclinada con bocín de hierro y mechas de papel ----------
+let tejo3d = null;
+const surf = (lat, lon, out) => { const B = TEJO.B, h = G.world.height(B.x, B.y); return out.set(B.x / M + lon * Math.cos(TEJO.tilt), h + 0.42 + lon * Math.sin(TEJO.tilt), B.y / M + lat); };
+function buildTejo3d() {
+  const W = G.world, B = TEJO.B, O = TEJO.O, h = W.height(B.x, B.y), g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.9 }), clayM = new THREE.MeshStandardMaterial({ color: 0x7a5a3e, roughness: 1 });
+  const box = new THREE.Group(); box.position.set(B.x / M, h + 0.42, B.y / M); box.rotation.z = TEJO.tilt; g.add(box);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), clayM); bed.position.y = -0.04; bed.receiveShadow = true; box.add(bed);
+  for (const [w, d, x, z] of [[1.42, 0.08, 0, 0.69], [1.42, 0.08, 0, -0.69], [0.08, 1.3, 0.69, 0], [0.08, 1.3, -0.69, 0]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), wood); p.position.set(x, 0.0, z); p.castShadow = true; box.add(p); }
+  // patas de atrás (la caja queda inclinada hacia el que lanza)
+  for (const z of [-0.6, 0.6]) { const lg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), wood); lg.position.set(B.x / M + 0.42, h + 0.42, B.y / M + z); g.add(lg); }
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 1.5), wood); back.position.set(B.x / M + 0.72, h + 0.8, B.y / M); back.castShadow = true; g.add(back);
+  // bocín (aro de hierro) en el centro
+  const v = new THREE.Vector3(), bocin = new THREE.Mesh(new THREE.TorusGeometry(TEJO.bocin, 0.014, 6, 20), new THREE.MeshStandardMaterial({ color: 0x2a2826, metalness: 0.8, roughness: 0.4 }));
+  surf(0, 0, v); bocin.position.copy(v).y += 0.01; bocin.lookAt(v.x - Math.sin(TEJO.tilt), v.y + Math.cos(TEJO.tilt), v.z); g.add(bocin);
+  // mechas: triángulos de papel blanco con pólvora
+  const paper = new THREE.MeshStandardMaterial({ color: 0xf2eee4, roughness: 0.9 });
+  const mechas = TEJO.mechas.map(([mx, my]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.035, 3), paper); surf(mx, my, v); m.position.copy(v).y += 0.02; m.rotation.z = TEJO.tilt; m.castShadow = true; g.add(m); return m; });
+  // raya de lanzar y estaca con un tejo clavado (para saber que ahí se juega)
+  const ho = W.height(O.x, O.y);
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 1.2), new THREE.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 1 })); line.position.set(O.x / M + 0.35, ho + 0.01, O.y / M); g.add(line);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.3, 6), wood); post.position.set(O.x / M + 0.2, ho + 0.65, O.y / M - 1.0); post.castShadow = true; g.add(post);
+  const sign = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 14), new THREE.MeshStandardMaterial({ color: 0x3a3836, metalness: 0.7, roughness: 0.4 })); sign.rotation.x = Math.PI / 2; sign.position.set(O.x / M + 0.2, ho + 1.15, O.y / M - 0.94); g.add(sign);
+  const tri = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.02, 3), new THREE.MeshStandardMaterial({ color: 0xc83a2a, roughness: 0.8 })); tri.rotation.x = Math.PI / 2; tri.position.set(O.x / M + 0.2, ho + 0.92, O.y / M - 0.94); g.add(tri);
+  // el tejo que vuela
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 0.028, 14), new THREE.MeshStandardMaterial({ color: 0x4a4744, metalness: 0.75, roughness: 0.35 })); disc.castShadow = true; disc.visible = false; g.add(disc);
+  const flash = new THREE.PointLight(0xffb060, 0, 7, 1.6); g.add(flash);
+  R3.scene.add(g);
+  tejo3d = { g, mechas, disc, flash, v: new THREE.Vector3(), v2: new THREE.Vector3() };
+}
+export function updateTejo3d(dt) {
+  if (!G.world || !G.run || !G.world.height) return;
+  if (!tejo3d) buildTejo3d();
+  const T = G.tejo, Q = tejo3d;
+  Q.mechas.forEach((m, i) => { m.visible = !T || T.mechas[i]; });
+  Q.flash.intensity = Math.max(0, Q.flash.intensity - dt * 40);
+  if (!T || !T.disc) { Q.disc.visible = false; return; }
+  const D = T.disc, O = TEJO.O, ho = G.world.height(O.x, O.y);
+  // landing: en la caja o en el suelo (corto antes, largo pega en la tabla y cae)
+  const L = Q.v2;
+  if (D.on || (D.lon > -0.9 && D.lon < 0.9 && Math.abs(D.lat) < 0.9)) surf(Math.max(-0.66, Math.min(0.66, D.lat)), Math.max(-0.66, Math.min(0.66, D.lon)), L);
+  else { const B = TEJO.B, lx = B.x / M + D.lon * 1.2, lz = B.y / M + D.lat; L.set(lx, G.world.height(lx * M, lz * M) + 0.02, lz); }
+  if (!D.on && D.k >= 1 && Math.abs(D.lat) <= 0.9 && D.lon > 0.6) { L.x -= 0.5; L.y = G.world.height(L.x * M, L.z * M) + 0.02; }
+  const k = D.k, sx = O.x / M + 0.4, sy = ho + 0.9, sz = O.y / M + 0.28;
+  Q.disc.visible = true;
+  Q.disc.position.set(sx + (L.x - sx) * k, sy + (L.y - sy) * k + Math.sin(k * Math.PI) * 2.0, sz + (L.z - sz) * k);
+  Q.disc.rotation.set(k < 1 ? G.realTime * 14 : TEJO.tilt * 0.8, 0, k < 1 ? 0.3 : TEJO.tilt);
+  // mecha que explota
+  if (T.boom && T.boom.t === 0) {
+    T.boom.t = 1; const [mx, my] = TEJO.mechas[T.boom.i]; surf(mx, my, Q.v);
+    const B = TEJO.B; Q.flash.position.copy(Q.v).y += 0.3; Q.flash.intensity = 30;
+    Sparks.burst(B.x + (Q.v.x * M - B.x), Q.v.z * M, Q.v.y + 0.05, 60, { col: 'gold', speed: 4.5, up: 2.5, grav: 6, life: 0.7, len: 0.05 });
+    Sparks.burst(Q.v.x * M, Q.v.z * M, Q.v.y + 0.05, 30, { col: 'white', speed: 2, up: 1.5, grav: 1, life: 1.2, len: 0.03 });
+  }
+}
+// pantalla del tejo: puntería sobre la caja, fuerza junto al botón, resultados arriba
+export function drawTejoHUD(c) {
+  const T = G.tejo, L = G.layout, u = L.u, B = L.btn.attack;
+  c.save();
+  if (T.phase === 'aim') {
+    const p = toScreen(TEJO.B.x, TEJO.B.y + T.aim * 0.55 * M, 1.45);
+    if (p) { c.fillStyle = '#ffd25a'; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, p.y + 10 * u); c.lineTo(p.x - 8 * u, p.y - 4 * u); c.lineTo(p.x + 8 * u, p.y - 4 * u); c.closePath(); c.fill(); c.stroke(); }
+    // barra de fuerza (la marca dorada es lo justo)
+    const bx = B.x - B.r - 30 * u, by = B.y + B.r, bh = 150 * u, bw = 14 * u;
+    c.fillStyle = 'rgba(12,16,26,0.6)'; c.fillRect(bx, by - bh, bw, bh);
+    const gr = c.createLinearGradient(0, by, 0, by - bh); gr.addColorStop(0, '#5fd36a'); gr.addColorStop(0.6, '#ffd25a'); gr.addColorStop(1, '#e8462e');
+    c.fillStyle = gr; c.fillRect(bx, by - bh * T.power, bw, bh * T.power);
+    c.fillStyle = '#ffe9a0'; c.fillRect(bx - 4 * u, by - bh * 0.62 - 2 * u, bw + 8 * u, 4 * u);
+    c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 1.5; c.strokeRect(bx, by - bh, bw, bh);
+  }
+  // botón de lanzar (donde está el del machete): un tejo
+  const pr = T.held;
+  c.fillStyle = pr ? 'rgba(255,210,90,0.35)' : 'rgba(12,16,26,0.5)'; c.beginPath(); c.arc(B.x, B.y, B.r, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = 'rgba(255,220,140,0.85)'; c.lineWidth = 2.5; c.stroke();
+  if (T.phase === 'aim' && T.power > 0) { c.strokeStyle = '#ffd25a'; c.lineWidth = 5 * u; c.beginPath(); c.arc(B.x, B.y, B.r + 5 * u, -Math.PI / 2, -Math.PI / 2 + T.power * Math.PI * 2); c.stroke(); }
+  c.fillStyle = '#7a7672'; c.beginPath(); c.ellipse(B.x, B.y, B.r * 0.5, B.r * 0.3, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#a8a49e'; c.beginPath(); c.ellipse(B.x, B.y - B.r * 0.06, B.r * 0.42, B.r * 0.22, 0, 0, Math.PI * 2); c.fill();
+  // resultados: tres casillas arriba
+  const sx = G.W / 2 - 50 * u, sy = 34 * u;
+  for (let i = 0; i < 3; i++) {
+    const x = sx + i * 50 * u, r = T.res[i];
+    c.fillStyle = 'rgba(12,16,26,0.55)'; c.beginPath(); c.arc(x, sy, 17 * u, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.3)'; c.lineWidth = 1.5; c.stroke();
+    if (!r) continue;
+    c.save(); c.translate(x, sy);
+    if (r === 'fuera') { c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 3 * u; c.beginPath(); c.moveTo(-6 * u, -6 * u); c.lineTo(6 * u, 6 * u); c.moveTo(6 * u, -6 * u); c.lineTo(-6 * u, 6 * u); c.stroke(); }
+    else if (r === 'mano') { c.fillStyle = '#cfc8b8'; c.beginPath(); c.arc(0, 0, 4 * u, 0, Math.PI * 2); c.fill(); }
+    else {
+      if (r === 'mecha' || r === 'monona') { c.fillStyle = '#ff9a2a'; Icons.star(c, (r === 'monona' ? 14 : 11) * u); }
+      if (r === 'bocin' || r === 'monona') { c.strokeStyle = '#ffd25a'; c.lineWidth = 3 * u; c.beginPath(); c.arc(0, 0, 9 * u, 0, Math.PI * 2); c.stroke(); }
+    }
+    c.restore();
+  }
+  c.restore();
 }

@@ -12,6 +12,7 @@ import { Fire } from './fire.js';
 import { Nights } from './nights.js';
 import { Intro, introDone } from './intro.js';
 import { Cuento, CUENTO_POS } from './cuento.js';
+import { Tejo } from './tejo.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -362,6 +363,10 @@ export const Explore = {
     // cuento de la abuela: al terminar se descansa como siempre
     const ab = this.npc('abuela'); if (ab) ab.hidden = !night || !!G.intro;
     if (G.cuento) { locked = true; if (Cuento.update(dt)) this.doRest(P, night); }
+    // tejo: quedarse quieto en la raya de lanzar empieza el juego
+    if (G.tejo) { if (Tejo.update(dt, P, R)) locked = true; }
+    else if (!G.intro && !G.cuento && !G.boss && !P.dead && P.state === 'move' && Tejo.near(P) && Math.hypot(P.vx, P.vy) < 15) { R.tejoT = (R.tejoT || 0) + dt; if (R.tejoT > 1.0) { R.tejoT = -99; Tejo.start(P); } }
+    else if (!Tejo.near(P)) R.tejoT = 0;
 
     // clima: llovizna, aguacero con rayos o despejado
     R.weatherT -= dt;

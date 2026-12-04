@@ -360,6 +360,7 @@ export class Campesino extends Char {
     else if (p.state === 'stolen') { const n = p.stolenUse === 'salto' ? 'Jump_Start' : p.stolenUse === 'alarido' ? 'Spell_Simple_Shoot' : p.stolenUse === 'embestida' ? 'Sprint_Loop' : 'Punch_Cross'; this.play(n, { once: n !== 'Sprint_Loop', fade: 0.08, ts: 1.6, key: 'st' + p.stolenUse + p.dodgeT0 }); }
     else if (p.blocking) this.play('Sword_Idle', { fade: 0.1 });
     else if (p.state === 'interact') this.play('PickUp_Table', { once: true, fade: 0.15, ts: 1.4 });
+    else if (p.animOverride) this.play(p.animOverride.n, { once: true, fade: 0.08, ts: p.animOverride.ts || 1.5, key: p.animOverride.key });
     else this.locomotion(p);
     if (p.state !== 'attack') this.attackKey++;
     this.mixer.update(dt);

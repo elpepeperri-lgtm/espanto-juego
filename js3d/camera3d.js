@@ -6,6 +6,7 @@ import { FX } from '../js/fx.js';
 import { angDiff, clamp } from '../js/util.js';
 import { S, R3 } from './scene3d.js';
 import { CUENTO_POS } from '../js/cuento.js';
+import { TEJO } from '../js/tejo.js';
 
 const PITCH_MIN = 0.06, PITCH_MAX = 1.2;
 export const CAM = {
@@ -78,7 +79,8 @@ export function updateCamera3p(dt) {
   const IN = G.intro;
   if (IN && IN.shot) { cineShot(c, IN, dt); G.camYaw = CAM.yaw; return; }
   if (G.cuento) { cuentoShot(c, dt); G.camYaw = CAM.yaw; return; }
-  if (CAM.lastShot === 'cuento') { CAM.lastShot = null; CAM.ready = false; }
+  if (G.tejo) { tejoShot(c, dt); G.camYaw = CAM.yaw; return; }
+  if (CAM.lastShot === 'cuento' || (CAM.lastShot && CAM.lastShot.startsWith && CAM.lastShot.startsWith('tejo'))) { CAM.lastShot = null; CAM.ready = false; }
   if (CAM.lastShot) { CAM.lastShot = null; const pt = IN && IN.pat; if (pt) CAM.tyaw = CAM.yaw = yawFor(pt.x - P.x, pt.y - P.y); else CAM.tyaw = CAM.yaw = yawFor(Math.cos(P.face), Math.sin(P.face)); CAM.tpitch = CAM.pitch = 0.26; CAM.ready = false; }
   // giro con el dedo (multitouch: no frena el joystick ni los botones)
   const k = 0.0016 + CAM.sens * 0.0011;
@@ -216,5 +218,16 @@ function cuentoShot(c, dt) {
   _cp.set(A.x * S2, h + 1.3, A.y * S2); _cl.set(B.x * S2 + 0.15, h + 1.0, B.y * S2);
   if (CAM.lastShot !== 'cuento') { CAM.lastShot = 'cuento'; c.position.copy(_cp); CAM.cl = _cl.clone(); }
   else { const k = 1 - Math.exp(-dt * 2); c.position.lerp(_cp, k); CAM.cl.lerp(_cl, k); }
+  c.lookAt(CAM.cl);
+}
+
+// tejo: detrás del que lanza mirando la cancha; al caer, de cerca a la caja
+function tejoShot(c, dt) {
+  const T = G.tejo, S2 = 1 / 40, O = TEJO.O, B = TEJO.B, h = gh(B.x, B.y), close = T.phase === 'result' || T.phase === 'fin';
+  const key = close ? 'tejoB' : 'tejoA';
+  if (close) { const D = T.disc, lat = D ? D.lat : 0; _cp.set(B.x * S2 - 2.4, h + 1.25, B.y * S2 + 0.9); _cl.set(B.x * S2, h + 0.35, B.y * S2 + lat * 0.5); }
+  else { const ho = gh(O.x, O.y); _cp.set(O.x * S2 - 1.9, ho + 1.75, O.y * S2 + 1.3); _cl.set(B.x * S2, h + 0.5, B.y * S2); }
+  if (CAM.lastShot !== key) { CAM.lastShot = key; c.position.copy(_cp); CAM.cl = _cl.clone(); }
+  else { const k = 1 - Math.exp(-dt * 4); c.position.lerp(_cp, k); CAM.cl.lerp(_cl, k); }
   c.lookAt(CAM.cl);
 }

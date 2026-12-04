@@ -189,6 +189,8 @@ export class Vereda {
     this.houses = houses;
     this.add({ type: 'iglesia', x: P.x * M, y: (P.y - 27) * M, r: 4.5 * M, rot: 0 });
     this.fogon = this.add({ type: 'fogon', x: (P.x + 2) * M, y: (P.y + 2) * M, r: 0.7 * M });
+    // cancha de tejo al oriente de la tienda (la caja de barro no se atraviesa)
+    this.add({ type: 'col', x: 186.2 * M, y: 172.8 * M, r: 0.8 * M });
     // plaza: fuente de piedra en el centro, bancas mirando a la fuente y dos puestos de fruta
     this.add({ type: 'fuente', x: P.x * M, y: P.y * M, r: 1.4 * M });
     for (const ad of [200, 270, 340]) {
