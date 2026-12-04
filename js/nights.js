@@ -68,7 +68,7 @@ export const Nights = {
       Audio.setMode('boss');
     }
     if (R.candi && R.candi.dead) {
-      R.candi = null; R.quest.candileja = 1; Album.beat('candileja');
+      R.candi = null; R.quest.candileja = 1; Album.beat('candileja'); R.quest.fpend = 'candileja';
       P.abilities.fireproof = true; R.score += 60;
       Audio.play('victory'); Audio.setMode('explore'); FX.ring(P.x, P.y, 10, 130, 0.8, 'orange', 6);
       G.onSecret && G.onSecret('candileja');

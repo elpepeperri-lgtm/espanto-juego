@@ -76,7 +76,7 @@ export function updateCamera3p(dt) {
   if (G.photo) { const S2 = 1 / 40, T = G.photo.at || P, h0 = gh(T.x, T.y); c.position.set(T.x * S2 + G.photo.x, h0 + G.photo.y, T.y * S2 + G.photo.z); c.lookAt(T.x * S2, h0 + (G.photo.ly ?? 1.1), T.y * S2); G.camYaw = CAM.yaw; return; }
   dt = Math.min(dt, 0.05);
   // inicio de cine: tomas fijas mientras el jugador no se mueve
-  const IN = G.intro;
+  const IN = G.intro || G.fiesta;
   if (IN && IN.shot) { cineShot(c, IN, dt); G.camYaw = CAM.yaw; return; }
   if (G.cuento) { cuentoShot(c, dt); G.camYaw = CAM.yaw; return; }
   if (G.tejo) { tejoShot(c, dt); G.camYaw = CAM.yaw; return; }

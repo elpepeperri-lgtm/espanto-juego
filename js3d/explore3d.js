@@ -10,6 +10,7 @@ import { glowTexture } from './tex.js';
 import { Hen } from './animals3d.js';
 import { CUENTO_POS, Cuento } from '../js/cuento.js';
 import { TEJO } from '../js/tejo.js';
+import { MESA } from '../js/fiesta.js';
 import { Sparks } from './fx3d.js';
 import { mergeStatic, groundPatch, groundLightMat } from './world3d.js';
 import { mergeGeometries } from '../lib/three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -533,7 +534,8 @@ export function updateWalkers(dt) {
     }));
   }
   const c = G.clock ?? 0.42, P = G.player, sp = 42;
-  if (G.intro && G.intro.walk) { introWalkers(dt, G.intro, P0, D); return; }
+  const IW = G.intro || G.fiesta;
+  if (IW && IW.walk) { introWalkers(dt, IW, P0, D); return; }
   const wpPos = (k) => ({ x: (P0.x + Math.cos(RUTA[k][0] * DEG) * RUTA[k][1]) * M, y: (P0.y + Math.sin(RUTA[k][0] * DEG) * RUTA[k][1]) * M });
   const exitPos = (w) => ({ x: (P0.x + Math.cos(w.exitA) * 11.5) * M, y: (P0.y + Math.sin(w.exitA) * 11.5) * M });
   for (const w of G.walkers) {
@@ -752,4 +754,63 @@ export function updateSustos3d() {
   sombra3d.g.position.set(S.x / M, G.world.height(S.x, S.y) + Math.abs(Math.sin(S.t * 9)) * 0.05, S.y / M);
   const face = look ? Math.atan2(P.y - S.y, P.x - S.x) : Math.atan2(S.vy, S.vx);
   sombra3d.g.rotation.y = Math.PI / 2 - face;
+}
+
+// ---------- D7 · fiesta: mesa del convite con comida y banderines de colores sobre la plaza ----------
+let fiesta3d = null;
+function buildFiesta3d() {
+  const W = G.world, g = new THREE.Group(), P0 = ZONES.pueblo;
+  const mx = MESA.x / M, mz = MESA.y / M, h = W.height(MESA.x, MESA.y), L = MESA.len / M, Wd = MESA.wid / M;
+  const t = new THREE.Group(); t.position.set(mx, h, mz); t.rotation.y = -MESA.rot; g.add(t);
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.85 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(L, 0.06, Wd), wood); top.position.y = 0.78; t.add(top);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.76, 0.07), wood); l.position.set(sx * (L / 2 - 0.1), 0.38, sz * (Wd / 2 - 0.08)); t.add(l); }
+  // mantel a cuadros rojo y blanco
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#f2ece0' : '#b8282a'; x.fillRect(i * 8, j * 8, 8, 8); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 1.5); tex.magFilter = THREE.NearestFilter;
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(L + 0.12, 0.012, Wd + 0.12), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 })); cloth.position.y = 0.815; t.add(cloth);
+  for (const sz of [-1, 1]) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(L + 0.12, 0.22), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide })); fl.position.set(0, 0.71, sz * (Wd / 2 + 0.06)); t.add(fl); }
+  const y0 = 0.83, mat = (c, r = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  // olla de sancocho, arepas en pila, tamales en hoja de plátano, pandebonos, aguapanela y frutas
+  const olla = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.26, 14), mat(0x2a2a2a, 0.5)); olla.position.set(-0.75, y0 + 0.13, 0); t.add(olla);
+  const caldo = new THREE.Mesh(new THREE.CircleGeometry(0.18, 14), mat(0xd9a43a, 0.3)); caldo.rotation.x = -Math.PI / 2; caldo.position.set(-0.75, y0 + 0.24, 0); t.add(caldo);
+  const plato = (px, pz) => { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.025, 14), mat(0xece6d8, 0.4)); p.position.set(px, y0 + 0.012, pz); t.add(p); return y0 + 0.025; };
+  let yy = plato(-0.25, 0.12); for (let i = 0; i < 4; i++) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 12), mat(0xe8c060, 0.8)); a.position.set(-0.25 + (i % 2) * 0.01, yy + 0.013 + i * 0.026, 0.12); t.add(a); }
+  yy = plato(0.2, -0.12); for (let i = 0; i < 3; i++) { const tm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, 0.1), mat(0x3f6a2a, 0.8)); tm.position.set(0.15 + i * 0.05, yy + 0.03 + (i === 1 ? 0.05 : 0), -0.12 + (i - 1) * 0.06); tm.rotation.y = i * 0.5; t.add(tm); }
+  yy = plato(0.62, 0.1); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0xe2b45a, 0.8)); b.position.set(0.62 + Math.cos(i) * 0.07, yy + 0.04 + (i > 4 ? 0.05 : 0), 0.1 + Math.sin(i) * 0.07); t.add(b); }
+  for (let i = 0; i < 4; i++) { const v = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.11, 8), mat(0x8a4a1a, 0.3)); v.position.set(0.95 - i * 0.12, y0 + 0.055, -0.22); t.add(v); }
+  const fr = [0xffcc22, 0xd02a1a, 0x50a030, 0xff8a1a]; for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(fr[i % 4], 0.6)); f.position.set(-0.3 + (i % 4) * 0.08, y0 + 0.05 + (i > 3 ? 0.06 : 0), -0.2); t.add(f); }
+  t.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // banderines: cuerdas desde un palo junto a la fuente hasta las casas, con triangulitos de colores (una sola malla)
+  const cols = [[0.85, 0.15, 0.15], [1, 0.8, 0.1], [0.1, 0.35, 0.85], [0.1, 0.6, 0.25], [0.95, 0.45, 0.1], [0.7, 0.2, 0.7]];
+  const pos = [], col = [], hc = W.height(P0.x * M, P0.y * M), top3 = new THREE.Vector3(P0.x, hc + 5.2, P0.y);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 5.3, 6), wood); pole.position.set(P0.x + 1.6, hc + 2.65, P0.y - 0.6); g.add(pole); top3.set(P0.x + 1.6, hc + 5.25, P0.y - 0.6);
+  const lines = [];
+  for (let k = 0; k < 8; k++) {
+    const a = k / 8 * Math.PI * 2 + 0.3, ex = P0.x + Math.cos(a) * 12, ez = P0.y + Math.sin(a) * 12, eh = W.height(ex * M, ez * M) + 3.1, end = new THREE.Vector3(ex, eh, ez);
+    const pts = []; for (let i = 0; i <= 16; i++) { const s = i / 16, p = top3.clone().lerp(end, s); p.y -= Math.sin(s * Math.PI) * 0.9; pts.push(p); }
+    lines.push(...pts.slice(0, -1).flatMap((p, i) => [p, pts[i + 1]]));
+    for (let i = 1; i < 16; i++) {
+      const p = pts[i], q = pts[i + 1], c = cols[(i + k) % cols.length];
+      pos.push(p.x, p.y, p.z, q.x, q.y, q.z, (p.x + q.x) / 2, (p.y + q.y) / 2 - 0.32, (p.z + q.z) / 2);
+      for (let v = 0; v < 3; v++) col.push(...c);
+    }
+  }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.computeVertexNormals();
+  const flags = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, emissive: 0x221808 })); g.add(flags);
+  const lg = new THREE.BufferGeometry().setFromPoints(lines); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a2a1a })));
+  // farolitos de papel colgando de las cuerdas (se encienden de noche)
+  const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb050 }), 16);
+  const m4 = new THREE.Matrix4(); let n = 0;
+  for (let k = 0; k < 8; k++) for (const s of [0.35, 0.7]) { const L2 = lines[k * 32 + Math.round(s * 16) * 2]; m4.makeTranslation(L2.x, L2.y - 0.2, L2.z); lamps.setMatrixAt(n++, m4); }
+  g.add(lamps);
+  R3.scene.add(g);
+  fiesta3d = { g, flags, lamps };
+}
+export function updateFiesta3d() {
+  const on = !!(G.fiesta && G.world && G.state !== 'title');
+  if (!fiesta3d) { if (!on) return; buildFiesta3d(); }
+  fiesta3d.g.visible = on;
+  if (on) fiesta3d.lamps.visible = !G.daylight;
 }

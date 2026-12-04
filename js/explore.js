@@ -15,6 +15,7 @@ import { Cuento, CUENTO_POS } from './cuento.js';
 import { Tejo } from './tejo.js';
 import { Sustos } from './sustos.js';
 import { Album } from './album.js';
+import { Fiesta } from './fiesta.js';
 import { rand, clamp, mulberry32 } from './util.js';
 
 const DAY_LEN = 840;            // 14 min por día
@@ -270,7 +271,7 @@ export const Explore = {
     G.state = 'play'; G.fade = 1; G.timeScale = 1; G.slowT = 0;
     Input.clearAll();
     Audio.setMode('explore'); Audio.setRain(W.rainAmt); Audio.setIntensity(0);
-    G.intro = null; G.lampK = 1;
+    if (G.fiesta) Fiesta.end(this); G.intro = null; G.lampK = 1;
     // partida nueva por primera vez: el inicio con la fiesta y la Patasola
     if (!s && !introDone() && !G.noIntro) { G.run.weatherT = 240; Intro.start(this, { lair: SPOTS.lair, kid: SPOTS.kid }); }
   },
@@ -381,6 +382,9 @@ export const Explore = {
     // barro: con aguacero se resbala fuera del pueblo
     const inPueblo = Math.hypot(P.x / M - P0.x, P.y / M - P0.y) < P0.r;
     P.grip = W.rainAmt > 0.8 && !inPueblo ? 0.3 : 1;
+    // D7: fiesta en el pueblo cuando vuelves después de vencer a un mito
+    if (!G.intro && !G.cuento && !G.tejo && Fiesta.update(dt, P, R, this, inPueblo)) locked = true;
+    if (G.fiesta) W.rainTarget = 0;
 
     // farol: gasta aceite (más con lluvia)
     if (P.lanternOn !== false && !P.lanternLost) {
@@ -459,6 +463,7 @@ export const Explore = {
     if (this.ford) this.closeFord(true);
     G.player = P; R.deadT = 0; R.score = Math.floor(R.score / 2);
     R.candi = null; R.hunt = null; if (G.isNight) Audio.setMode('explore');
+    if (G.fiesta) Fiesta.end(this);
     for (const e of G.enemies) if (!e.boss) { e.dead = true; e.deathT = 9; }
     if (G.boss) { G.enemies.splice(G.enemies.indexOf(G.boss), 1); G.boss = null; Audio.setMode('explore'); }
     const kid = this.npc('kid'); if (kid && R.quest.kid === 2) { kid.x = P.x + 30; kid.y = P.y + 30; }
@@ -644,7 +649,7 @@ export const Explore = {
     else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
     else if (B.kind === 'sombreron') { q.sombreron = 1; P.armorMul = 0.85; R.score += 80; }
     else if (B.kind === 'silbon') { q.silbon = 1; P.speedMul = 1.15; R.score += 80; }
-    Album.beat(B.kind);
+    Album.beat(B.kind); Fiesta.pend(R, B.kind);
     if (B.kind !== 'elespanto') this.makeNpcs();
     R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
     if (!ab) { P.hp = P.maxHp; this.write(); }
