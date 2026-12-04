@@ -408,6 +408,10 @@ export const Explore = {
     this.updateBoss(P, dt);
     Nights.update(dt, R, P, W, inPueblo, night, this.lv());
     Sustos.update(dt, P, R, W, inPueblo, night);
+    // D5: la música sigue la luz del día y al mito más cercano
+    { let dn = 1e9; for (const e of G.enemies) if (!e.dead && !e.untouchable) { const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < dn) dn = d; }
+      const day = Math.max(0, Math.min(1, Math.min((G.clock - 0.02) / 0.08, (0.6 - G.clock) / 0.07)));
+      Audio.setScene(G.inCave ? 0 : day, Math.max(0, Math.min(1, (28 * M - dn) / (20 * M))), dt); }
     if (!R.quest.madre) {
       const burned = Fire.ashCount - (R.ashSeen ?? Fire.ashCount); R.ashSeen = Fire.ashCount;
       R.anger = Math.max(0, (R.anger || 0) + burned * 0.08 - dt * 0.01);

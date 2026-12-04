@@ -6,6 +6,8 @@ let ac = null, master, sfx, mus, amb, noise, rainG, windG, droneG;
 let nextAmb = 0, nextStep = 0, step = 0, mode = 'none', bpm = 84;
 const droneLevel = (m) => (m === 'none' ? 0.0001 : m === 'boss' ? 0.09 : m === 'title' ? 0.06 : 0.045);
 let phrase = 0, rest = 8, noteIdx = 4, intensity = 0;
+// D5: escena musical (día 0..1, amenaza 0..1), suavizada paso a paso
+let sDay = 1, sThreat = 0, mDay = 1, mThreat = 0, lastDrone = 0;
 
 function init() {
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -235,22 +237,58 @@ function schedStep(s, t) {
     melody(s, t, sd, 0.12, 0.05);
     return;
   }
-  const boss = mode === 'boss';
-  const v = boss ? 1 : 0.7;
-  if (i === 0 || i === 8 || (boss && (i === 11 || i === 14))) drum(t, 'bombo', 0.8 * v);
-  if (i === 2 || i === 6 || i === 10 || i === 14) drum(t, 'llamador', 0.6 * v);
-  if (i % 2 === 0 || boss) drum(t, 'maraca', (i % 4 === 2 ? 0.9 : 0.5) * v);
-  if (boss) {
-    if ([3, 5, 7, 12, 13].includes(i) && Math.random() < 0.7) drum(t, Math.random() < 0.4 ? 'slap' : 'alegre', 0.8);
-    if (s % 64 > 56 && Math.random() < 0.8) drum(t, Math.random() < 0.5 ? 'slap' : 'alegre', 0.9);
-    melody(s, t, sd, 0.5, 0.11);
-  } else {
-    if ((i === 7 || i === 13) && Math.random() < 0.35 + intensity * 0.4) drum(t, 'alegre', 0.5);
-    melody(s, t, sd, 0.18 + intensity * 0.2, 0.08);
+  if (mode !== 'boss') { explore(s, t, sd); return; }
+  // jefe: tambores a todo, repiques y gaita agitada
+  if (i === 0 || i === 8 || i === 11 || i === 14) drum(t, 'bombo', 0.8);
+  if (i === 2 || i === 6 || i === 10 || i === 14) drum(t, 'llamador', 0.6);
+  drum(t, 'maraca', i % 4 === 2 ? 0.9 : 0.5);
+  if ([3, 5, 7, 12, 13].includes(i) && Math.random() < 0.7) drum(t, Math.random() < 0.4 ? 'slap' : 'alegre', 0.8);
+  if (s % 64 > 56 && Math.random() < 0.8) drum(t, Math.random() < 0.5 ? 'slap' : 'alegre', 0.9);
+  melody(s, t, sd, 0.5, 0.11);
+}
+// D5 · explorar: bambuco de tiple y bandola de día, casi nada de noche, tambores tensos con un mito cerca
+const PROG = [0, 4, 1, 2];                        // Sol, Mi menor, Do, Re
+const BASS = [98, 82.4, 65.4, 73.4];
+function bandola(t, f, dur, v) { tn(t, dur, { f, type: 'triangle', lp: 3400, g: v, bus: mus, a: 0.003 }); tn(t, dur * 0.5, { f: f * 2, g: v * 0.25, bus: mus, a: 0.002 }); }
+function explore(s, t, sd) {
+  const day = mDay, th = mThreat, calm = 1 - th;
+  // de día: bambuco en 3/4 (12 pasos por compás) con rasgueo  x . x x . x
+  const wd = day * Math.max(0, calm - 0.15) / 0.85;
+  if (wd > 0.04) {
+    const j = s % 12, bar = Math.floor(s / 12), k = PROG[bar % 4];
+    if (j === 0 || j === 4 || j === 6 || j === 10) tiple(t, k, sd * (j === 0 ? 2.6 : 1.6), (j === 0 || j === 6 ? 0.042 : 0.03) * wd);
+    if (j === 0 || j === 7) tn(t, sd * 3, { f: BASS[bar % 4] * (j === 7 ? 1.5 : 1), type: 'triangle', lp: 500, g: 0.13 * wd, bus: mus, a: 0.006 });
+    if (j === 0 || j === 6) drum(t, 'maraca', 0.35 * wd);
+    // bandola: frases de notas del acorde, con silencios
+    if (s % 2 === 0) {
+      const ph = bar % 8;
+      if (ph < 6 && Math.random() < (j === 0 ? 0.9 : 0.42)) {
+        const ch = CHORDS[k], f = ch[randi(1, 3)] * (Math.random() < 0.3 ? 2 : 1);
+        bandola(t, f, sd * pick([2, 2, 3, 4]), 0.05 * wd);
+      }
+    }
   }
+  // de noche en calma: el dron, una cuerda suelta y la gaita lejana
+  const wn = (1 - day) * calm;
+  if (wn > 0.05) {
+    const i = s % 16;
+    if (i === 0 && (s >> 4) % 2 === 0) tn(t, sd * 10, { f: [98, 82.4, 110, 73.4][(s >> 5) % 4], type: 'triangle', lp: 900, g: 0.05 * wn, bus: mus, a: 0.01 });
+    melody(s, t, sd, 0.1, 0.06 * wn);
+  }
+  // amenaza: latido de bombo, llamador seco, repiques de tambor alegre y acordes menores graves
+  if (th > 0.05) {
+    const i = s % 16;
+    if (i === 0 || i === 3 || (th > 0.5 && (i === 8 || i === 11))) drum(t, 'bombo', (0.45 + th * 0.5) * (i % 8 ? 0.7 : 1));
+    if (th > 0.25 && (i === 4 || i === 12)) drum(t, 'llamador', 0.35 + th * 0.4);
+    if (th > 0.35 && i % 2 === 0) drum(t, 'maraca', 0.3 * th);
+    if (th > 0.55 && [6, 7, 14, 15].includes(i) && Math.random() < th * 0.8) drum(t, Math.random() < 0.35 ? 'slap' : 'alegre', 0.4 + th * 0.4);
+    if (i === 0 && (s >> 4) % 2 === 0) [82.4, 98, 123.5].forEach((f, n) => tn(t + n * 0.02, sd * 12, { f, type: 'sawtooth', lp: 380 + th * 500, g: 0.035 * th, bus: mus, a: 0.25 }));
+    if (th > 0.4) melody(s, t, sd, 0.2 + th * 0.3, 0.07 * th);
+  }
+  intensity = th;
 }
 // tiple: acorde rasgueado (I, IV, V, I) con las cuerdas una tras otra
-const CHORDS = [[196, 246.9, 293.7, 392], [261.6, 329.6, 392, 523.3], [293.7, 370, 440, 587.3], [196, 246.9, 293.7, 392]];
+const CHORDS = [[196, 246.9, 293.7, 392], [261.6, 329.6, 392, 523.3], [293.7, 370, 440, 587.3], [196, 246.9, 293.7, 392], [164.8, 196, 246.9, 329.6]];
 function tiple(t, k, dur, v) { CHORDS[k].forEach((f, j) => tn(t + j * 0.012, dur, { f, type: 'triangle', lp: 2600, g: v, bus: mus, a: 0.005 })); }
 function melody(s, t, sd, density, vol) {
   if (s % 2) return;
@@ -320,9 +358,22 @@ export const Audio = {
     if (m === mode) return;
     mode = m;
     bpm = m === 'boss' ? 118 : m === 'title' ? 84 : m === 'fiesta' ? 124 : 96;
-    if (droneG) droneG.gain.setTargetAtTime(droneLevel(m), ac.currentTime, 0.8);
+    lastDrone = droneLevel(m);
+    if (droneG) droneG.gain.setTargetAtTime(lastDrone, ac.currentTime, 0.8);
   },
   setIntensity(v) { intensity = clamp(v, 0, 1); },
+  // D5: el juego dice cuánta luz hay y qué tan cerca anda un mito; la música se acomoda sola
+  setScene(day, threat, dt = 0.016) {
+    sDay = clamp(day, 0, 1); sThreat = clamp(threat, 0, 1);
+    mDay += (sDay - mDay) * Math.min(1, dt / 4); mThreat += (sThreat - mThreat) * Math.min(1, dt / (sThreat > mThreat ? 1.2 : 5));
+    if (mode === 'explore') {
+      const b = Math.round(92 + mThreat * 22);
+      if (Math.abs(b - bpm) >= 1) bpm = b;
+      const dl = 0.012 + (1 - mDay) * 0.035 + mThreat * 0.05;
+      if (droneG && Math.abs(dl - lastDrone) > 0.003) { lastDrone = dl; droneG.gain.setTargetAtTime(dl, ac.currentTime, 1.2); }
+    }
+  },
+  dbg() { return { mode, bpm, day: +mDay.toFixed(2), threat: +mThreat.toFixed(2), ok: this.ok() }; },
   setRain(v) { if (rainG) rainG.gain.setTargetAtTime(Math.max(0.0001, v * 0.17), ac.currentTime, 0.8); },
   update() {
     if (!this.ok()) return;
