@@ -20,7 +20,7 @@ import { Fire } from '../js/fire.js';
 import { initFire3d, updateFire3d } from './fire3d.js';
 import { Explore } from '../js/explore.js';
 import { initWorld3d, updateWorld3d, setHouseLit } from './world3d.js';
-import { Villager, Mohan, Tunda, Madremonte, Caiman } from './chars3d.js';
+import { Villager, Mohan, Tunda, Madremonte, Caiman, Sombreron, Silbon, Mula } from './chars3d.js';
 import { initItems3d, updateItems3d, drawFootprints, drawExploreHUD, drawMap, updateFord3d, updateTrapiche3d, updateProps3d, drawEnding } from './explore3d.js';
 
 const glc = document.getElementById('gl');
@@ -74,6 +74,9 @@ function charFor(e) {
   else if (e.kind === 'mohan') c = new Mohan();
   else if (e.kind === 'tunda') c = new Tunda();
   else if (e.kind === 'madremonte') c = new Madremonte();
+  else if (e.kind === 'sombreron') c = new Sombreron();
+  else if (e.kind === 'silbon') c = new Silbon();
+  else if (e === G.mule) c = new Mula();
   else if (e.kind === 'caiman') c = new Caiman();
   else if (e.kind === 'elespanto') { c = new Espanto(); c.root.scale.setScalar(1.75); }
   else if (e.kind === 'anima') c = new Anima({ female: Math.random() < 0.5 });
@@ -90,6 +93,7 @@ function syncChars(dt) {
   else if (G.player) alive.add(G.player);
   for (const e of G.enemies) alive.add(e);
   if (VEREDA && G.npcs && G.state !== 'title') for (const n of G.npcs) alive.add(n);
+  if (VEREDA && G.mule && G.state !== 'title') alive.add(G.mule);
   for (const [e, c] of chars) if (!alive.has(e)) { c.dispose(); chars.delete(e); }
   for (const e of alive) charFor(e).sync(e, dt);
 }

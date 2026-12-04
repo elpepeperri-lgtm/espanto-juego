@@ -36,6 +36,8 @@ export const SPOTS = {
   caiman: { x: 322 * M, y: 62 * M },
   minero: { x: 340 * M, y: 62 * M },
   cementerio: { x: 200 * M, y: 250 * M },
+  establo: { x: (P0.x - 12) * M, y: (P0.y + 12) * M },
+  puente: { x: BRIDGE.x * M, y: BRIDGE.y * M },
 };
 const CLIMB = 6.2, LEAP_MAX = 9.5;
 
@@ -205,6 +207,9 @@ export const Explore = {
     if (G.run.quest.trapiche) this.openDoor(true);
     for (const g of this.gates2) { if (G.run.quest[g.q]) this.openGate(g, true); }
     G.goldMachete = !!G.run.quest.chest3;
+    G.mule = { x: SPOTS.establo.x, y: SPOTS.establo.y, face: 0, vx: 0, vy: 0, state: 'idle', r: 20 };
+    if (G.run.quest.sombreron) P.armorMul = 0.85;
+    if (G.run.quest.silbon) P.speedMul = 1.15;
     FX.reset();
     G.cam.x = P.x; G.cam.y = P.y;
     W.rainAmt = 0.15; W.fogTarget = 1;
@@ -315,7 +320,7 @@ export const Explore = {
     // salto de exploración
     if (P.xleap) this.updateLeap(P, dt);
     else {
-      const free = P.state === 'move' && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15);
+      const free = !P.riding && P.state === 'move' && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15);
       if (free && P.abilities.remolino && this.tryFord(P)) { Input.buffered('stolen'); P.update(dt); }
       else if (free && P.abilities.doble && this.tryPlates(P)) { Input.buffered('stolen'); P.update(dt); }
       else if (free && this.tryGate(P)) { Input.buffered('stolen'); P.update(dt); }
@@ -336,6 +341,8 @@ export const Explore = {
     }
     if (G.endT > 0) G.endT += dt;
     this.updateRest(P, dt, night);
+    this.updateMule(P, dt);
+    this.updateHint(P);
     this.updateFord(P, dt);
     this.updateSmith(P, dt);
     this.updateTunda(P, dt);
@@ -449,17 +456,36 @@ export const Explore = {
     R.spawnT = rand(10, 20) * Nights.rate(R);
     const z = W.zoneAt(P.x, P.y);
     const pool = z === 'monte' ? ['anima', 'perro', 'perro', 'espanto'] : z === 'cafetal' ? ['anima', 'espanto', 'fatuo'] : ['anima', 'perro', 'fatuo', 'espanto'];
-    const pool2 = Nights.pool(R, pool);
-    const n = Math.random() < 0.4 ? 2 : 1;
-    for (let k = 0; k < n; k++) {
-      for (let tries = 0; tries < 20; tries++) {
-        const a = rand(0, Math.PI * 2), d = rand(18, 26) * M;
-        const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
-        if (!walkFree(W, x, y) || Math.hypot(x / M - P0.x, y / M - P0.y) < P0.r + 8) continue;
-        spawnEnemy(pool2[(Math.random() * pool2.length) | 0], x, y, this.lv(), { spawnT: 0.9 });
-        break;
-      }
+    // encuentros variados: nunca el mismo dos veces seguidas
+    const T = [
+      { id: 'manada', k: ['perro', 'perro', 'perro', 'perro'] },
+      { id: 'procesion', k: ['anima', 'anima', 'anima'], line: true },
+      { id: 'espanto', k: ['espanto', 'fatuo'] },
+      { id: 'mixto', k: ['anima', 'perro', 'fatuo'] },
+      { id: 'fatuos', k: ['fatuo', 'fatuo', 'fatuo'] },
+      { id: 'elite', k: ['espanto'], elite: true },
+      { id: 'par', k: [pool[(Math.random() * pool.length) | 0], pool[(Math.random() * pool.length) | 0]] },
+    ];
+    let t = T[(Math.random() * T.length) | 0];
+    if (t.id === R.lastEnc) t = T[(T.indexOf(t) + 1) % T.length];
+    if (R.special === 'animas') t = { id: 'animas', k: Math.hypot(P.x - SPOTS.cementerio.x, P.y - SPOTS.cementerio.y) < 40 * M ? ['espanto', 'anima', 'espanto', 'anima'] : ['anima', 'anima', 'anima', 'fatuo'], line: true };
+    R.lastEnc = t.id;
+    let base = null;
+    for (let tries = 0; tries < 25 && !base; tries++) {
+      const a = rand(0, Math.PI * 2), d = rand(18, 26) * M;
+      const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
+      if (walkFree(W, x, y) && Math.hypot(x / M - P0.x, y / M - P0.y) > P0.r + 8) base = { x, y, a };
     }
+    if (!base) return;
+    t.k.forEach((kind, i) => {
+      const off = t.line ? { x: Math.cos(base.a + 1.57) * (i - 1.5) * 1.8 * M, y: Math.sin(base.a + 1.57) * (i - 1.5) * 1.8 * M } : { x: rand(-2, 2) * M, y: rand(-2, 2) * M };
+      const x = base.x + off.x, y = base.y + off.y;
+      if (!walkFree(W, x, y)) return;
+      const lv = this.lv();
+      const e = spawnEnemy(kind, x, y, t.elite ? { hp: lv.hp * 1.9, dmg: lv.dmg * 1.25, wind: lv.wind * 0.9 } : lv, { spawnT: 0.9 + i * 0.25 });
+      if (t.elite) { e.elite = true; e.score *= 3; }
+    });
+    if (t.id === 'manada') Audio.at('growl', base); else if (t.id === 'procesion' || t.id === 'animas') Audio.at('spawn', base);
   },
 
   // la Patasola cuida al niño en su guarida
@@ -490,31 +516,98 @@ export const Explore = {
     // El Espanto: de noche en el cementerio, cuando ya cayeron los cinco mitos
     const five = q.kid >= 2 && q.mohan && q.tunda && q.madre && q.caiman;
     if (five && !q.final && G.isNight && !G.boss && Math.hypot(P.x - SPOTS.cementerio.x, P.y - SPOTS.cementerio.y) < 7 * M) this.spawnBossAt('elespanto', SPOTS.cementerio.x, SPOTS.cementerio.y + 3 * M);
+    // mitos secretos
+    // el Sombrerón: de noche en el puente, si llevas muchas monedas
+    if (!q.sombreron && G.isNight && !G.boss && R.score >= 120 && Math.hypot(P.x - SPOTS.puente.x, P.y - SPOTS.puente.y) < 10 * M) {
+      this.spawnBossAt('sombreron', P.x + 10 * M, P.y);
+      for (let i = 0; i < 2; i++) spawnEnemy('perro', P.x + 12 * M, P.y + (i ? 2 : -2) * M, this.lv(), { spawnT: 1.2 });
+    }
+    // el Silbón: su silbido suena fuerte cuando está lejos y bajito cuando está cerca
+    this.updateSilbon(P, dt, q);
     if (G.boss && !G.arena) G.arena = { x: G.boss.x, y: G.boss.y };
     if (!G.boss) G.arena = null;
     if (R.phase === 'bossIntro') { R.timer -= dt; if (R.timer <= 0) { R.phase = 'fight'; if (G.boss) G.boss.introT = 0; } }
     const B = G.boss;
-    if (B && B.dead && B.deathT > 0.1 && !B.rewarded) {
-      B.rewarded = true;
-      for (const e of G.enemies) if (!e.dead) { e.dead = true; e.deathT = 0; }
-      G.hazards.length = 0;
-      FX.slow(0.2, 1.4); FX.flash('255,230,180', 0.6);
-      Audio.play('victory'); Audio.setMode('explore');
-      const ab = { mohan: 'remolino', tunda: 'doble', patasola: 'salto', madremonte: 'raices', caiman: 'embestida' }[B.kind];
-      if (B.kind === 'patasola') q.kid = 2; else if (B.kind === 'mohan') q.mohan = 1; else if (B.kind === 'tunda') q.tunda = 1;
-      else if (B.kind === 'madremonte') { q.madre = 1; R.anger = 0; } else if (B.kind === 'caiman') q.caiman = 1;
-      else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
-      this.makeNpcs();
-      R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
-      if (!ab) { P.hp = P.maxHp; this.write(); }
-      else {
-      P.abilities[ab] = true; P.steal(ab);
-      P.hp = P.maxHp; G.world.fogTarget = 1;
-      G.onBossReward && G.onBossReward(ab);
-      this.write();
+    if (B && B.dead && B.deathT > 0.1 && !B.rewarded) this.rewardBoss(B, P);
+    this.updateRival(P, dt);
+    if (B && B.dead && B.deathT > 3) { G.enemies.splice(G.enemies.indexOf(B), 1); G.boss = null; }
+  },
+
+  rewardBoss(B, P) {
+    const R = G.run, q = R.quest;
+    B.rewarded = true;
+    const main = B === G.boss;
+    if (main) { for (const e of G.enemies) if (!e.dead && e !== B) { e.dead = true; e.deathT = 0; } G.hazards.length = 0; Audio.setMode('explore'); }
+    FX.slow(0.2, 1.4); FX.flash('255,230,180', 0.6);
+    Audio.play('victory');
+    const ab = { mohan: 'remolino', tunda: 'doble', patasola: 'salto', madremonte: 'raices', caiman: 'embestida' }[B.kind];
+    if (B.kind === 'patasola') q.kid = 2; else if (B.kind === 'mohan') q.mohan = 1; else if (B.kind === 'tunda') q.tunda = 1;
+    else if (B.kind === 'madremonte') { q.madre = 1; R.anger = 0; } else if (B.kind === 'caiman') q.caiman = 1;
+    else if (B.kind === 'elespanto') { q.final = 1; this.ending(); }
+    else if (B.kind === 'sombreron') { q.sombreron = 1; P.armorMul = 0.85; R.score += 80; }
+    else if (B.kind === 'silbon') { q.silbon = 1; P.speedMul = 1.15; R.score += 80; }
+    this.makeNpcs();
+    R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0) + (q.madre ? 1 : 0) + (q.caiman ? 1 : 0) + (q.final ? 1 : 0); R.score += 120;
+    if (!ab) { P.hp = P.maxHp; this.write(); }
+    else {
+    P.abilities[ab] = true; P.steal(ab);
+    P.hp = P.maxHp; G.world.fogTarget = 1;
+    G.onBossReward && G.onBossReward(ab);
+    this.write();
+    }
+  },
+
+  // mitos que se pelean: lleva a un jefe al territorio de otro mito vivo y se atacan entre ellos
+  updateRival(P, dt) {
+    const R = G.run, q = R.quest, B = G.boss;
+    const lairs = { patasola: [SPOTS.lair, q.kid >= 2], mohan: [SPOTS.mohan, q.mohan], tunda: [SPOTS.tunda, q.tunda], madremonte: [SPOTS.madre, q.madre], caiman: [SPOTS.caiman, q.caiman] };
+    R.rivalDone = R.rivalDone || {};
+    if (B && !B.dead && B.introT <= 0 && !R.rival && lairs[B.kind]) {
+      for (const k in lairs) {
+        const [L, done] = lairs[k];
+        if (k === B.kind || done || R.rivalDone[k]) continue;
+        if (Math.hypot(B.x - L.x, B.y - L.y) < 22 * M) {
+          const r = BOSSES[k].create(L.x, L.y, this.lv());
+          r.introT = 1.2; r.rival = true; G.enemies.push(r); R.rival = r; R.rivalDone[k] = 1; R.duelT = 1.5;
+          Audio.play('roar', { f: 70 }); FX.shake(0.5); FX.flash('255,120,60', 0.2);
+          G.tut.rivals = true;
+          break;
+        }
       }
     }
-    if (B && B.dead && B.deathT > 3) { G.enemies.splice(G.enemies.indexOf(B), 1); G.boss = null; }
+    const r = R.rival; if (!r) return;
+    if (r.dead) {
+      // si tú lo rematas, cuenta como vencido
+      if (!r.fled && !r.rewarded) { r.rewarded = true; this.rewardBoss(r, P); }
+      if (r.deathT > 3) { const i = G.enemies.indexOf(r); if (i >= 0) G.enemies.splice(i, 1); R.rival = null; }
+      return;
+    }
+    const foe = B && !B.dead ? B : null;
+    if (!foe) { this.fleeRival(r); return; }
+    const d = Math.hypot(foe.x - r.x, foe.y - r.y);
+    if (d < 18 * M) {
+      // se encaran y se dan duro; mientras, te atacan menos
+      r.face = Math.atan2(foe.y - r.y, foe.x - r.x);
+      r.cd = Math.max(r.cd, 0.4); if (Math.random() < 0.6) foe.cd = Math.max(foe.cd, 0.3);
+      if (d > 4 * M) { r.vx += Math.cos(r.face) * 200 * dt; r.vy += Math.sin(r.face) * 200 * dt; }
+      R.duelT -= dt;
+      if (R.duelT <= 0 && d < 7 * M) {
+        R.duelT = 1.1;
+        const [a, v] = Math.random() < 0.5 ? [r, foe] : [foe, r];
+        v.hp -= v.maxHp * 0.045; v.hitFlash = 0.15;
+        const ang = Math.atan2(v.y - a.y, v.x - a.x);
+        v.vx += Math.cos(ang) * 260; v.vy += Math.sin(ang) * 260;
+        FX.slash(v.x, v.y, ang, 2.2, v.r + 40, 1, 'red', 0.25, 1.6); FX.shake(0.3); Audio.at('hit', v, { heavy: true }); Audio.at('roar', a, { f: 90 });
+        FX.burst(v.x, v.y, 14, { type: 'spark', col: 'gold', smin: 80, smax: 260, lmin: 0.2, lmax: 0.5 });
+        if (foe.hp <= 1) { foe.hp = 1; }
+      }
+    }
+    if (r.hp < r.maxHp * 0.35) this.fleeRival(r);
+  },
+  fleeRival(r) {
+    if (r.dead) return;
+    r.dead = true; r.fled = true; r.deathT = 0;
+    Audio.at('scream', r); FX.burst(r.x, r.y, 30, { type: 'ecto', col: 'purple', smin: 60, smax: 220, lmin: 0.4, lmax: 0.9 });
   },
 
   // remolino de exploración: levanta piedras del fondo y abre paso por el río un rato
@@ -639,6 +732,77 @@ export const Explore = {
       if (f.stepT <= 0 && sp) { f.stepT = 0.45; Audio.at('thump', f, { g: 0.25 }); Audio.at('creak', f); }
     } else { f.vx = f.vy = 0; f.anim = 'Idle_Talking_Loop'; }
     if (toL < 3 * M && d < 16 * M) this.spawnTunda(f.x, f.y, false);
+  },
+  updateSilbon(P, dt, q) {
+    const R = G.run, z = this.world.zoneAt(P.x, P.y);
+    const open = z === 'paramo' || z === 'rio' || z === 'cementerio' || z === 'cafetal' || z === 'cueva';
+    if (q.silbon || G.boss || !G.isNight || R.nights < 2) { R.silb = null; return; }
+    if (!R.silb) {
+      if (open && Math.random() < dt / 40) { R.silb = { n: 0, t: 0, a: Math.random() * 6.28 }; }
+      return;
+    }
+    const S = R.silb;
+    if (Math.hypot(P.x / M - P0.x, P.y / M - P0.y) < P0.r) { R.silb = null; return; }
+    S.t -= dt;
+    if (S.t <= 0) {
+      const vol = [1, 0.7, 0.45, 0.22][S.n];
+      if (vol === undefined) {
+        // apareció: detrás de ti
+        const a = -(G.camYaw || 0) + Math.PI / 2;
+        this.spawnBossAt('silbon', P.x + Math.cos(a) * 6 * M, P.y + Math.sin(a) * 6 * M);
+        R.silb = null; return;
+      }
+      const d = (1 - vol) * 8 + 5; // la dirección se acerca, pero el sonido baja
+      Audio.at('silbido', { x: P.x + Math.cos(S.a) * d * M, y: P.y + Math.sin(S.a) * d * M }, { g: vol });
+      S.n++; S.t = 6;
+    }
+  },
+  // la mula: viaje rápido que se asusta si hay un mito cerca
+  updateMule(P, dt) {
+    const m = G.mule, W = this.world;
+    if (!m) return;
+    if (P.riding) {
+      m.x = P.x; m.y = P.y; m.face = P.face; m.vx = P.vx; m.vy = P.vy;
+      // se asusta: te tumba y vuelve al establo
+      const scare = G.enemies.some((e) => !e.dead && e.spawnT <= 0 && Math.hypot(e.x - P.x, e.y - P.y) < (e.boss ? 16 : 9) * M);
+      if (scare || P.dead) {
+        P.riding = false; m.state = 'flee'; m.t = 0;
+        if (!P.dead) { P.stun(0.9); P.vx = -Math.cos(P.face) * 260; P.vy = -Math.sin(P.face) * 260; P.hp -= 5; }
+        Audio.play('growl'); Audio.play('thump'); FX.shake(0.4);
+      } else if (Input.peek('block', 0.15) || Input.peek('attack', 0.15) || Input.peek('dodge', 0.15)) {
+        Input.buffered('block'); Input.buffered('attack'); Input.buffered('dodge');
+        P.riding = false; m.state = 'idle'; Audio.play('ui');
+      }
+      return;
+    }
+    const d = Math.hypot(P.x - m.x, P.y - m.y);
+    if (m.state === 'flee' || (m.state === 'idle' && Math.hypot(m.x - SPOTS.establo.x, m.y - SPOTS.establo.y) > 60 * M)) {
+      m.state = 'flee';
+      const H = SPOTS.establo, a = Math.atan2(H.y - m.y, H.x - m.x);
+      m.vx = Math.cos(a) * 230; m.vy = Math.sin(a) * 230; m.face = a;
+      const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt;
+      if (W.walkable(nx, ny)) { m.x = nx; m.y = ny; } else { m.x = H.x; m.y = H.y; }
+      if (Math.hypot(H.x - m.x, H.y - m.y) < 2 * M) { m.state = 'idle'; m.vx = m.vy = 0; }
+      return;
+    }
+    m.vx = m.vy = 0;
+    // subirse: quedarse quieto al lado de la mula
+    if (d < 2.4 * M && Math.hypot(P.vx, P.vy) < 15 && P.state === 'move' && !G.boss) {
+      m.mountT = (m.mountT || 0) + dt;
+      if (m.mountT > 1) { m.mountT = 0; P.riding = true; P.x = m.x; P.y = m.y; Audio.play('select'); G.tut.mule = true; }
+    } else m.mountT = 0;
+  },
+  // pista sin texto: qué poder de exploración sirve aquí (se ilumina el botón)
+  updateHint(P) {
+    const W = this.world, A = P.abilities || {};
+    let h = null;
+    if (!P.riding && !(P.charges > 0 && P.stolen)) {
+      if (A.remolino) for (let i = 0; i < 8 && !h; i++) { const a = i * 0.785; if (W.cell(P.x + Math.cos(a) * 5 * M, P.y + Math.sin(a) * 5 * M) === 2 && W.depthAt(P.x + Math.cos(a) * 5 * M, P.y + Math.sin(a) * 5 * M) > 0.35 && !this.world.inWater(P.x, P.y)) h = 'spiral'; }
+      if (!h && A.doble && this.door && !this.door.open && Math.hypot(P.x - SPOTS.plates.x, P.y - SPOTS.plates.y) < 9 * M) h = 'twins';
+      if (!h) for (const g of this.gates2) if (!g.open && A[g.need] && Math.hypot(P.x - g.obj.x, P.y - g.obj.y) < 7 * M) h = g.need === 'raices' ? 'roots' : 'charge';
+      if (!h && A.salto) { const fx = Math.cos(P.face), fy = Math.sin(P.face); for (let d = 1; d <= 3 && !h; d++) if (W.cell(P.x + fx * d * M, P.y + fy * d * M) === 3 || W.cell(P.x + fx * d * M, P.y + fy * d * M) === 2) h = 'leap'; }
+    }
+    G.hintAb = h;
   },
   spawnBossAt(kind, x, y) {
     const R = G.run;

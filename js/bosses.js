@@ -836,8 +836,64 @@ KINDS.elespanto = {
   drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'gold', 5, 0.45, 3, a); },
 };
 
+// ======================= MITOS SECRETOS =======================
+const SB = {};
+SB.latigo = {
+  color: 'red', wind: 0.55, act: 0.14, rec: 0.55, dmg: 15, kb: 240, track: 7,
+  shape: { type: 'line', len: 300, w: 26 },
+  act_(e, a) { Audio.at('swing', e, { heavy: true }); FX.slash(e.x + Math.cos(a.ang) * 150, e.y + Math.sin(a.ang) * 150, a.ang, 0.4, 160, 1, 'red', 0.18, 1); },
+  hits: (e, a, P) => distSeg(P.x, P.y, e.x, e.y, e.x + Math.cos(a.ang) * 300, e.y + Math.sin(a.ang) * 300) < 13 + P.r,
+};
+SB.sombrerazo = {
+  color: 'white', wind: 0.7, act: 0.1, rec: 0.6, dmg: 14, kb: 200, track: 6,
+  shape: { type: 'line', len: 260, w: 30 },
+  act_(e, a) { Audio.at('whirl', e); projectile({ x: e.x + Math.cos(a.ang) * 20, y: e.y + Math.sin(a.ang) * 20, vx: Math.cos(a.ang) * 330, vy: Math.sin(a.ang) * 330, r: 16, dmg: 14 * e.dmgMul, owner: e, trail: 'pale', color: 'white', life: 1.6 }); },
+};
+KINDS.sombreron = {
+  r: 18, hp: 900, speed: 120, mass: 4, poise: 150, cd: [0.6, 1.2], phases: [0.5], icon: 'skull', actFriction: 2.5,
+  init(e) {},
+  intro(e) { if (!e.roared && e.introT < 2.2) { e.roared = true; Audio.at('roar', e, { f: 70 }); FX.shake(0.4); } e.face = angTo(e, P_()); },
+  onPhase(e) { Audio.at('roar', e, { f: 60 }); for (let i = 0; i < 2; i++) spawnEnemy('perro', e.x + rand(-60, 60), e.y + rand(-60, 60), { hp: 1, dmg: e.dmgMul, wind: 1 }, { spawnT: 0.6 }); e.speed *= 1.15; },
+  ai(e, dt) {
+    const d = steer(e, dt, e.cd > 0.3 ? 170 : 90, e.speed, 0.6);
+    if (e.cd > 0) return;
+    if (d < 85) beginAttack(e, PS.zarpazo);
+    else if (d < 300) beginAttack(e, Math.random() < 0.6 ? SB.latigo : CA.embestida);
+    else beginAttack(e, SB.sombrerazo);
+  },
+  draw() {}, drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'red', 4, 0.4, 2.5, a); },
+};
+SB.costal = {
+  color: 'red', wind: 0.8, act: 0.15, rec: 0.7, dmg: 22, kb: 320, track: 10, ringAt: 'target',
+  shape: { type: 'circle', r: 80, at: 'target' },
+  act_(e, a) { Audio.at('thump', e, { g: 0.9 }); FX.shake(0.4); FX.burst(a.tx, a.ty, 20, { type: 'dust', smin: 40, smax: 160, lmin: 0.3, lmax: 0.7, zmin: 2, zmax: 4, grow: 10 }); },
+  hits: (e, a, P) => a.t < 0.1 && circleHit(a.tx, a.ty, 80, P),
+};
+SB.silbido = {
+  color: 'gold', wind: 1.0, act: 0.3, rec: 0.8, dmg: 9, kb: 260, stunP: 0.6, track: 4, steal: 'alarido',
+  shape: { type: 'arc', range: 170, arc: 1.4 },
+  act_(e) { Audio.at('silbido', e, { g: 0.6 }); FX.shake(0.2); for (let i = 0; i < 3; i++) FX.ring(e.x, e.y, e.r, 190, 0.4 + i * 0.1, 'gold', 3); },
+  hits: (e, a, P) => arcHit(e, a, P, e.r + 170, 1.5),
+};
+KINDS.silbon = {
+  r: 17, hp: 950, speed: 100, mass: 4, poise: 160, cd: [0.7, 1.3], phases: [0.5], icon: 'skull', actFriction: 2.5,
+  init(e) {},
+  intro(e) { if (!e.roared && e.introT < 2.2) { e.roared = true; Audio.at('silbido', e, { g: 0.2 }); FX.shake(0.3); } e.face = angTo(e, P_()); },
+  onPhase(e) { Audio.at('silbido', e, { g: 0.9 }); e.windMul = e.baseWind * 0.85; },
+  ai(e, dt) {
+    const d = steer(e, dt, e.cd > 0.3 ? 150 : 70, e.speed, 0.5);
+    if (e.cd > 0) return;
+    if (d < 90) beginAttack(e, Math.random() < 0.5 ? TU.molinillo : PS.zarpazo);
+    else if (d < 200) beginAttack(e, Math.random() < 0.5 ? SB.silbido : SB.costal);
+    else beginAttack(e, SB.costal);
+  },
+  draw() {}, drawAdd(e, c, a) { eyes(c, { x: e.x, y: e.y, face: e.face, r: e.r }, 'pale', 3, 0.4, 2, a); },
+};
+
 export const BOSSES = {
   elespanto: bossFactory('elespanto'),
+  sombreron: bossFactory('sombreron'),
+  silbon: bossFactory('silbon'),
   patasola: bossFactory('patasola'),
   mohan: bossFactory('mohan'),
   madremonte: bossFactory('madremonte'),

@@ -304,9 +304,10 @@ export class Campesino extends Char {
     this.attackKey = 0;
   }
   sync(p, dt) {
-    this.place(p.x, p.y, p.face, p.leap ? p.leap.h * S : 0);
+    this.place(p.x, p.y, p.face, p.leap ? p.leap.h * S : p.riding ? 0.62 : 0);
     this.mat.userData.U.uFlash.value = p.hitFlash > 0 ? 0.7 : 0;
-    if (p.dead) this.play('Death01', { once: true, fade: 0.25 });
+    if (p.riding && !p.dead) this.play('Sitting_Idle_Loop', { fade: 0.2 });
+    else if (p.dead) this.play('Death01', { once: true, fade: 0.25 });
     else if (p.state === 'hurt') this.play('Hit_Chest', { once: true, fade: 0.08, ts: 1.2 });
     else if (p.state === 'stun') this.play('Hit_Head', { once: true, fade: 0.1, ts: 0.6 });
     else if (p.state === 'dodge') this.play('Roll', { once: true, fade: 0.08, ts: 3.6, offset: 0.12, key: 'roll' + p.dodgeT0 });
@@ -536,6 +537,35 @@ export class Caiman extends Char {
   }
 }
 
+// ---------- mitos secretos ----------
+export class Sombreron extends Char {
+  constructor() {
+    super('hombre', { mode: 1, shirt: 0x141018, pants: 0x0c0a0e, shoes: 0x0a0806, sleeve: 0.55, tint: 0x3a2a24 }, ['barba'], 1.2);
+    const head = bonePosM(this.B, 'Head');
+    const h = sombrero('negro'); h.scale.set(2.6, 1.6, 2.6);
+    attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.02, head.z], [-0.12, 0, 0]);
+    this.extras.push(h.material);
+    const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, 0.9, 5), new THREE.MeshStandardMaterial({ color: 0x2a1a10 }));
+    const hr = bonePosM(this.B, 'hand_r'); attachAt(this.model, this.bones.hand_r, whip, [hr.x, hr.y - 0.45, hr.z]);
+    this.eyes = glowEyes(this.B, 0xff3020, 0.1);
+  }
+  sync(e, dt) { Espanto.prototype.sync.call(this, e, dt); }
+}
+export class Silbon extends Char {
+  constructor() {
+    super('hombre', { mode: 1, shirt: 0x3a3428, pants: 0x2a2620, shoes: 0x1a1612, sleeve: 0.3, tint: 0x8a7a6a }, [], 1.25);
+    this.model.scale.set(1.0, 1.55, 1.0);
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0x6a5a40, roughness: 1 }));
+    const sp = bonePosM(this.B, 'spine_03'); attachAt(this.model, this.bones.spine_03, sack, [sp.x, sp.y + 0.05, sp.z - 0.25]);
+    sack.scale.set(1, 1.3, 0.9);
+    const head = bonePosM(this.B, 'Head');
+    const h = sombrero('aguadeño'); attachAt(this.model, this.bones.Head, h, [head.x, this.B.dims.maxY - 0.04, head.z], [-0.15, 0, 0]);
+    this.extras.push(h.material);
+    this.eyes = glowEyes(this.B, 0xd8e8ff, 0.09);
+  }
+  sync(e, dt) { Espanto.prototype.sync.call(this, e, dt); }
+}
+
 // ---------- Ánima: el mismo cuerpo, translúcido ----------
 export class Anima extends Char {
   constructor(e) {
@@ -630,4 +660,23 @@ export class Placeholder {
   }
   sync(e) { this.root.position.set(e.x * S, groundH(e.x, e.y) + e.r * S * 2.1, e.y * S); this.root.visible = !e.dead || e.deathT < 0.5; }
   dispose() { R3.scene.remove(this.root); }
+}
+
+// ---------- la mula (hecha con primitivas, como el perro) ----------
+export class Mula extends Perro {
+  constructor() {
+    super();
+    const hide = new THREE.MeshStandardMaterial({ color: 0x5a4430, roughness: 0.95 });
+    this.root.traverse((o) => { if (o.isMesh) o.material = hide; });
+    this.mat = hide;
+    for (const g of this.eyes) g.visible = false;
+    for (const z of [0.06, -0.06]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.26, 4), hide); ear.position.set(-0.04, 0.2, z); ear.rotation.x = z > 0 ? 0.25 : -0.25; this.head.add(ear); }
+    const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.36), new THREE.MeshStandardMaterial({ color: 0x8a2a1a, roughness: 0.8 })); saddle.position.set(0, 0.74, 0); this.root.add(saddle);
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.04), new THREE.MeshStandardMaterial({ color: 0x1a120c })); mane.position.set(0.36, 0.8, 0); mane.rotation.z = -0.6; this.root.add(mane);
+  }
+  sync(e, dt) {
+    super.sync(e, dt);
+    this.root.scale.setScalar(1.9);
+    this.root.visible = true;
+  }
 }

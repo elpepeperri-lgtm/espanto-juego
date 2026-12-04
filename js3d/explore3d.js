@@ -233,7 +233,11 @@ export function drawExploreHUD(c) {
   if (pp && R.shopT > 0.15) prog(R.shopT, 1.2, '#ffd060', 'coin', pp.x, pp.y);
   // pista del salto: si ya lo tiene, el botón robado muestra el salto en gris
   const B = L.btn.stolen;
-  if (P.abilities && P.abilities.salto && !(P.charges > 0 && P.stolen)) ic(c, 'leap', B.x, B.y, B.r * 0.5, 'rgba(255,230,160,0.75)');
+  if (G.hintAb) {
+    const k = (G.realTime * 1.8) % 1;
+    ic(c, G.hintAb, B.x, B.y, B.r * 0.55, '#ffe2a8');
+    c.strokeStyle = `rgba(255,215,110,${1 - k})`; c.lineWidth = 3; c.beginPath(); c.arc(B.x, B.y, B.r + k * 22 * u, 0, Math.PI * 2); c.stroke();
+  } else if (P.abilities && P.abilities.salto && !(P.charges > 0 && P.stolen)) ic(c, 'leap', B.x, B.y, B.r * 0.45, 'rgba(255,230,160,0.4)');
   // botón del mapa
   const MB = L.tog.map;
   c.fillStyle = 'rgba(12,16,26,0.42)'; c.beginPath(); c.arc(MB.x, MB.y, MB.r, 0, Math.PI * 2); c.fill();

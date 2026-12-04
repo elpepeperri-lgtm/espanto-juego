@@ -419,9 +419,12 @@ export const STOLEN = {
   },
 };
 export function useStolen(p) {
-  const S = STOLEN[p.stolen];
+  // con fusión sale primero el ataque viejo y al terminar, el nuevo
+  const first = p.fusion ? p.fusion[0] : p.stolen;
+  const S = STOLEN[first];
   if (!S) return;
-  p.charges--; p.stolenUse = p.stolen; p.state = 'stolen'; p.t = 0;
+  if (p.fusion) { p.fusionNext = p.fusion[1]; p.fusion = null; Audio.play('slowmo'); }
+  p.charges--; p.stolenUse = first; p.state = 'stolen'; p.t = 0;
   p.stopBlock && p.stopBlock();
   S.start(p);
   if (p.charges <= 0) p.stolen = p.stolen; // se conserva el ícono apagado

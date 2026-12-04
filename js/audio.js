@@ -170,6 +170,11 @@ const SFX = {
   kick(t, p) { tn(t, 0.18, { f: 140, f2: 45, g: 0.9, pan: p }); nz(t, 0.12, { ft: 'lowpass', f: 900, g: 0.5, pan: p }); },
   crack(t, p) { for (let i = 0; i < 6; i++) nz(t + i * 0.04, 0.05, { f: 1200 + i * 300, q: 3, g: 0.2, pan: p }); nz(t + 0.2, 0.5, { ft: 'lowpass', f: 700, f2: 150, g: 0.5, pan: p }); },
   finisher(t) { tn(t, 0.8, { f: 70, f2: 30, g: 1 }); nz(t, 0.12, { ft: 'highpass', f: 2500, g: 0.7 }); [523, 659, 784, 1047].forEach((f, i) => tn(t + 0.1 + i * 0.05, 1.0, { f, type: 'triangle', g: 0.08 })); },
+  silbido(t, p, o) {
+    // la escala del Silbón: do re mi fa sol la si
+    const g = (o.g ?? 0.5) * 0.18;
+    [523, 587, 659, 698, 784, 880, 988].forEach((f, i) => tn(t + i * 0.16, 0.2, { f, f2: f * 1.02, type: 'sine', g, pan: p, a: 0.03 }));
+  },
   victory(t) { [440, 523, 659, 880, 1047].forEach((f, i) => tn(t + i * 0.13, 1.4, { f, type: 'triangle', g: 0.12, a: 0.02 })); },
   gameover(t) { [330, 262, 220, 165].forEach((f, i) => tn(t + i * 0.28, 1.1, { f, type: 'triangle', g: 0.13, a: 0.02 })); },
 };

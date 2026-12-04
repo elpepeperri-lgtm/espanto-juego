@@ -173,7 +173,11 @@ function drawControls(c) {
         c.restore();
         c.strokeStyle = `rgba(255,205,80,${0.7 + 0.3 * p})`; c.lineWidth = 3;
         c.beginPath(); c.arc(B.x, B.y, B.r, 0, TAU); c.stroke();
-        icon(c, STOLEN[P.stolen].icon, B.x, B.y, s * 1.05, '#ffd76a');
+        if (P.fusion) {
+          c.strokeStyle = `rgba(190,120,255,${0.6 + 0.4 * p})`; c.lineWidth = 3; c.beginPath(); c.arc(B.x, B.y, B.r + 4, 0, TAU); c.stroke();
+          icon(c, STOLEN[P.fusion[0]].icon, B.x - s * 0.5, B.y, s * 0.7, '#e0b0ff');
+          icon(c, STOLEN[P.fusion[1]].icon, B.x + s * 0.5, B.y, s * 0.7, '#ffd76a');
+        } else icon(c, STOLEN[P.stolen].icon, B.x, B.y, s * 1.05, '#ffd76a');
         for (let i = 0; i < P.maxCharges; i++) {
           const a = -Math.PI / 2 + (i - (P.maxCharges - 1) / 2) * 0.42;
           c.fillStyle = i < P.charges ? '#ffd76a' : 'rgba(255,255,255,0.2)';

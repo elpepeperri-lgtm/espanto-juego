@@ -71,6 +71,7 @@ export class Player {
 
   hurt(dmg, ang, kb) {
     if (this.dead) return;
+    dmg *= this.armorMul ?? 1;
     this.hp -= dmg;
     this.state = 'hurt'; this.t = 0; this.invuln = 0.6; this.hitFlash = 0.18;
     this.vx = Math.cos(ang) * kb; this.vy = Math.sin(ang) * kb;
@@ -90,7 +91,12 @@ export class Player {
 
   steal(id) {
     if (this.stolen === id) this.charges = Math.min(this.maxCharges, this.charges + 1);
-    else { this.stolen = id; this.charges = 1; }
+    else {
+      // fusión: si ya tenías otro ataque cargado, los dos se combinan en uno
+      this.fusion = this.stolen && this.charges > 0 ? [this.stolen, id] : null;
+      if (this.fusion) { FX.ring(this.x, this.y, 10, 130, 0.8, 'purple', 6); Audio.play('steal', { delay: 0.12 }); G.tut.fusion = true; }
+      this.stolen = id; this.charges = 1;
+    }
     this.stolenReady = 1;
     G.layout && (G.layout.btn.stolen.pt = G.realTime);
     Audio.play('steal');
@@ -98,7 +104,20 @@ export class Player {
     G.tut.stole = true;
   }
 
+  // segunda mitad de la fusión: el otro ataque sale donde terminó el primero, con una explosión
+  fireFusion() {
+    const F = this.fusionNext;
+    this.fusionNext = null;
+    if (!F || !STOLEN[F]) return;
+    this.state = 'stolen'; this.stolenUse = F; this.t = 0;
+    STOLEN[F].start(this);
+    for (const e of G.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(e.x - this.x, e.y - this.y) < 115 + e.r) hitEnemy(e, 30 * this.dmgMul, angTo(this, e), 320, { heavy: true, melee: false });
+    FX.ring(this.x, this.y, 10, 120, 0.5, 'purple', 7); FX.ring(this.x, this.y, 10, 90, 0.4, 'gold', 5); FX.shake(0.5); FX.flash('190,120,255', 0.25);
+    Audio.play('boom'); G.onBlast && G.onBlast(this.x, this.y);
+  }
+
   update(dt) {
+    if (this.fusionNext && this.state === 'move' && !this.dead) this.fireFusion();
     if (this.invuln > 0) this.invuln -= dt;
     if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.parryGlow > 0) this.parryGlow -= dt * 3;
@@ -115,18 +134,19 @@ export class Player {
 
     switch (this.state) {
       case 'move': {
-        const wantBlock = Input.isHeld('block');
+        const wantBlock = !this.riding && Input.isHeld('block');
         if (wantBlock && !this.blocking) this.startBlock();
         else if (!wantBlock && this.blocking) this.stopBlock();
-        if (Input.peek('dodge', 0.15) && this.st >= DODGE_COST * 0.5) { Input.buffered('dodge'); this.startDodge(); break; }
-        if (Input.buffered('stolen', 0.15)) {
+        if (!this.riding && Input.peek('dodge', 0.15) && this.st >= DODGE_COST * 0.5) { Input.buffered('dodge'); this.startDodge(); break; }
+        if (!this.riding && Input.buffered('stolen', 0.15)) {
           if (this.charges > 0 && this.stolen) { useStolen(this); break; }
         }
-        if (Input.buffered('attack', 0.2)) { this.startAttack(Input.isHeld('run') && Math.hypot(this.vx, this.vy) > 165 ? 3 : 0); break; }
+        if (!this.riding && Input.buffered('attack', 0.2)) { this.startAttack(Input.isHeld('run') && Math.hypot(this.vx, this.vy) > 165 ? 3 : 0); break; }
         let sp = WALK;
         const running = Input.isHeld('run') && mag > 0.2 && !this.blocking && this.st > 1;
         if (running) { sp = RUN; this.st -= 16 * dt; this.stDelay = 0.35; }
         if (this.blocking) sp = BLOCK_SPEED;
+        if (this.riding) { sp = (running ? RUN : WALK) * 2.1; if (this.blocking) this.stopBlock(); }
         sp *= this.speedMul * wMul;
         const tvx = mx * sp, tvy = my * sp;
         // barro: con poco agarre se resbala
@@ -221,7 +241,9 @@ export class Player {
         this.t += dt;
         S.update && S.update(this, dt);
         friction = this.leap ? 0 : 10;
-        if (this.t >= S.dur) { this.state = 'move'; this.leap = null; }
+        if (this.t >= S.dur) {
+          this.state = 'move'; this.leap = null;
+        }
         break;
       }
       case 'dead': {

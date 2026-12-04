@@ -68,11 +68,19 @@
   - **F · El cementerio y El Espanto:** el cementerio está al sur, pasando la quebrada ancha por los islotes (con el Salto). Tiene cerca, tumbas y cruces, y una barricada que rompe la Embestida. Con los cinco mitos vencidos, de noche, **El Espanto** sale en el centro: gigante, con sombrerón y ojos dorados. Usa los ataques de los cinco mitos (los dorados se roban con parry), llama espantos, ánimas y perros, y se acelera en cada fase.
   - **Final sin texto:** amanece, aparecen los íconos de los seis vencidos y un trofeo, y luego se sigue jugando libre.
   - Peleas de jefe en el mundo abierto: el anillo de espinas de la Madremonte se centra donde empieza la pelea.
+- 2026-12-04 · **Sorpresas que faltaban:**
+  - **Fusión de ataques:** si robas un ataque teniendo otro cargado, se combinan; el botón muestra los dos íconos con un anillo morado. Sale el primero y, donde termina, el segundo con una explosión (por ejemplo, Salto + Remolino: caes dentro de un remolino).
+  - **Variedad:** de noche salen encuentros distintos, nunca el mismo dos veces seguidas: manada de perros, procesión de ánimas en fila, espanto con fuegos, mezcla, enjambre de fuegos fatuos, espanto élite (más vida, más monedas) o una pareja al azar. En la noche de ánimas, cerca del cementerio salen espantos.
+  - **Mitos que se pelean:** si llevas a un jefe al territorio de otro mito vivo (por ejemplo, el Mohán hasta el Caimán), sale el otro y se atacan entre ellos. El rival huye cuando queda débil, y si lo rematas tú, cuenta como vencido.
+  - **El Sombrerón** (secreto): de noche en el puente, si llevas 120 monedas o más. Tiene sombrero gigante, látigo, sombrero lanzado y perros. Al vencerlo recibes un 15 % menos de daño.
+  - **El Silbón** (secreto): desde la tercera noche, en el páramo, el río, el cafetal, la cueva o el cementerio. Su silbido (do-re-mi-fa-sol-la-si) suena fuerte lejos y bajito cuando ya está cerca; al cuarto silbido aparece detrás. Es alto y flaco, con costal, y su silbido dorado se puede robar. Al vencerlo eres un 15 % más rápido.
+  - **La mula:** en el establo del pueblo. Quedarse a su lado un segundo la monta; corre el doble. Si hay un mito cerca se asusta, te tumba y vuelve sola al establo. Atacar, bloquear o esquivar te bajan.
+  - **Pistas sin texto:** cuando un poder de exploración sirve donde estás (río, losas, muro, barricada o barranco), el botón robado se ilumina con su ícono.
+- 2026-12-04 · El link principal (`/`) ahora abre el juego 3D. La versión 2D quedó en `clasico.html`.
 
 ## Pendiente (en este orden)
-1. Sorpresas que faltan: variedad en las peleas, fusión de ataques, mitos que se pelean, el Sombrerón, el Silbón y la mula.
-2. Balance y pulido para que no sea aburrido; rendimiento en el teléfono.
-3. Al final, con el juego completo, el .ipa (Capacitor + GitHub Actions + Sideloadly).
+1. Balance y rendimiento en el teléfono (ajustar con lo que reportes al jugar).
+2. Al final, con el juego completo, el .ipa (Capacitor + GitHub Actions + Sideloadly).
 
 ## Notas técnicas
 - Los cuerpos UBC usan un esqueleto estilo Unreal (`root`, `pelvis`, `spine_01`…). La GLB de animaciones de Godot usa otro esqueleto (`DEF-…`). Solución: convertir la FBX "Unreal" de la UAL a GLB en el navegador.
