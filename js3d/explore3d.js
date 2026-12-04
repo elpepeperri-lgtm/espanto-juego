@@ -74,6 +74,38 @@ export function updateFord3d(dt) {
   stones.count = n; stones.instanceMatrix.needsUpdate = true;
 }
 
+// ---------- trapiche: losas, puerta y dobles ----------
+let trap = null;
+export function updateTrapiche3d() {
+  const W = G.world, X = Explore;
+  if (!trap) {
+    trap = { plates: [], doubles: [] };
+    for (const p of X.plates || []) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0x5a5650, emissive: 0x6a2aa0, emissiveIntensity: 0, roughness: 0.8 }));
+      m.position.set(p.x / M, W.height(p.x, p.y) + 0.05, p.y / M); m.receiveShadow = true; R3.scene.add(m); trap.plates.push(m);
+    }
+    const d = X.door;
+    if (d) {
+      const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 0.9 });
+      for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.2, 0.18), wood); b.position.set(-0.85 + i * 0.42, 1.1, 0); b.castShadow = true; g.add(b); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 0.22), wood); bar.position.y = 1.5; g.add(bar);
+      g.position.set(d.x / M, W.height(d.x, d.y), d.y / M); R3.scene.add(g); trap.door = g;
+    }
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xb070ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      sp.scale.set(1.2, 2, 1); sp.visible = false; R3.scene.add(sp); trap.doubles.push(sp);
+    }
+  }
+  (X.plates || []).forEach((p, i) => { trap.plates[i].material.emissiveIntensity = p.on ? 1.4 : 0.15 + 0.1 * Math.sin(G.realTime * 2 + i); });
+  if (trap.door) { const open = X.door && X.door.open; trap.door.position.y += ((open ? -2.4 : 0) + W.height(X.door.x, X.door.y) - trap.door.position.y) * 0.05; }
+  const D = G.doubles;
+  trap.doubles.forEach((sp, i) => {
+    const d = D && D[i];
+    sp.visible = !!d && d.t >= 0;
+    if (d) sp.position.set(d.x / M, W.height(d.x, d.y) + 1, d.y / M);
+  });
+}
+
 // ---------- huellas de una pata (en la capa del suelo, solo con el farol) ----------
 export function drawFootprints(c) {
   const P = G.player, F = G.footprints;
@@ -139,6 +171,8 @@ export function drawExploreHUD(c) {
     if (n.id === 'madre' && q.kid >= 3) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'heart', x, y, 7 * u, '#ff6070'); });
     if (n.id === 'kid' && q.kid < 2 && Math.hypot(n.x - P.x, n.y - P.y) < 14 * M) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'skull', x, y, 7 * u, '#ff8070'); });
     if (n.id === 'herrero' && n.offer) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, n.offer.which === 'filo' ? 'machete' : 'heart', x - 5 * u, y, 6 * u, n.offer.which === 'filo' ? '#e8eef8' : '#ff6070'); ic(c, 'coin', x + 6 * u, y, 5 * u, R.score >= n.offer.cost ? '#ffd060' : 'rgba(255,208,96,0.35)'); });
+    if (n.id === 'curandera' && n.offer) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, n.offer.which === 'reflejo' ? 'eye' : 'drop', x - 5 * u, y, 6 * u, n.offer.which === 'reflejo' ? '#8fe8ff' : '#70e080'); ic(c, 'coin', x + 6 * u, y, 5 * u, R.score >= n.offer.cost ? '#ffd060' : 'rgba(255,208,96,0.35)'); });
+    if (n.id === 'falsa' && Math.hypot(n.x - P.x, n.y - P.y) < 20 * M) bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'kid', x, y, 8 * u, '#ffe2a8'); });
     if (n.id === 'tendero') bubble(c, p.x, p.y - 10 * u, u, (x, y) => { ic(c, 'drop', x - 5 * u, y, 6 * u, '#ffa848'); ic(c, 'coin', x + 6 * u, y, 5 * u, '#ffd060'); });
   }
   // compra y descanso: anillo de progreso
@@ -148,6 +182,7 @@ export function drawExploreHUD(c) {
   };
   const pp = toScreen(P.x, P.y, 2.4);
   if (pp && R.restT > 0.15) prog(R.restT, 1.6, '#ffb060', 'home', pp.x, pp.y);
+  if (pp && R.healT > 0.15) prog(R.healT, 1.5, '#8fe8ff', 'eye', pp.x, pp.y);
   if (pp && R.smithT > 0.15) prog(R.smithT, 1.5, '#e8eef8', 'machete', pp.x, pp.y);
   if (pp && R.shopT > 0.15) prog(R.shopT, 1.2, '#ffd060', 'coin', pp.x, pp.y);
   // pista del salto: si ya lo tiene, el botón robado muestra el salto en gris
@@ -210,6 +245,7 @@ export function drawMap(c) {
   }
   // cofres secretos ya vistos
   if (!q.chest && seen(SPOTS.chest.x, SPOTS.chest.y)) { [x, y] = at(SPOTS.chest.x, SPOTS.chest.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
+  if (!q.chest3 && seen(SPOTS.chest3.x, SPOTS.chest3.y)) { [x, y] = at(SPOTS.chest3.x, SPOTS.chest3.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   if (!q.chest2 && seen(SPOTS.chest2.x, SPOTS.chest2.y)) { [x, y] = at(SPOTS.chest2.x, SPOTS.chest2.y); ic(c, 'star', x, y, 6 * u, '#ffd76a'); }
   // recodo del Mohán
   if (!q.mohan && seen(SPOTS.mohan.x, SPOTS.mohan.y)) { [x, y] = at(SPOTS.mohan.x, SPOTS.mohan.y); ic(c, 'wave', x, y, 7 * u, '#7fc8ff'); }

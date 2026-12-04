@@ -173,7 +173,7 @@ function machete() {
   shp.moveTo(0, -0.018); shp.lineTo(0.42, -0.026); shp.quadraticCurveTo(0.53, -0.024, 0.52, 0.012); shp.quadraticCurveTo(0.46, 0.034, 0.36, 0.03); shp.lineTo(0, 0.018);
   const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 0.004, bevelEnabled: false }), steel); blade.position.set(0.05, 0, -0.002);
   const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.13, 8), wood); handle.rotation.z = Math.PI / 2; handle.position.x = -0.01;
-  grp.add(blade, handle);
+  grp.add(blade, handle); grp.userData.steel = steel;
   return grp;
 }
 function farol() {
@@ -319,6 +319,8 @@ export class Campesino extends Char {
     if (p.state !== 'attack') this.attackKey++;
     this.mixer.update(dt);
     this.root.updateMatrixWorld(true);
+    // machete de oro (cofre del trapiche)
+    if (G.goldMachete && !this.gold) { this.gold = true; const st = this.machete.userData.steel; st.color.set(0xffc84a); st.emissive = new THREE.Color(0x6a4000); st.emissiveIntensity = 0.5; }
     const TL = p.lanternLost && G.thrownLantern;
     if (TL) {
       // el farol lanzado: vuela dando vueltas y queda ardiendo en el piso
@@ -436,6 +438,40 @@ export class Mohan extends Char {
     this.mixer.update(dt);
     this.root.visible = this.sink > -2.4 && (!e.dead || e.deathT < 2);
   }
+}
+
+// ---------- La Tunda: mujer con pata de palo; se disfraza de ánima ----------
+export class Tunda extends Char {
+  constructor() {
+    super('mujer', { mode: 2, shirt: 0x3a2030, sleeve: 0.35, tint: 0x5a3a2a, Y: [0.5, 0, 0, 1.43] }, ['pelo_largo'], 1.05);
+    for (const m of this.meshes) if (m !== this.B.body) { m.material = m.material.clone(); m.material.color = new THREE.Color(0x120a08); this.extras.push(m.material); }
+    // pierna izquierda de palo
+    const knee = bonePosM(this.B, 'calf_l');
+    if (this.bones.calf_l) {
+      this.bones.calf_l.scale.setScalar(0.001);
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, knee.y - 0.02, 7), new THREE.MeshStandardMaterial({ color: 0x5a3e24, roughness: 0.9 }));
+      attachAt(this.model, this.bones.thigh_l, peg, [knee.x, knee.y / 2, knee.z]);
+    }
+    this.eyes = glowEyes(this.B, 0xff2a1a, 0.12);
+    this.mask = new Anima({ female: true });
+    this.mask.root.visible = false;
+    for (const m of this.mask.meshes) m.castShadow = true; // la verdadera sí tiene sombra
+  }
+  sync(e, dt) {
+    const dis = !!e.disguised;
+    this.root.visible = !dis && (!e.dead || e.deathT < 2.5);
+    this.mask.root.visible = dis;
+    if (dis) { this.mask.sync(e, dt); return; }
+    this.place(e.x, e.y, e.face);
+    this.mat.userData.U.uFlash.value = e.hitFlash > 0 ? 0.6 : 0;
+    const a = e.atk;
+    if (e.dead) this.play('Death01', { once: true, fade: 0.2 });
+    else if (e.state === 'stun') this.play('Hit_Head', { once: true, ts: 0.6, key: 'st' + e.stunT });
+    else if (a) this.play(a.def.steal ? 'Spell_Simple_Shoot' : a.phase === 'wind' ? 'Sword_Idle' : 'Punch_Cross', { once: true, ts: a.phase === 'wind' ? 0.9 : 2, key: a.def.wind + a.phase });
+    else this.locomotion(e, 40, 100, 200, 'Idle_Loop');
+    this.mixer.update(dt);
+  }
+  dispose() { super.dispose(); this.mask.dispose(); }
 }
 
 // ---------- Ánima: el mismo cuerpo, translúcido ----------

@@ -57,6 +57,11 @@
     - Al darle a jugar desde el título se perdía la gente del pueblo; corregido.
     - Con árboles detrás, la cámara sube en vez de pegarse a la cara.
     - El agua se ve azul de día.
+- 2026-12-04 · **Fase C (cafetal):**
+  - **La Tunda:** de noche aparece al borde del cafetal disfrazada de la madre, llamándote con el ícono del niño. Se le nota que no tiene sombra y su "toc, toc" de pata de palo. Si la sigues te lleva a su guarida en las terrazas y te embosca; si la golpeas antes, se descubre aturdida. En 3D es una mujer con pata de palo y ojos rojos, que en la pelea se disfraza de ánima (la verdadera sí tiene sombra). Al vencerla se aprenden los **Dobles**.
+  - **Trapiche:** tres losas de piedra y una puerta en un cerco. Con los Dobles (botón robado sin cargas, cerca de las losas) tres copias moradas pisan las tres a la vez y la puerta baja. Adentro está el **machete de oro** (+30 % de daño, se ve dorado).
+  - **Curandera:** llega al pueblo tras vencer a la Tunda. Mejora el parry (+0,04 s de ventana) o da vida al hacer parry (+6), por 40 y 70 monedas.
+  - El cafetal está en terrazas: hace falta el Salto para subir.
 
 ## Pendiente (en este orden)
 1. Pulir la fase A en el teléfono (rendimiento con el mundo grande).

@@ -26,6 +26,11 @@ export const SPOTS = {
   chest2: { x: 334 * M, y: 150 * M },
   mohan: { x: 288 * M, y: 128 * M },
   herrero: { x: (P0.x + 8) * M, y: (P0.y - 15) * M },
+  curandera: { x: (P0.x + 17) * M, y: (P0.y + 10) * M },
+  lure: { x: 188 * M, y: 146 * M },
+  tunda: { x: 205 * M, y: 95 * M },
+  plates: { x: 228 * M, y: 104 * M },
+  chest3: { x: 228 * M, y: 113 * M },
 };
 const CLIMB = 6.2, LEAP_MAX = 9.5;
 
@@ -38,6 +43,7 @@ export const Explore = {
     try { G.muted = localStorage.getItem('esp_mute') === '1'; } catch (e) { /* */ }
     try { G.tut = JSON.parse(localStorage.getItem('esp_tut') || '{}'); } catch (e) { G.tut = {}; }
     this.world = new Vereda(7);
+    this.buildTrapiche();
     this.makeItems();
     this.makeFootprints();
     this.toTitle();
@@ -63,9 +69,30 @@ export const Explore = {
     put('oil', 26); put('herb', 34); put('coin', 50);
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest.x, y: SPOTS.chest.y });
     out.push({ id: out.length, type: 'chest', x: SPOTS.chest2.x, y: SPOTS.chest2.y, n: 2 });
+    out.push({ id: out.length, type: 'chest', x: SPOTS.chest3.x, y: SPOTS.chest3.y, n: 3 });
     this.items = out;
   },
   // huellas de una sola pata: del puente hasta la guarida (se ven con el farol)
+  // trapiche del cafetal: cerco de piedras con una puerta que solo abren tres pisadas a la vez
+  buildTrapiche() {
+    const W = this.world, c = SPOTS.chest3, n = 14;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      if (Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))) < 0.3) continue; // hueco al norte para la puerta
+      W.add({ type: 'roca', x: c.x + Math.cos(a) * 3.6 * M, y: c.y + Math.sin(a) * 3.6 * M, r: 0.9 * M, sz: 1.2, rot: i, v: (i * 0.37) % 1 });
+    }
+    this.door = W.add({ type: 'puerta', x: c.x, y: c.y - 3.6 * M, r: 1.1 * M });
+    W.gates.push({ x: SPOTS.plates.x, y: SPOTS.plates.y, need: 'doble' });
+    this.plates = [0, 1, 2].map((i) => ({ x: SPOTS.plates.x + Math.cos(i * 2.094 - Math.PI / 2) * 3 * M, y: SPOTS.plates.y + Math.sin(i * 2.094 - Math.PI / 2) * 3 * M, on: 0 }));
+    G.plates = this.plates;
+  },
+  openDoor(silent) {
+    const W = this.world, d = this.door; if (!d || d.open) return;
+    d.open = true; d.r = 0;
+    const a = W.grid.get(W.key(d.x, d.y)); if (a) a.splice(a.indexOf(d), 1);
+    for (const p of this.plates) p.on = 1;
+    if (!silent) { Audio.play('crack'); Audio.play('steal'); FX.shake(0.4); }
+  },
   makeFootprints() {
     const pts = [], R = mulberry32(77);
     const path = [[BRIDGE.x - 10, BRIDGE.y + 2], [105, 178], [86, 188], [68, 192], [SPOTS.lair.x / M + 3, SPOTS.lair.y / M]];
@@ -83,7 +110,7 @@ export const Explore = {
     const R = G.run, P = G.player; if (!R || !P) return;
     const s = {
       clock: G.clock, day: R.day, nights: R.nights, coins: R.score, oil: P.oil, maxHp: P.maxHp, abil: P.abilities,
-      quest: R.quest, picked: [...R.picked], fog: btoa(String.fromCharCode(...R.fog)), dmgMul: P.dmgMul, parryWin: P.parryWin, maxCharges: P.maxCharges,
+      quest: R.quest, picked: [...R.picked], fog: btoa(String.fromCharCode(...R.fog)), dmgMul: P.dmgMul, parryWin: P.parryWin, maxCharges: P.maxCharges, heal: P.healOnParry,
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); localStorage.setItem('esp_tut', JSON.stringify(G.tut)); } catch (e) { /* */ }
     G.savedT = 2;
@@ -108,7 +135,7 @@ export const Explore = {
     const W = this.world;
     const P = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
     P.oil = s ? s.oil : 100; P.abilities = s ? s.abil || {} : {};
-    if (s) { P.maxHp = s.maxHp || 100; P.hp = P.maxHp; P.dmgMul = s.dmgMul || 1; P.parryWin = s.parryWin || 0.2; P.maxCharges = s.maxCharges || 1; }
+    if (s) { P.maxHp = s.maxHp || 100; P.hp = P.maxHp; P.dmgMul = s.dmgMul || 1; P.parryWin = s.parryWin || 0.2; P.maxCharges = s.maxCharges || 1; P.healOnParry = s.heal || 0; }
     G.player = P;
     const fog = new Uint8Array(90 * 65);
     if (s && s.fog) { const b = atob(s.fog); for (let i = 0; i < Math.min(b.length, fog.length); i++) fog[i] = b.charCodeAt(i); }
@@ -122,6 +149,8 @@ export const Explore = {
     G.clock = s ? s.clock : 0.5;
     G.enemies.length = 0; G.hazards.length = 0; G.pickups.length = 0; G.boss = null;
     this.makeNpcs();
+    if (G.run.quest.trapiche) this.openDoor(true);
+    G.goldMachete = !!G.run.quest.chest3;
     FX.reset();
     G.cam.x = P.x; G.cam.y = P.y;
     W.rainAmt = 0.15; W.fogTarget = 1;
@@ -139,6 +168,7 @@ export const Explore = {
       mk({ id: 'tendero', look: 1, x: SPOTS.tendero.x, y: SPOTS.tendero.y, anim: 'Idle_Loop' }),
     ];
     // el niño: perdido en la guarida, siguiéndote, o ya en casa
+    if (q.tunda) this.npcs.push(mk({ id: 'curandera', female: true, look: 1, x: SPOTS.curandera.x, y: SPOTS.curandera.y, anim: 'Idle_Torch_Loop' }));
     if (q.kid >= 3) this.npcs.push(mk({ id: 'herrero', look: 0, x: SPOTS.herrero.x, y: SPOTS.herrero.y, anim: 'Fixing_Kneeling' }));
     if (q.kid < 3) this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: q.kid >= 2 ? G.player.x + 30 : SPOTS.kid.x, y: q.kid >= 2 ? G.player.y + 30 : SPOTS.kid.y, anim: q.kid >= 2 ? null : 'Crouch_Idle_Loop' }));
     else this.npcs.push(mk({ id: 'kid', kid: true, look: 1, x: SPOTS.madre.x + 40, y: SPOTS.madre.y + 10, anim: 'Dance_Loop' }));
@@ -230,6 +260,7 @@ export const Explore = {
     else {
       const free = P.state === 'move' && !(P.charges > 0 && P.stolen) && Input.peek('stolen', 0.15);
       if (free && P.abilities.remolino && this.tryFord(P)) { Input.buffered('stolen'); P.update(dt); }
+      else if (free && P.abilities.doble && this.tryPlates(P)) { Input.buffered('stolen'); P.update(dt); }
       else if (free && P.abilities.salto) { Input.buffered('stolen'); this.tryLeap(P); this.updateLeap(P, dt); }
       else P.update(dt);
     }
@@ -244,6 +275,8 @@ export const Explore = {
     this.updateRest(P, dt, night);
     this.updateFord(P, dt);
     this.updateSmith(P, dt);
+    this.updateTunda(P, dt);
+    this.updateDoubles(dt);
     this.reveal(P);
     if (G.savedT > 0) G.savedT -= dt;
 
@@ -257,7 +290,7 @@ export const Explore = {
   respawn() {
     const R = G.run, old = G.player;
     const P = new Player(SPOTS.spawn.x, SPOTS.spawn.y);
-    P.oil = Math.max(40, old.oil); P.abilities = old.abilities; P.maxHp = old.maxHp; P.hp = P.maxHp; P.dmgMul = old.dmgMul; P.parryWin = old.parryWin; P.maxCharges = old.maxCharges;
+    P.oil = Math.max(40, old.oil); P.abilities = old.abilities; P.maxHp = old.maxHp; P.hp = P.maxHp; P.dmgMul = old.dmgMul; P.parryWin = old.parryWin; P.maxCharges = old.maxCharges; P.healOnParry = old.healOnParry;
     if (this.ford) this.closeFord(true);
     G.player = P; R.deadT = 0; R.score = Math.floor(R.score / 2);
     R.candi = null; R.hunt = null; if (G.isNight) Audio.setMode('explore');
@@ -282,6 +315,7 @@ export const Explore = {
       else if (it.type === 'chest') {
         // secreto de la orilla alta: más vida y monedas
         if (it.n === 2) { R.quest.chest2 = 1; P.maxCharges += 1; R.score += 80; }
+        else if (it.n === 3) { R.quest.chest3 = 1; P.dmgMul += 0.3; R.score += 100; G.goldMachete = true; }
         else { R.quest.chest = 1; P.maxHp += 25; P.hp = P.maxHp; R.score += 60; }
         Audio.play('steal'); FX.ring(P.x, P.y, 10, 120, 0.8, 'gold', 6); FX.flash('255,220,140', 0.3);
         this.write();
@@ -388,9 +422,9 @@ export const Explore = {
       G.hazards.length = 0;
       FX.slow(0.2, 1.4); FX.flash('255,230,180', 0.6);
       Audio.play('victory'); Audio.setMode('explore');
-      const ab = B.kind === 'mohan' ? 'remolino' : 'salto';
-      if (ab === 'salto') q.kid = 2; else q.mohan = 1;
-      R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0); R.score += 120;
+      const ab = { mohan: 'remolino', tunda: 'doble', patasola: 'salto' }[B.kind] || 'salto';
+      if (ab === 'salto') q.kid = 2; else if (ab === 'remolino') q.mohan = 1; else { q.tunda = 1; this.makeNpcs(); }
+      R.bossesBeaten = (q.kid >= 2 ? 1 : 0) + (q.mohan ? 1 : 0) + (q.tunda ? 1 : 0); R.score += 120;
       P.abilities[ab] = true; P.steal(ab);
       P.hp = P.maxHp; G.world.fogTarget = 1;
       G.onBossReward && G.onBossReward(ab);
@@ -453,6 +487,7 @@ export const Explore = {
 
   // herrero (llega al pueblo cuando rescatas al niño): quedarse a su lado mejora el machete o la ruana
   updateSmith(P, dt) {
+    this.updateHealer(P, dt);
     const R = G.run, h = this.npc('herrero');
     if (!h) return;
     const s = R.quest.smith || (R.quest.smith = { filo: 0, ruana: 0 });
@@ -469,6 +504,83 @@ export const Explore = {
         this.write();
       }
     } else if (!h.near) R.smithT = 0;
+  },
+
+  // curandera (llega tras vencer a la Tunda): reflejos más rápidos o vida al hacer parry
+  updateHealer(P, dt) {
+    const R = G.run, h = this.npc('curandera');
+    if (!h) return;
+    const s = R.quest.healer || (R.quest.healer = { reflejo: 0, sangre: 0 });
+    const cost = (lv) => [40, 70][lv] ?? Infinity;
+    const which = s.reflejo <= s.sangre ? 'reflejo' : 'sangre';
+    h.offer = cost(s[which]) < Infinity ? { which, cost: cost(s[which]) } : null;
+    if (h.near && h.offer && R.score >= h.offer.cost && Math.hypot(P.vx, P.vy) < 20) {
+      R.healT = (R.healT || 0) + dt;
+      if (R.healT > 1.5) {
+        R.healT = -2.5; R.score -= h.offer.cost; s[which]++;
+        if (which === 'reflejo') P.parryWin += 0.04; else P.healOnParry += 6;
+        Audio.play('steal'); FX.ring(P.x, P.y, 8, 70, 0.5, which === 'reflejo' ? 'cyan' : 'green', 4);
+        this.write();
+      }
+    } else if (!h.near) R.healT = 0;
+  },
+
+  // la Tunda: de noche se disfraza de la madre al borde del cafetal y te llama; si la sigues, emboscada
+  updateTunda(P, dt) {
+    const R = G.run, q = R.quest;
+    if (q.tunda || G.boss) { this.removeFake(); return; }
+    let f = this.npc('falsa');
+    if (!G.isNight) { this.removeFake(); return; }
+    if (!f) { f = { npc: true, id: 'falsa', female: true, look: 0, x: SPOTS.lure.x, y: SPOTS.lure.y, vx: 0, vy: 0, face: Math.PI / 2, r: 12, noShadow: true, anim: 'Idle_Talking_Loop', stepT: 0 }; this.npcs.push(f); G.npcs = this.npcs; }
+    const d = Math.hypot(P.x - f.x, P.y - f.y), L = SPOTS.tunda;
+    // si la golpeas, se descubre ahí mismo (y queda aturdida)
+    if (d < 2.2 * M && P.state === 'attack') { this.spawnTunda(f.x, f.y, true); return; }
+    const toL = Math.hypot(L.x - f.x, L.y - f.y);
+    if (d < 12 * M && toL > 2 * M) {
+      // camina hacia su guarida cuando la sigues; toc, toc (pata de palo)
+      const a = Math.atan2(L.y - f.y, L.x - f.x), sp = d < 8 * M ? 140 : 0;
+      f.vx = Math.cos(a) * sp; f.vy = Math.sin(a) * sp; f.face = sp ? a : Math.atan2(P.y - f.y, P.x - f.x);
+      const nx = f.x + f.vx * dt, ny = f.y + f.vy * dt;
+      if (this.world.walkable(nx, ny)) { f.x = nx; f.y = ny; } else { f.x += Math.cos(a) * 3 * M; f.y += Math.sin(a) * 3 * M; } // salta las terrazas
+      f.anim = sp ? null : 'Idle_Talking_Loop';
+      f.stepT -= dt * (sp ? 1 : 0);
+      if (f.stepT <= 0 && sp) { f.stepT = 0.45; Audio.at('thump', f, { g: 0.25 }); Audio.at('creak', f); }
+    } else { f.vx = f.vy = 0; f.anim = 'Idle_Talking_Loop'; }
+    if (toL < 3 * M && d < 16 * M) this.spawnTunda(f.x, f.y, false);
+  },
+  removeFake() { const i = this.npcs.findIndex((n) => n.id === 'falsa'); if (i >= 0) { this.npcs.splice(i, 1); G.npcs = this.npcs; } },
+  spawnTunda(x, y, early) {
+    const R = G.run;
+    this.removeFake();
+    const b = BOSSES.tunda.create(x, y, this.lv());
+    G.enemies.push(b); G.boss = b; b.introT = early ? 0.5 : 3;
+    if (early) { b.hp *= 0.9; b.state = 'stun'; b.stunT = 1.5; b.t = 0; }
+    Audio.play('scream'); Audio.setMode('boss'); R.phase = early ? 'fight' : 'bossIntro'; R.timer = 3;
+    G.world.fogTarget = 1.6;
+  },
+
+  // dobles de exploración: tres copias pisan las tres losas del trapiche a la vez
+  tryPlates(P) {
+    if (!this.door || this.door.open) return false;
+    if (Math.hypot(P.x - SPOTS.plates.x, P.y - SPOTS.plates.y) > 9 * M) return false;
+    G.doubles = this.plates.map((p, i) => ({ sx: P.x, sy: P.y, x: P.x, y: P.y, tx: p.x, ty: p.y, t: -i * 0.15 }));
+    P.state = 'stolen'; P.stolenUse = 'doble'; P.dodgeT0 = G.time; P.t = 0;
+    Audio.play('stolenUse'); Audio.play('spawn');
+    return true;
+  },
+  updateDoubles(dt) {
+    const D = G.doubles; if (!D) return;
+    let all = true;
+    D.forEach((d, i) => {
+      d.t += dt; const k = Math.max(0, Math.min(1, d.t / 0.9));
+      d.x = d.sx + (d.tx - d.sx) * k; d.y = d.sy + (d.ty - d.sy) * k;
+      if (k >= 1 && !this.plates[i].on) { this.plates[i].on = 1; Audio.play('thump', { g: 0.5 }); }
+      if (k < 1) all = false;
+    });
+    if (all && D.every((d) => d.t > 1.4)) {
+      G.doubles = null;
+      if (this.plates.every((p) => p.on)) { this.openDoor(); G.run.quest.trapiche = 1; this.write(); }
+    }
   },
 
   // fogón: quedarse quieto al lado descansa, guarda, llena el aceite y pasa la noche
