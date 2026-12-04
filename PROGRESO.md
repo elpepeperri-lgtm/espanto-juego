@@ -77,6 +77,7 @@
   - **La mula:** en el establo del pueblo. Quedarse a su lado un segundo la monta; corre el doble. Si hay un mito cerca se asusta, te tumba y vuelve sola al establo. Atacar, bloquear o esquivar te bajan.
   - **Pistas sin texto:** cuando un poder de exploración sirve donde estás (río, losas, muro, barricada o barranco), el botón robado se ilumina con su ícono.
 - 2026-12-04 · El link principal (`/`) ahora abre el juego 3D. La versión 2D quedó en `clasico.html`.
+- 2026-12-04 · **.ipa para iPhone:** `.github/workflows/ipa.yml` arma la app en un Mac de GitHub, con Capacitor 6, horizontal, pantalla completa y vibración nativa. Comprueba que el juego va adentro y lo publica en Releases (`ipa-3`, 4 MB). Para instalarla, ver `INSTALAR-IPHONE.md`. Aún no se ha probado en un iPhone de verdad.
 
 ## Pendiente (en este orden)
 1. Balance y rendimiento en el teléfono (ajustar con lo que reportes al jugar).
